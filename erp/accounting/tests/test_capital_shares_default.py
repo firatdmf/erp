@@ -19,11 +19,13 @@ from authentication.models import Member
 
 
 class CapitalDoesNotTouchSharesTest(TestCase):
-    """A contribution and an equity issuance are separate events.
+    """In a book with no share price, capital moves no shares.
 
-    Capital records cash going in. Shares move only through
-    ShareIssuance rows on the book's shares page, where the change is
-    dated and attributed.
+    This book's only issue is an opening holding, bought by no
+    contribution, so there is no price to issue at and the contribution
+    only records cash going in. A book that has issued shares against a
+    contribution issues them with each later one — see
+    test_capital_issues_shares. Either way the form has no share box.
     """
 
     def setUp(self):

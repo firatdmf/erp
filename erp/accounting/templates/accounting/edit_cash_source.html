@@ -118,6 +118,7 @@
           {% for e in field.errors %}<div class="err">{{ e }}</div>{% endfor %}
         </div>
         {% endfor %}
+        {% if share_note %}<div class="xd-field wide" style="font-size:13px;color:var(--text-secondary, #4b5563);">{{ share_note }}</div>{% endif %}
       </div>
       <div class="xd-foot">
         <a href="{{ detail_url }}" class="xd-btn ghost">{% trans "Cancel" %}</a>

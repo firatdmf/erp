@@ -1033,6 +1033,8 @@ class AddEquityCapital(generic.edit.CreateView):
         context = super().get_context_data(**kwargs)
         book = Book.objects.filter(pk=self.kwargs.get("pk")).first()
         context["base_currency"] = fx_context_json(book)
+        from .services_shares import share_note
+        context["share_note"] = share_note(book) if book else ""
         return context
 
     def get_template_names(self):
@@ -1079,10 +1081,11 @@ class AddEquityCapital(generic.edit.CreateView):
         # are valued in the book's own.
         currency = book.effective_base_currency if in_goods else cash_account.currency
 
-        # The contributor must be a stakeholder of this book, but the
-        # contribution does not move their holding: shares are issued as
-        # ShareIssuance rows on the book's shares page, and a bare += here
-        # would be wiped by the next recompute anyway.
+        # The contributor must be a stakeholder of this book. Their holding
+        # is not touched here: in a book with a share price the
+        # contribution's shares are issued as a ShareIssuance of their own
+        # once it is posted (services_shares), and a bare += here would be
+        # wiped by the next recompute anyway.
         member = form.cleaned_data["member"]
         if not StakeholderBook.objects.filter(member=member, book=book).exists():
             form.add_error("member", "Couldn't fetch the member properly")
@@ -1108,6 +1111,12 @@ class AddEquityCapital(generic.edit.CreateView):
             if result is not True:
                 form.add_error(None, "Form error: in handle_equity_transaction function")
                 return self.form_invalid(form)
+
+        from .services_shares import sync_capital_shares
+        issue = sync_capital_shares(self.object, by=getattr(self.request.user, "member", None))
+        if issue is not None:
+            messages.success(self.request, _g("Issued %(n)s shares to %(who)s.")
+                             % {"n": f"{issue.shares:,}", "who": issue.stakeholder.member})
 
         if self.request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return JsonResponse({
@@ -1653,6 +1662,12 @@ class CapitalSource(CashInflowSource):
     def accounts(self, obj):
         return [] if obj.in_goods else super().accounts(obj)
 
+    def post_entry(self, book, obj):
+        # A corrected contribution corrects the shares it bought.
+        super().post_entry(book, obj)
+        from .services_shares import sync_capital_shares
+        sync_capital_shares(obj, by=getattr(self.request.user, "member", None))
+
 
 @method_decorator(login_required, name="dispatch")
 class EquityCapitalDetail(CapitalSource, CashSourceDetail):
@@ -1687,6 +1702,12 @@ class EditEquityCapital(CapitalSource, CashSourceEdit):
     form_class = EquityCapitalForm
     date_field = "date_invested"
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        from .services_shares import share_note
+        context["share_note"] = share_note(context["book"], capital=self.object)
+        return context
+
     def dispatch(self, request, *args, **kwargs):
         capital = get_object_or_404(
             EquityCapital, pk=kwargs.get("source_pk"), book_id=kwargs.get("pk"))
@@ -1702,7 +1723,12 @@ class EditEquityCapital(CapitalSource, CashSourceEdit):
 
 @method_decorator(login_required, name="dispatch")
 class DeleteEquityCapital(CapitalSource, CashSourceDelete):
-    pass
+    def unpost_entry(self, obj):
+        # The shares it bought go with it; left behind they would be
+        # shares nobody paid for.
+        from .services_shares import remove_capital_shares
+        remove_capital_shares(obj)
+        super().unpost_entry(obj)
 
 
 # --- Currency exchange -----------------------------------------------------

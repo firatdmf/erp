@@ -8,6 +8,7 @@
 {% block content %}
 <form method="post">{% csrf_token %}
     {{ form.as_p }}
+    {% if share_note %}<p>{{ share_note }}</p>{% endif %}
     <input type="submit" value="Save">
 </form>
 

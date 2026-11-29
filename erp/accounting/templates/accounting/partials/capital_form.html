@@ -124,6 +124,7 @@
     {% csrf_token %}
     <div class="form-body">
         {{ form.as_p }}
+        {% if share_note %}<p class="capital-share-note" style="font-size:0.85rem;color:#4b5563;">{{ share_note }}</p>{% endif %}
     </div>
     <div class="form-footer">
         <button type="button" id="btnCancelCapital" onclick="closeAddCapitalSidebar()">

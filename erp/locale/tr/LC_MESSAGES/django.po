@@ -17271,3 +17271,19 @@ msgstr ""
 #, python-format
 msgid "With delivery: %(symbol)s%(cost)s / %(unit)s (+%(symbol)s%(extra)s)"
 msgstr "Nakliye dahil: %(symbol)s%(cost)s / %(unit)s (+%(symbol)s%(extra)s)"
+
+#: accounting/views.py
+#, python-format
+msgid "Issued %(n)s shares to %(who)s."
+msgstr "%(who)s adına %(n)s hisse çıkarıldı."
+
+#: accounting/services_shares.py
+#, python-format
+msgid ""
+"Saving issues shares to the contributor at %(price)s %(code)s a share (the "
+"price of the issue of %(date)s): the contribution's value divided by that, "
+"rounded to a whole share."
+msgstr ""
+"Kaydedince katkıyı yapana hisse başına %(price)s %(code)s fiyatla "
+"(%(date)s tarihli ihracın fiyatı) hisse çıkarılır: katkının değeri bu "
+"fiyata bölünür, tam hisseye yuvarlanır."

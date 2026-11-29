@@ -694,11 +694,10 @@ function openFileManager(productId, variantId = null) {
   modal.dataset.productId = productId;
   modal.dataset.variantId = variantId || '';
 
-  if (variantId) {
-    loadExistingVariantFiles(productId, variantId);
-  } else {
-    loadExistingFiles(productId);
-  }
+  // Returned so a caller can wait for the grid before adding uploads to it
+  return variantId
+    ? loadExistingVariantFiles(productId, variantId)
+    : loadExistingFiles(productId);
 }
 
 // Close modal
@@ -1371,10 +1370,13 @@ function createUploadPlaceholder(file) {
   const div = document.createElement('div');
   div.className = 'fm-file-item uploading';
 
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    div.innerHTML = `
-      <img src="${e.target.result}" alt="Uploading" class="fm-file-img">
+  // Built at once (not after reading the file) so the upload finds its
+  // progress circle however long a big photo or video takes to read.
+  const preview = file.type.startsWith('image/')
+    ? `<img src="${URL.createObjectURL(file)}" alt="Uploading" class="fm-file-img">`
+    : '';
+  div.innerHTML = `
+      ${preview}
       <div class="fm-upload-progress">
         <div class="fm-progress-circle">
           <svg class="fm-progress-svg" width="60" height="60">
@@ -1388,17 +1390,12 @@ function createUploadPlaceholder(file) {
         </div>
       </div>
     `;
-  };
-  reader.readAsDataURL(file);
 
   return div;
 }
 
 // Upload single file
 async function uploadSingleFile(file, productId, placeholder, variantId = null) {
-  // Wait for DOM to be ready
-  await new Promise(resolve => setTimeout(resolve, 100));
-
   const progressBar = placeholder.querySelector('.fm-progress-bar');
   const progressText = placeholder.querySelector('.fm-progress-text');
 

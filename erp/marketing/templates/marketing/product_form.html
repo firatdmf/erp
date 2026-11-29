@@ -1881,6 +1881,32 @@
     });
   }
 
+  // Files dropped on the Media card open the file manager and upload there.
+  // Only drags carrying files count, so reordering photos is left alone.
+  const mediaDropZone = document.querySelector('.media-gallery-container, .media-empty-state');
+  if (mediaDropZone) {
+    const carriesFiles = (e) => Array.from(e.dataTransfer?.types || []).includes('Files');
+    mediaDropZone.addEventListener('dragover', function (e) {
+      if (!carriesFiles(e)) return;
+      e.preventDefault();
+      mediaDropZone.classList.add('file-dragover');
+    });
+    mediaDropZone.addEventListener('dragleave', function (e) {
+      if (!mediaDropZone.contains(e.relatedTarget)) mediaDropZone.classList.remove('file-dragover');
+    });
+    mediaDropZone.addEventListener('drop', async function (e) {
+      if (!carriesFiles(e)) return;
+      e.preventDefault();
+      mediaDropZone.classList.remove('file-dragover');
+      const files = Array.from(e.dataTransfer.files);
+      if (!files.length) return;
+      // The existing files must be in the grid first, or loading them
+      // would wipe the new uploads' placeholders.
+      await openFileManager(productId);
+      uploadFiles(files);
+    });
+  }
+
   if (productId !== 'temp') {
     // Edit mode: existing product
 

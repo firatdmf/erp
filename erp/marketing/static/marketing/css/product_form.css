@@ -416,6 +416,14 @@ textarea {
   margin-top: 0;
 }
 
+/* Files dragged from the computer over the Media card */
+.media-gallery-container.file-dragover,
+.media-empty-state.file-dragover {
+  outline: 2px dashed #667eea;
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
 /* Bulk Actions Toolbar */
 .media-bulk-toolbar {
   display: flex;

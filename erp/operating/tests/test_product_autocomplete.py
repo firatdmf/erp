@@ -252,3 +252,48 @@ class WarehouseFirstCatalogOnDemandTest(TestCase):
         with CaptureQueriesContext(connection) as ctx:
             self._search()
         return len(ctx)
+
+
+class WarehouseRowNamedByVariantValuesTest(TestCase):
+    """A warehouse row says which variant it is by the variant's values.
+
+    Warehouse names are the supplier's label text, typos included:
+    "STAR BLACKOUR 3.20 EN 05 KREM" no longer starts with the title "Star
+    Blackout", so the row read "Star Blackout — STAR BLACKOUR 3.20 EN 05
+    KREM". The name must still FIND the row — staff search in Turkish —
+    but the row is called by its values, as a catalog row is.
+    """
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser(
+            username="wh_values", password="pw", email="w@v.t")
+        self.client.force_login(self.user)
+        self.book = Book.objects.create(name="Ergene")
+        warehouse = Warehouse.objects.create(
+            name="Ergene Depo", accounting_book=self.book)
+        product = Product.objects.create(
+            title="Star Blackout", sku="STARBLACKOUT", featured=False)
+        self.variant = ProductVariant.objects.create(
+            product=product, variant_sku="STARBLACKOUT.CREAM-320")
+        for attr, val in (("color", "cream"), ("width", "320")):
+            self.variant.product_variant_attribute_values.add(
+                ProductVariantAttributeValue.objects.create(
+                    product_variant_attribute=ProductVariantAttribute.objects.create(name=attr),
+                    product_variant_attribute_value=val))
+        WarehouseProduct.objects.create(
+            warehouse=warehouse, name="STAR BLACKOUR 3.20 EN 05 KREM",
+            sku="STARBLACKOUT.CREAM-320", quantity=Decimal("50"),
+            catalog_variant=self.variant)
+
+    def _search(self, q):
+        return self.client.get(reverse("operating:product_autocomplete"),
+                               {"product": q, "book": self.book.pk}).content.decode()
+
+    def test_the_turkish_name_still_finds_the_row(self):
+        self.assertIn("STARBLACKOUT.CREAM-320", self._search("KREM"))
+
+    def test_the_row_is_called_by_its_values(self):
+        html = self._search("KREM")
+        self.assertIn("color: cream", html)
+        self.assertIn("width: 320", html)
+        self.assertNotIn("BLACKOUR", html)

@@ -6825,19 +6825,25 @@ def product_autocomplete(request):
         parent = variant.product
         display_name = (wp.name or parent.title or "").strip()
         base_title = (parent.title or "").strip()
-        # Variant qualifier: the part of the warehouse name beyond the base
-        # title ("2086 ALTIN" → "ALTIN"), the whole warehouse name if it's
-        # unrelated to the base, else the variant's attribute values.
-        qualifier = ""
-        if display_name and base_title and display_name.lower() != base_title.lower():
+        # Which variant: its attribute values, exactly as a catalog row says
+        # it. The warehouse name is label text off the supplier's roll
+        # ("STAR BLACKOUR 3.20 EN 05 KREM"), with typos that stopped it
+        # matching the title, so rows showed the product name twice and
+        # Turkish codes nobody could read. It is still SEARCHED (users type
+        # Turkish); it is just not what the row is called. Only a variant
+        # with no values (one named by its printed barcode) falls back to
+        # the warehouse name, as there is nothing else to tell it apart.
+        qualifier = variant_values(variant, with_names=True)
+        card_label = variant_values(variant)
+        if not qualifier and display_name and base_title \
+                and display_name.lower() != base_title.lower():
             if display_name.lower().startswith(base_title.lower()):
                 qualifier = display_name[len(base_title):].strip(" -–—·/")
             else:
                 qualifier = display_name
-        if not qualifier:
-            qualifier = variant_values(variant)
+            card_label = qualifier
         if not base_title:
-            base_title, qualifier = (display_name or qualifier), ""
+            base_title, qualifier, card_label = (display_name or qualifier), "", ""
 
         sku = variant.variant_sku or ""
         allow_oversell = bool(getattr(parent, "selling_while_out_of_stock", False))
@@ -6848,7 +6854,7 @@ def product_autocomplete(request):
                           shelf_cost=warehouse_cost(group))
         price, is_cost = (sale or 0), False
         total = sum((q or 0) for _wh, q, _wp in group["stocks"])
-        title_js = js_str(f"{base_title} — {qualifier}" if qualifier else base_title)
+        title_js = js_str(f"{base_title} — {card_label}" if card_label else base_title)
         cat_js = js_str(parent.category.name if parent.category else "")
         # No book travels with the pick. A card can hold stock off several
         # shelves — that is what makes it one card — so the book is read

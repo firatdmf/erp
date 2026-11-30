@@ -1132,10 +1132,13 @@
   .co-autocomplete-results .customer-ac-item:hover,
   .co-autocomplete-results .customer-ac-create:hover { background: #EFF6F5; }
   .co-autocomplete-results .customer-ac-empty { cursor: default; color: #6B7280; justify-content: center; font-style: italic; font-weight: 500; }
-  /* A product row: its SKU, the name beside it, and on the right what the
-     warehouse holds of it. */
-  .co-autocomplete-results .rs-sku-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .co-autocomplete-results .rs-sku-what small { margin-left: 6px; font: 500 12px var(--font-sans); color: var(--gray-500); }
+  /* A product row: its SKU, the name under it, and on the right what the
+     warehouse holds of it. The name used to sit beside the SKU on one
+     line cut with "…", so a long SKU left it as "1026 / V-…" — the part
+     that tells two rows apart. Under the SKU it gets the whole width and
+     wraps rather than being cut. */
+  .co-autocomplete-results .rs-sku-what { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+  .co-autocomplete-results .rs-sku-what small { display: block; margin-top: 2px; font: 500 12px var(--font-sans); color: var(--gray-500); }
   .co-autocomplete-results .rs-sku-qty { flex: 0 0 auto; font: 500 11.5px var(--font-sans); color: var(--gray-500); font-variant-numeric: tabular-nums; }
   .co-sup-chip { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 12px; border: 1px solid #BFE0DB; background: #EFF6F5; border-radius: 9px; font: 700 13.5px var(--font-sans, sans-serif); color: #0B5F60; }
   .co-sup-chip[hidden] { display: none; }

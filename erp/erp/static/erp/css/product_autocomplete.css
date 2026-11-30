@@ -200,14 +200,20 @@
 .product_autocomplete_list.pa-expanded .pa-catalog { display: flex; }
 .product_autocomplete_list.pa-expanded li.pa-group.pa-catalog { display: flex; }
 
-/* On a phone each result is ONE line with a rule under it: the name,
- * its code, and the price. Side by side, the stock badges never shrink
- * (they must stay readable), so on a narrow screen they took the whole
- * width and crushed the name; stacked underneath they made every row
- * three lines tall and the list unreadable as a list. So they are not
- * drawn here at all — what is in stock is said on the product's card
- * the moment it is picked. The name gives way first (it is cut with an
- * ellipsis), then its qualifier; the code and the price are never cut.
+/* On a phone each result is two short lines with a rule under it: the
+ * name and its qualifier, the code beneath, the price on the right.
+ * Side by side, the stock badges never shrink (they must stay readable),
+ * so on a narrow screen they took the whole width and crushed the name;
+ * stacked underneath they made every row three lines tall and the list
+ * unreadable as a list. So they are not drawn here at all — what is in
+ * stock is said on the product's card the moment it is picked.
+ *
+ * The code used to share the name's line and was never cut, so a long
+ * code left the name as "K…" and the qualifier as "BLAC…". On its own
+ * line the code costs the name nothing. The name and qualifier are never
+ * cut either: when they outrun the width they wrap, because the qualifier
+ * is often the only thing telling one row from the next. Only the code
+ * is cut, and only if it outruns the whole width.
  *
  * `ul li.pa-row.pa-row`: the host containers style `ul li` with two
  * classes and two elements; this has to outweigh that without reaching
@@ -223,30 +229,19 @@
     border-bottom: 0;
   }
   .product_autocomplete_list .pa-main {
-    display: flex;
-    align-items: baseline;
-    gap: 5px;
     min-width: 0;
-    font-size: 12.5px;
-    white-space: nowrap;
+    font-size: 13px;
+    line-height: 1.3;
     word-break: normal;
-  }
-  .product_autocomplete_list .pa-main strong {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .product_autocomplete_list .pa-main .pa-qual {
-    flex: 0 2 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
   .product_autocomplete_list .pa-main .pa-sku {
-    flex: none;
-    margin-left: 0;
+    display: block;
+    margin: 2px 0 0;
     font-size: 10.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .product_autocomplete_list .pa-meta .pa-stock {
     display: none;

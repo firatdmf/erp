@@ -50,9 +50,14 @@ the record's folders above the rows (components/attachment_folders.html).
      data-t-remove="{% trans 'Remove' %}">
   <div class="nf-add">
     <button type="button" class="nf-btn" data-pick="files"><i class="fa fa-paperclip"></i> {% trans "Add files" %}</button>
+    <button type="button" class="nf-btn" data-pick="photos"><i class="fa fa-image"></i> {% trans "Photos" %}</button>
     <button type="button" class="nf-btn" data-pick="photo"><i class="fa fa-camera"></i> {% trans "Take photo" %}</button>
     {% if hint %}<span class="nf-hint">{{ hint }}</span>{% endif %}
+    {% comment %}Three pickers because phones differ: with no accept, Android
+    opens its file browser rather than the gallery; capture goes straight
+    to the camera. "photos" is the gallery on every phone.{% endcomment %}
     <input type="file" data-input="files" multiple hidden>
+    <input type="file" data-input="photos" accept="image/*" multiple hidden>
     <input type="file" data-input="photo" accept="image/*" capture="environment" hidden>
   </div>
   <div class="nf-status" role="status"></div>

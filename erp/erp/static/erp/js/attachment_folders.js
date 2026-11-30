@@ -257,10 +257,13 @@
         }
         return;
       }
-      if (e.target.closest('[data-af-add]')) {
+      var adder = e.target.closest('[data-af-add]');
+      if (adder) {
         var picker = document.createElement('input');
         picker.type = 'file';
         picker.multiple = true;
+        // "photos" opens the phone's gallery; plain files opens its file browser.
+        if (adder.dataset.afAdd === 'photos') picker.accept = 'image/*';
         picker.addEventListener('change', function () { upload(picker.files, id); });
         picker.click();
       }

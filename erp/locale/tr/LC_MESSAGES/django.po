@@ -17308,6 +17308,14 @@ msgstr "Yeni klasör"
 msgid "Add files to this folder"
 msgstr "Bu klasöre dosya ekle"
 
+#: erp/templates/components/attachment_folder.html
+msgid "Add photos to this folder"
+msgstr "Bu klasöre fotoğraf ekle"
+
+#: erp/templates/components/attachments_box.html
+msgid "Photos"
+msgstr "Fotoğraflar"
+
 #: erp/templates/components/attachment_folders.html
 msgid "Rename"
 msgstr "Yeniden adlandır"

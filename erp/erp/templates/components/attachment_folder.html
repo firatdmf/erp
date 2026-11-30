@@ -18,6 +18,7 @@ template again) and files (components/attachment_folders.html). Expects
     </button>
     <span class="af-tools">
       <button type="button" class="af-tool" data-af-add title="{% trans 'Add files to this folder' %}" aria-label="{% trans 'Add files to this folder' %}"><i class="fa fa-plus"></i></button>
+      <button type="button" class="af-tool" data-af-add="photos" title="{% trans 'Add photos to this folder' %}" aria-label="{% trans 'Add photos to this folder' %}"><i class="fa fa-image"></i></button>
       <button type="button" class="af-tool" data-af-new title="{% trans 'New folder inside' %}" aria-label="{% trans 'New folder inside' %}"><i class="fa fa-folder-plus"></i></button>
       {% if folder.total %}<a class="af-tool" href="{{ files_url }}?zip=1&amp;folder={{ folder.pk }}" download title="{% trans 'Download as zip' %}" aria-label="{% trans 'Download as zip' %}"><i class="fa fa-file-zipper"></i></a>{% endif %}
       <button type="button" class="af-tool" data-af-rename title="{% trans 'Rename' %}" aria-label="{% trans 'Rename' %}"><i class="fa fa-pen"></i></button>

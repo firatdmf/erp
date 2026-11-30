@@ -182,6 +182,11 @@
   background: white; border: 1px solid #E2E8EE; border-radius: 11px;
   box-shadow: 0 14px 34px rgba(15,23,31,0.14); padding: 6px; z-index: 40;
 }
+/* Covers the 6px gap above the menu so moving the mouse down from the
+   button stays inside the hover area. */
+.od-attach-dropdown::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -7px; height: 7px;
+}
 .od-attach-dropdown button {
   display: flex; align-items: center; gap: 9px; width: 100%;
   padding: 8px 10px; border: 0; background: transparent; border-radius: 8px;
@@ -256,10 +261,20 @@
 }
 .od-file-name:hover { color: var(--nejum-teal-700); text-decoration: underline; }
 .od-file-meta {
-  display: flex; align-items: center; gap: 7px; margin-top: 2px;
+  display: flex; align-items: center; gap: 0 7px; margin-top: 2px; flex-wrap: wrap;
   font: 500 11px var(--font-sans); color: var(--gray-500);
 }
-.od-file-actions { display: flex; gap: 4px; flex: none; }
+.od-file-meta > span { white-space: nowrap; }
+/* A phone: the name keeps a line of its own, the buttons go under it —
+   a file two folders deep has little room beside them. */
+@media (max-width: 480px) {
+  .od-file { flex-wrap: wrap; row-gap: 6px; }
+  .od-file-body { flex: 1 1 calc(100% - 80px); }
+  .od-file-actions { margin-left: auto; }
+}
+.od-file-actions { display: flex; gap: 4px; flex: none; align-items: center; }
+/* The list already spaces its children; folders don't add their own. */
+.od-file-list > .af-folder, .od-file-list > .af-bar { margin: 0; }
 .od-file-actions .od-icon-btn { text-decoration: none; }
 
 /* Order/ledger rows sit in the narrow right column: stack the status

@@ -3,8 +3,12 @@
 One row, edited on the Settings page. Every field is optional, and a
 blank one prints blank: there is no second source behind the row.
 """
+import functools
+
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.db import models
+from django.db.models import Value
+from django.db.models.functions import Coalesce, Lower
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils.translation import gettext_lazy as _
@@ -153,6 +157,11 @@ class Attachment(models.Model):
     uploaded_by = models.ForeignKey(
         "auth.User", on_delete=models.SET_NULL, blank=True, null=True, related_name="+")
     uploaded_at = models.DateTimeField(auto_now_add=True)
+    # The record's folder this file sits in; none = straight on the record.
+    # Deleting the folder leaves its files on the record, out of any folder.
+    folder = models.ForeignKey(
+        "erp.AttachmentFolder", on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="documents")
 
     class Meta:
         indexes = [models.Index(fields=["record_type", "record_id"])]
@@ -179,6 +188,45 @@ class Attachment(models.Model):
             if n < 1024 or unit == "GB":
                 return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
             n /= 1024.0
+
+
+class AttachmentFolder(models.Model):
+    """A named folder among one record's files: "Contracts", "Price lists".
+
+    A folder can sit inside another (`parent`; none = at the top of the
+    record's files). It belongs to the record the same way its files do,
+    and stays when emptied, so a folder can be made before anything is put
+    in it. Names are the record's own — nothing here knows what any
+    business calls its paperwork.
+    """
+
+    record_type = models.ForeignKey("contenttypes.ContentType", on_delete=models.CASCADE)
+    record_id = models.PositiveBigIntegerField()
+    record = GenericForeignKey("record_type", "record_id")
+
+    name = models.CharField(max_length=120)
+    # The folder this one sits in. Deleting a folder lifts what it held a
+    # level up (erp.attachments.folder_action), so this only nulls what
+    # that left behind.
+    parent = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, blank=True, null=True, related_name="children")
+    created_by = models.ForeignKey(
+        "auth.User", on_delete=models.SET_NULL, blank=True, null=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            # "Contracts" and "contracts" in one place would read as one
+            # folder shown twice. A top-level folder's missing parent counts
+            # as 0, as NULLs never clash with each other.
+            models.UniqueConstraint(
+                "record_type", "record_id", Coalesce("parent", Value(0)), Lower("name"),
+                name="attachment_folder_unique_name_in_parent"),
+        ]
+        ordering = ["name", "id"]
+
+    def __str__(self):
+        return self.name
 
 
 def attachments_relation():
@@ -209,3 +257,24 @@ def remove_attachment_bytes(sender, instance, **kwargs):
             import logging
             logging.getLogger(__name__).exception(
                 "Could not remove the local copy of attachment %s", instance.pk)
+
+
+@functools.lru_cache(maxsize=None)
+def _carries_attachments(model):
+    """Whether `model` declares attachments_relation(), i.e. is a record
+    files (and so folders) can hang off."""
+    from django.contrib.contenttypes.fields import GenericRelation
+    return any(isinstance(f, GenericRelation) and f.related_model is Attachment
+               for f in model._meta.private_fields)
+
+
+@receiver(post_delete)
+def remove_record_folders(sender, instance, **kwargs):
+    """Take a record's folders with it. Its files already went by the
+    GenericRelation's cascade; folders have no relation of their own on
+    the record, so they would otherwise stay behind, empty and unseen."""
+    if not _carries_attachments(sender):
+        return
+    from django.contrib.contenttypes.models import ContentType
+    AttachmentFolder.objects.filter(
+        record_type=ContentType.objects.get_for_model(sender), record_id=instance.pk).delete()

@@ -1,6 +1,7 @@
 {% load i18n static attachment_tags %}
 {% comment %}A record's files box (erp.attachments): add files, take a photo, drop
-them in; the list under it, each row opening its file in a new tab.
+them in; the list under it, each row opening its file in a new tab, and
+the record's folders above the rows (components/attachment_folders.html).
 
   record    the record, or None for one not saved yet: its files then wait
             in the box until the page's save calls
@@ -56,8 +57,10 @@ them in; the list under it, each row opening its file in a new tab.
   </div>
   <div class="nf-status" role="status"></div>
   <div class="nf-list">
-    {% if record %}{% files_of record as documents %}{% include "components/attachments_list.html" with documents=documents record=record url_name=url_name %}{% endif %}
+    {% if record %}{% filed_of record as filed %}{% include "components/attachments_list.html" with filed=filed record=record url_name=url_name %}{% endif %}
   </div>
 </div>
+<link rel="stylesheet" href="{% static 'erp/css/attachment_folders.css' %}">
+<script src="{% static 'erp/js/attachment_folders.js' %}"></script>
 <script src="{% static 'erp/js/attachments_box.js' %}"></script>
 <script>window["{{ box_id|escapejs }}"] = NejumFiles.box(document.getElementById("{{ box_id|escapejs }}"));</script>

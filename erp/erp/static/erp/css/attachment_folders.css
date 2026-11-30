@@ -1,0 +1,157 @@
+/* A record's folders in its files list (components/attachment_folders.html,
+   erp/js/attachment_folders.js) — shared by the files box and the CRM
+   records' Files group. base.css pads every button, so each one here sets
+   its own padding. */
+.af-bar { display: flex; justify-content: flex-end; margin: 2px 0 6px; }
+.af-new {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
+  border: 1px solid #E0E6EE; border-radius: 8px; background: #fff; cursor: pointer;
+  font: 600 12px var(--font-sans, sans-serif); color: #005354;
+}
+.af-new:hover { border-color: #147F74; }
+a.af-new, a.af-tool { text-decoration: none; }
+.af-bar-end { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+
+.af-folder {
+  border: 1px solid #E2E8EE; border-radius: 10px; background: #fff;
+  margin-bottom: 8px; transition: border-color 140ms, background 140ms;
+}
+.af-folder.over {
+  border-color: #147F74; background: #F0FBF9;
+  box-shadow: 0 0 0 2px rgba(20, 127, 116, 0.35);
+}
+
+/* The list: the place outside every folder (attachment_folders.js marks
+   it af-root). Padded so there is always room to drop there; outlined
+   while a file or folder is dragged, lit when the drop would land there,
+   with a line at the foot saying so. */
+.af-root {
+  position: relative; padding: 8px; border: 1.5px dashed transparent; border-radius: 12px;
+  transition: border-color 120ms, background 120ms, padding 120ms;
+}
+.af-root.af-drag-on { border-color: #CBD5E1; padding-bottom: 36px; }
+.af-root.over-root {
+  border-style: solid; border-color: #147F74; background: rgba(20, 127, 116, 0.06);
+}
+.af-root.af-drag-on::after {
+  content: attr(data-t-root); position: absolute; left: 8px; right: 8px; bottom: 10px;
+  text-align: center; pointer-events: none;
+  font: 600 12px var(--font-sans, sans-serif); color: #94A3B8;
+}
+.af-root.over-root::after { color: #147F74; }
+.af-head { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 4px; min-height: 40px; }
+.af-draft .af-head { padding-left: 12px; gap: 10px; }
+.af-toggle {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px;
+  padding: 6px 8px; border: 0; border-radius: 7px; background: transparent; cursor: pointer;
+  text-align: left; font: 600 13px var(--font-sans, sans-serif); color: #0F1419;
+}
+.af-toggle:hover { background: #F8FAFC; }
+.af-toggle[hidden] { display: none; }
+.af-draft .af-name { font: 600 13px var(--font-sans, sans-serif); color: #0F1419; }
+/* Saved on screen, the server's answer still on its way. */
+.af-saving { opacity: 0.6; }
+.af-chev { width: 10px; font-size: 10px; color: #94A3B8; transition: transform 140ms; }
+.af-folder.open .af-chev { transform: rotate(90deg); }
+.af-ico { color: #D97706; font-size: 15px; }
+.af-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.af-count { font-weight: 500; font-size: 12px; color: #6B7280; flex: none; }
+.af-tools { display: flex; gap: 2px; flex: none; }
+.af-tool {
+  width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 7px;
+  background: transparent; color: #94A3B8; cursor: pointer; font-size: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.af-tool:hover { color: #005354; border-color: #CBD5E1; background: #F8FAFC; }
+.af-tool.del:hover { color: #B91C1C; border-color: #FCA5A5; background: #FEF2F2; }
+.af-input {
+  flex: 1; min-width: 0; height: 30px; padding: 0 9px;
+  border: 1px solid #147F74; border-radius: 7px; outline: none;
+  font: 600 13px var(--font-sans, sans-serif); color: #0F1419;
+}
+.af-body { padding: 0 10px 8px 32px; display: flex; flex-direction: column; gap: 6px; }
+.af-body[hidden] { display: none; }
+/* A folder inside a folder: its parent's body already spaces it. */
+.af-body > .af-folder { margin: 0; }
+.af-head[draggable="true"] { cursor: grab; }
+.af-head button { cursor: pointer; }
+.af-empty { margin: 2px 0 4px; font: 500 12px var(--font-sans, sans-serif); color: #94A3B8; }
+
+/* Tick boxes: one per file row, one per folder head (its files). */
+.af-pick {
+  flex: none; width: 22px; height: 22px; margin: 0;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.af-pick input { width: 15px; height: 15px; margin: 0; cursor: pointer; accent-color: #147F74; }
+.af-head > .af-pick { margin-left: 4px; }
+.af-picked { border-color: #147F74 !important; background: rgba(20, 127, 116, 0.06); }
+
+/* Once a file is ticked the bar says how many and what to do with them. */
+.af-bar.picking { justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.af-selbar { flex: 1 1 auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.af-selbar[hidden] { display: none; }
+.af-selcount { font: 700 12.5px var(--font-sans, sans-serif); color: #005354; margin-right: 2px; }
+.af-bulk-move, .af-sel-btn {
+  height: 28px; border: 1px solid #E0E6EE; border-radius: 8px; background: #fff; cursor: pointer;
+  font: 600 12px var(--font-sans, sans-serif); color: #005354;
+}
+.af-bulk-move { padding: 0 6px; width: auto; max-width: 160px; }
+.af-sel-btn { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
+.af-sel-btn:hover, .af-bulk-move:hover { border-color: #147F74; }
+.af-sel-btn.del { color: #B91C1C; }
+.af-sel-btn.del:hover { border-color: #FCA5A5; background: #FEF2F2; }
+/* A file row's rename pencil, in the files box (the CRM row uses its own
+   icon button); the name gives way to a text box while it is renamed. */
+.af-file-rename {
+  flex-shrink: 0; width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: #94A3B8; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.af-file-rename:hover { color: #005354; border-color: #CBD5E1; background: #F8FAFC; }
+.af-file-input { width: 100%; height: 30px; }
+.nf-doc-name[hidden], .od-file-name[hidden] { display: none; }
+[data-af-file] { cursor: grab; }
+[data-af-file] a, [data-af-file] button { cursor: pointer; }
+.af-dragging { opacity: 0.45; }
+
+/* A phone: the name gets the room the arrow and spacing took. */
+@media (max-width: 480px) {
+  .af-chev { display: none; }
+  .af-toggle { gap: 6px; padding: 6px 4px; }
+  .af-head { gap: 2px; flex-wrap: wrap; }
+  /* The name keeps the line; the folder's buttons go under it. */
+  .af-head .af-toggle { flex: 1 1 calc(100% - 30px); }
+  .af-head .af-tools { margin-left: auto; }
+  .af-tool { width: 26px; }
+  .af-body { padding: 0 6px 6px; }
+  /* A file row keeps its name on a line of its own; the buttons go under. */
+  .nf-doc { flex-wrap: wrap; }
+  .nf-doc .nf-doc-body { flex: 1 1 calc(100% - 70px); }
+  .nf-doc .af-file-rename { margin-left: auto; }
+}
+
+/* The picture under the pointer when several ticked files are dragged
+   (dragStack in attachment_folders.js): the grabbed file on a stack of
+   cards, with the count. Off-screen; the browser only photographs it. */
+.af-drag-stack {
+  position: fixed; top: -1000px; left: -1000px; z-index: -1;
+  display: inline-flex; align-items: center; gap: 16px; padding: 10px 14px 14px 10px;
+  font: 600 13px var(--font-sans, sans-serif);
+}
+.af-drag-card {
+  position: relative; display: inline-flex; align-items: center; gap: 8px;
+  max-width: 240px; padding: 9px 12px; border-radius: 9px;
+  background: #fff; color: #0F1419; border: 1px solid #147F74;
+  box-shadow: 4px 4px 0 -1px #fff, 4px 4px 0 0 #9CC9C4, 8px 8px 0 -1px #fff, 8px 8px 0 0 #9CC9C4;
+}
+.af-drag-card i { color: #147F74; }
+.af-drag-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.af-drag-count {
+  padding: 3px 9px; border-radius: 999px; background: #147F74; color: #fff;
+  font: 700 12px var(--font-sans, sans-serif); white-space: nowrap;
+}
+[data-theme="dark"] .af-drag-card {
+  background: #1A2027; color: #F1F5F8; border-color: #33ADAD;
+  box-shadow: 4px 4px 0 -1px #1A2027, 4px 4px 0 0 #2B6F6B, 8px 8px 0 -1px #1A2027, 8px 8px 0 0 #2B6F6B;
+}
+[data-theme="dark"] .af-drag-card i { color: #33ADAD; }

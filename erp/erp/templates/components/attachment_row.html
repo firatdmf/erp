@@ -1,0 +1,26 @@
+{% load i18n %}
+{% comment %}One file of a files box (components/attachments_list.html). Expects
+`doc`, `record` and `url_name`.{% endcomment %}
+{% url url_name|add:"_file" record.pk doc.pk as file_url %}
+<div class="nf-doc" draggable="true" data-af-file="{{ doc.pk }}">
+  {% include "components/attachment_pick.html" %}
+  {% if doc.is_image %}
+  <a class="nf-doc-ico thumb" href="{{ file_url }}" target="_blank" rel="noopener" aria-hidden="true" tabindex="-1" draggable="false">
+    <img src="{{ file_url }}" alt="" loading="lazy" draggable="false">
+  </a>
+  {% else %}
+  <span class="nf-doc-ico">
+    {% if doc.is_pdf %}<i class="fa fa-file-pdf"></i>
+    {% elif doc.extension in 'XLSX,XLS,CSV' %}<i class="fa fa-file-excel"></i>
+    {% elif doc.extension in 'DOC,DOCX' %}<i class="fa fa-file-word"></i>
+    {% else %}<i class="fa fa-file"></i>{% endif %}
+  </span>
+  {% endif %}
+  <span class="nf-doc-body">
+    <a class="nf-doc-name" href="{{ file_url }}" target="_blank" rel="noopener" draggable="false">{{ doc.name }}</a>
+    <span class="nf-doc-meta">{{ doc.pretty_size }} · {{ doc.uploaded_at|date:"d.m.Y" }}{% if doc.uploaded_by %} · {{ doc.uploaded_by.get_full_name|default:doc.uploaded_by.username }}{% endif %}</span>
+  </span>
+  <button type="button" class="af-file-rename" data-af-rename-file title="{% trans 'Rename' %}" aria-label="{% trans 'Rename' %} {{ doc.name }}"><i class="fa fa-pen"></i></button>
+  <button type="button" class="nf-doc-del" title="{% trans 'Delete' %}" aria-label="{% trans 'Delete' %} {{ doc.name }}"
+          data-delete-url="{% url url_name|add:'_delete' record.pk doc.pk %}" data-name="{{ doc.name }}"><i class="fa fa-trash"></i></button>
+</div>

@@ -12,7 +12,7 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext as _gettext
 from todo.models import Task
 from erp.search_utils import unaccent_icontains
-from erp.attachments import attachment_response, files_of, save_uploads
+from erp.attachments import attachment_response, filed, folder_action, save_uploads, zip_response
 from .forms import ContactCreateForm, ContactUpdateForm, NoteForm, CompanyForm
 from todo.forms import TaskForm
 from itertools import chain
@@ -1737,10 +1737,9 @@ def _render_attachment_list(request, kind, owner, errors=()):
     from django.template.loader import render_to_string
     import json as _json
 
-    files = files_of(owner)
     response = HttpResponse(render_to_string(
         "crm/components/_attachments.html",
-        {"attachments": files, "owner_kind": kind, "owner": owner},
+        {"filed": filed(owner), "record": owner, "kind": kind},
         request=request,
     ))
     if errors:
@@ -1756,7 +1755,9 @@ CRM_ATTACHMENT_CDN_FOLDER = "Marketing/crm"
 
 @login_required
 def upload_attachments(request, kind, pk):
-    """Attach one or more files to a CRM record.
+    """Attach one or more files to a CRM record (into `folder`, if given),
+    or apply a folder `action` (erp.attachments.folder_action). A GET is
+    the list, or with ?zip=1 the files as a zip (erp.attachments.zip_response).
 
     Returns the refreshed file list so the card can swap it straight in.
     A file that is rejected or fails to store is reported by name; the
@@ -1764,7 +1765,12 @@ def upload_attachments(request, kind, pk):
     """
     owner = _attachment_owner(kind, pk)
     if request.method != "POST":
+        if request.GET.get("zip"):
+            return zip_response(owner, request.GET.get("folder"))
         return _render_attachment_list(request, kind, owner)
+    if request.POST.get("action"):
+        # A folder made, renamed, deleted, or a file moved between them.
+        return _render_attachment_list(request, kind, owner, errors=folder_action(request, owner))
 
     skipped = save_uploads(request, owner, f"{CRM_ATTACHMENT_CDN_FOLDER}/{kind}")
     return _render_attachment_list(request, kind, owner, errors=skipped)

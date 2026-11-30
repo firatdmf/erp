@@ -1,4 +1,4 @@
-{% load i18n todo_filters %}
+{% load i18n static todo_filters %}
 {% comment %}
   The two groups every CRM record page has in its Attached items card:
   upcoming tasks, and files. A page with a group of its own (a company's
@@ -90,8 +90,11 @@
         <i class="fa fa-spinner fa-spin"></i> {% trans "Uploading…" %}
       </span>
     </form>
-    <div id="attachmentsList" class="od-file-list">
-      {% include "crm/components/_attachments.html" with attachments=record.attachments.all %}
+    <div id="attachmentsList" class="od-file-list"
+         data-url="{% url 'crm:upload_attachments' kind record.id %}">
+      {% include "crm/components/_attachments.html" with record=record %}
     </div>
+    <link rel="stylesheet" href="{% static 'erp/css/attachment_folders.css' %}">
+    <script src="{% static 'erp/js/attachment_folders.js' %}"></script>
   </div>
 </div>

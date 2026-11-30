@@ -1,0 +1,41 @@
+{% load i18n %}
+{% comment %}A record's folders, each with its files, above the files in no folder
+(erp.attachments.filed, erp/js/attachment_folders.js); each folder, with
+the folders inside it, is components/attachment_folder.html. The list around it
+renders the loose files after this include.
+
+  filed         erp.attachments.filed(record)
+  files_url     the record's files route; ?zip=1 (&folder=) downloads a zip
+  row_template  the list's own file row, rendered with `doc`; it includes
+                components/attachment_pick.html, the tick box the bar
+                below acts on
+
+The bar: "Download all" (a zip laid out like the folders), "New folder",
+and once files are ticked, how many, Move to…,
+Delete and Clear.{% endcomment %}
+<div class="af-bar" data-af-strings
+     data-t-name="{% trans 'Folder name' %}"
+     data-t-delete="{% trans 'Delete the folder {name}?' %}"
+     data-t-delete-full="{% trans 'Delete the folder {name}? What it holds moves up a level; no file is deleted.' %}"
+     data-t-delete-files="{% trans 'Delete {n} files? This cannot be undone.' %}"
+     data-t-delete-file="{% trans 'Delete this file? This cannot be undone.' %}"
+     data-t-selected="{% trans '{n} selected' %}"
+     data-t-files="{% trans '{n} files' %}"
+     data-t-root="{% trans 'Drop here to put it outside any folder' %}"
+     data-t-failed="{% trans 'That did not work. Please try again.' %}">
+  <div class="af-selbar" hidden>
+    <span class="af-selcount"></span>
+    <select class="af-bulk-move" data-af-bulk-move aria-label="{% trans 'Move to folder' %}">
+      <option value="" selected disabled>{% trans "Move to…" %}</option>
+      <option value="0">{% trans "No folder" %}</option>
+      {% for folder in filed.all_folders %}<option value="{{ folder.pk }}">{{ folder.path }}</option>{% endfor %}
+    </select>
+    <button type="button" class="af-sel-btn del" data-af-bulk-delete><i class="fa fa-trash"></i>{% trans "Delete" %}</button>
+    <button type="button" class="af-sel-btn" data-af-clear>{% trans "Clear" %}</button>
+  </div>
+  <span class="af-bar-end">
+    {% if filed.count %}<a class="af-new" href="{{ files_url }}?zip=1" download><i class="fa fa-file-zipper"></i>{% trans "Download all" %}</a>{% endif %}
+    <button type="button" class="af-new" data-af-new data-af-top><i class="fa fa-folder-plus"></i>{% trans "New folder" %}</button>
+  </span>
+</div>
+{% for folder in filed.folders %}{% include "components/attachment_folder.html" %}{% endfor %}

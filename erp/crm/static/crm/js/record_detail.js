@@ -206,11 +206,33 @@ function noteComposerSaved() {
 }
 
 // Attached items: "Attach an item" dropdown
+// On a mouse the menu opens on hover, so a click there keeps it open
+// rather than closing what the hover just opened; on touch it toggles.
+const ATTACH_MENU_HOVER = window.matchMedia('(hover: hover) and (pointer: fine)');
+
 function toggleAttachMenu(event) {
   event.stopPropagation();
   const menu = document.getElementById('attachMenu');
-  menu.hidden = !menu.hidden;
+  menu.hidden = ATTACH_MENU_HOVER.matches ? false : !menu.hidden;
 }
+
+document.addEventListener('DOMContentLoaded', function () {
+  const wrap = document.querySelector('.od-attach-menu');
+  const menu = document.getElementById('attachMenu');
+  if (!wrap || !menu) return;
+  let closeTimer = null;
+  wrap.addEventListener('mouseenter', function () {
+    if (!ATTACH_MENU_HOVER.matches) return;
+    clearTimeout(closeTimer);
+    menu.hidden = false;
+  });
+  wrap.addEventListener('mouseleave', function () {
+    if (!ATTACH_MENU_HOVER.matches) return;
+    // A short grace period so crossing the gap above the menu, or a
+    // slightly wide mouse move, doesn't snap it shut.
+    closeTimer = setTimeout(function () { menu.hidden = true; }, 250);
+  });
+});
 
 // The panels that open inside the Attached items card, by menu item.
 const ATTACH_PANELS = {
@@ -284,6 +306,38 @@ document.body.addEventListener('attachmentError', function (e) {
   alert(e.detail.value);
 });
 
+// Folder changes, and uploads into a folder, post to the Files group's
+// upload route and swap the list it answers with.
+function postAttachments(body) {
+  const list = document.getElementById('attachmentsList');
+  return fetch(list.dataset.url, {
+    method: 'POST', body: body,
+    headers: {'X-CSRFToken': RD.csrf, 'X-Requested-With': 'XMLHttpRequest'}
+  }).then(res => {
+    if (!res.ok) throw new Error(res.status);
+    const trigger = res.headers.get('HX-Trigger');
+    return res.text().then(html => {
+      list.innerHTML = html;
+      syncAttachedCounts();
+      if (trigger) alert(JSON.parse(trigger).attachmentError);
+    });
+  });
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+  const list = document.getElementById('attachmentsList');
+  if (!list || !window.NejumFolders) return;
+  NejumFolders.bind(list, {
+    post: postAttachments,
+    upload: function (files, folder) {
+      const body = new FormData();
+      files.forEach(f => body.append('files', f));
+      body.append('folder', folder);
+      return postAttachments(body);
+    }
+  });
+});
+
 function deleteAttachment(id) {
   const row = document.getElementById(`attachment-${id}`);
   fetch(`/crm/attachments/${id}/delete/`, {
@@ -294,7 +348,15 @@ function deleteAttachment(id) {
     row.style.transition = 'all 0.25s ease';
     row.style.opacity = '0';
     row.style.transform = 'translateX(-16px)';
-    setTimeout(() => { row.remove(); syncAttachedCounts(); }, 250);
+    // Re-read the list rather than drop the row, so a folder's count
+    // (and its "empty" line) follow.
+    setTimeout(() => {
+      const list = document.getElementById('attachmentsList');
+      fetch(list.dataset.url, {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+        .then(r => r.ok ? r.text() : Promise.reject())
+        .then(html => { list.innerHTML = html; syncAttachedCounts(); })
+        .catch(() => { row.remove(); syncAttachedCounts(); });
+    }, 250);
   });
 }
 

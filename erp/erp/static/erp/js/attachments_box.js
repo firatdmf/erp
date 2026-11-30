@@ -8,7 +8,8 @@
    With a record (data-url set) files go up as they are picked or dropped.
    Without one they wait in the box, and the page's save hands them over
    with uploadTo once the record is saved. The server answers each upload
-   and delete with the list's HTML, swapped in whole. */
+   and delete with the list's HTML, swapped in whole. The record's folders
+   in that list are driven by NejumFolders (attachment_folders.js). */
 (function () {
   if (window.NejumFiles) return;
 
@@ -49,9 +50,10 @@
         return d;
       });
     }
-    function send(files) {
+    function send(files, folder) {
       var body = new FormData();
       files.forEach(function (f) { body.append('files', f); });
+      if (folder) body.append('folder', folder);
       say(T.uploading);
       return fetch(url, { method: 'POST', body: body, headers: headers }).then(answer);
     }
@@ -80,6 +82,13 @@
     zone.addEventListener('drop', function (e) {
       e.preventDefault(); zone.classList.remove('over');
       if (e.dataTransfer && e.dataTransfer.files.length) add(e.dataTransfer.files);
+    });
+    // Folders: made, renamed, deleted and filled through the same route.
+    NejumFolders.bind(list, {
+      post: function (body) {
+        return fetch(url, { method: 'POST', body: body, headers: headers }).then(answer);
+      },
+      upload: function (files, folder) { return send(files, folder); },
     });
     list.addEventListener('click', function (e) {
       var held = e.target.closest('[data-unqueue]');

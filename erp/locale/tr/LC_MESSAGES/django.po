@@ -17287,3 +17287,118 @@ msgstr ""
 "Kaydedince katkıyı yapana hisse başına %(price)s %(code)s fiyatla "
 "(%(date)s tarihli ihracın fiyatı) hisse çıkarılır: katkının değeri bu "
 "fiyata bölünür, tam hisseye yuvarlanır."
+
+#: erp/templates/components/attachment_folders.html
+msgid "Folder name"
+msgstr "Klasör adı"
+
+#: erp/templates/components/attachment_folders.html
+msgid "Delete the folder {name}?"
+msgstr "{name} klasörü silinsin mi?"
+
+#: erp/templates/components/attachment_folders.html
+msgid "That did not work. Please try again."
+msgstr "Olmadı. Lütfen tekrar deneyin."
+
+#: erp/templates/components/attachment_folders.html
+msgid "New folder"
+msgstr "Yeni klasör"
+
+#: erp/templates/components/attachment_folders.html
+msgid "Add files to this folder"
+msgstr "Bu klasöre dosya ekle"
+
+#: erp/templates/components/attachment_folders.html
+msgid "Rename"
+msgstr "Yeniden adlandır"
+
+#: erp/templates/components/attachment_folders.html
+msgid "Delete folder"
+msgstr "Klasörü sil"
+
+#: erp/templates/components/attachment_folders.html
+msgid "Empty. Drop files here, or drag one in from the list."
+msgstr "Boş. Dosyaları buraya bırakın ya da listeden sürükleyin."
+
+#: erp/templates/components/attachment_move.html
+msgid "Move to folder"
+msgstr "Klasöre taşı"
+
+#: erp/templates/components/attachment_move.html
+msgid "No folder"
+msgstr "Klasör yok"
+
+#: erp/attachments.py
+msgid "Give the folder a name."
+msgstr "Klasöre bir ad verin."
+
+#: erp/attachments.py
+#, python-format
+msgid "There is already a folder called %(name)s here."
+msgstr "Burada zaten %(name)s adında bir klasör var."
+
+#: erp/templates/components/attachment_folders.html
+msgid "Delete {n} files? This cannot be undone."
+msgstr "{n} dosya silinsin mi? Bu geri alınamaz."
+
+#: erp/templates/components/attachment_folders.html
+msgid "Delete this file? This cannot be undone."
+msgstr "Bu dosya silinsin mi? Bu geri alınamaz."
+
+#: erp/templates/components/attachment_folders.html
+msgid "{n} selected"
+msgstr "{n} seçili"
+
+#: erp/templates/components/attachment_folders.html
+msgid "Select the files in this folder"
+msgstr "Bu klasördeki dosyaları seç"
+
+#: erp/templates/components/attachment_folders.html
+msgid "{n} files"
+msgstr "{n} dosya"
+
+#: erp/attachments.py
+msgid "Give the file a name."
+msgstr "Dosyaya bir ad verin."
+
+#: erp/templates/components/attachment_folder.html
+msgid "New folder inside"
+msgstr "İçine yeni klasör"
+
+#: erp/templates/components/attachment_folders.html
+msgid "Delete the folder {name}? What it holds moves up a level; no file is deleted."
+msgstr "{name} klasörü silinsin mi? İçindekiler bir üst seviyeye taşınır; hiçbir dosya silinmez."
+
+#: erp/attachments.py
+msgid "A folder cannot go inside itself."
+msgstr "Bir klasör kendi içine taşınamaz."
+
+#: erp/attachments.py
+#, python-format
+msgid "There is already a folder called %(name)s there."
+msgstr "Orada zaten %(name)s adında bir klasör var."
+
+#: erp/attachments.py
+#, python-format
+msgid "There is already a folder called %(name)s there; rename one of them first."
+msgstr "Orada zaten %(name)s adında bir klasör var; önce birini yeniden adlandırın."
+
+#: erp/templates/components/attachment_folders.html
+msgid "Download all"
+msgstr "Tümünü indir"
+
+#: erp/templates/components/attachment_folder.html
+msgid "Download as zip"
+msgstr "Zip olarak indir"
+
+#: erp/attachments.py
+msgid "Files not included"
+msgstr "Eklenemeyen dosyalar"
+
+#: erp/attachments.py
+msgid "These files could not be read from storage. Open them in the ERP and try again later:"
+msgstr "Bu dosyalar depodan okunamadı. ERP'de açıp daha sonra tekrar deneyin:"
+
+#: erp/templates/components/attachment_folders.html
+msgid "Drop here to put it outside any folder"
+msgstr "Klasörden çıkarmak için buraya bırakın"

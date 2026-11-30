@@ -1,0 +1,6 @@
+{% load i18n %}
+{% comment %}A file row's tick box, for moving or deleting several files at once
+(erp/js/attachment_folders.js). Expects `doc`.{% endcomment %}
+<label class="af-pick" title="{% trans 'Select' %}">
+  <input type="checkbox" data-af-pick value="{{ doc.pk }}" aria-label="{% trans 'Select' %} {{ doc.name }}">
+</label>

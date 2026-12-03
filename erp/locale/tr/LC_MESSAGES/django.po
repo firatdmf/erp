@@ -17415,3 +17415,42 @@ msgstr "Bu dosyalar depodan okunamadı. ERP'de açıp daha sonra tekrar deneyin:
 #: erp/templates/components/attachment_folders.html
 msgid "Drop here to put it outside any folder"
 msgstr "Klasörden çıkarmak için buraya bırakın"
+
+#: erp/templates/components/variant_values.html
+#: operating/templates/operating/warehouse_detail.html
+msgid "Values"
+msgstr "Değerler"
+
+#: erp/templates/components/variant_values.html
+msgid "Attribute…"
+msgstr "Özellik…"
+
+#: erp/templates/components/variant_values.html
+msgid "Starts from {sku}: change what differs."
+msgstr "{sku} temel alındı: farklı olanı değiştirin."
+
+#: erp/templates/components/variant_values.html
+msgid "{sku} is a variant already."
+msgstr "{sku} zaten bir varyant."
+
+#: erp/templates/components/variant_values.html
+msgid "Nothing in the catalog is spelled this way: check the attribute and value."
+msgstr "Katalogda böyle yazılan bir değer yok: özelliği ve değeri kontrol edin."
+
+#: erp/templates/components/variant_values.html
+msgid "Not read: {parts}. Say what each one is."
+msgstr "Okunamadı: {parts}. Her birinin ne olduğunu seçin."
+
+#: operating/templates/operating/warehouse_detail.html
+msgid "Choose what each value is (color, width…):"
+msgstr "Her değerin ne olduğunu seçin (renk, en…):"
+
+#: operating/templates/operating/warehouse_detail.html
+msgid "Use camera"
+msgstr "Kamerayı kullan"
+
+msgid "The catalog has more than one meaning for this: choose which."
+msgstr "Katalogda bunun birden fazla anlamı var: hangisi olduğunu seçin."
+
+msgid "More than one meaning: {parts}. Choose which."
+msgstr "Birden fazla anlamı var: {parts}. Hangisi olduğunu seçin."

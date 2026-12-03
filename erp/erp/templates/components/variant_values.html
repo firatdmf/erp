@@ -1,0 +1,40 @@
+{% load i18n static %}{% comment %}A new variant's values (erp/js/variant_values.js), placed with
+{% variant_values_box %} from catalog_wording. The page reads it with
+NejumVariantValues.box(element): read(sku) fills it from a typed SKU,
+values() is what to send. `attrs` is [[name, label]] for every attribute
+a variant can be described by.{% endcomment %}
+<div class="nvv" data-nvv
+     data-read-url="{% url 'marketing:variant_sku_read' %}"
+     data-suggest-url="{% url 'marketing:attribute_value_suggest' %}"
+     data-attrs="{{ attrs_json }}"
+     data-t-choose="{% trans 'Attribute…' %}"
+     data-t-attribute="{% trans 'Attribute' %}"
+     data-t-value="{% trans 'Value' %}"
+     data-t-remove="{% trans 'Remove' %}"
+     data-t-from="{% trans 'Starts from {sku}: change what differs.' %}"
+     data-t-exists="{% trans '{sku} is a variant already.' %}"
+     data-t-unread="{% trans 'Nothing in the catalog is spelled this way: check the attribute and value.' %}"
+     data-t-unread-note="{% trans 'Not read: {parts}. Say what each one is.' %}"
+     data-t-ask="{% trans 'The catalog has more than one meaning for this: choose which.' %}"
+     data-t-ask-note="{% trans 'More than one meaning: {parts}. Choose which.' %}">
+  <div class="nvv-note" hidden></div>
+  <div class="nvv-rows"></div>
+  <button type="button" class="nvv-add"><i class="fa fa-plus"></i> {% trans "Value" %}</button>
+</div>
+<style>
+  .nvv-note { font: 500 12px/1.45 var(--font-sans, sans-serif); color: var(--gray-600, #4B5563); margin: 0 0 8px; }
+  .nvv-note .nvv-warn { color: #92400E; }
+  .nvv-row { display: flex; gap: 6px; margin-bottom: 6px; align-items: flex-start; }
+  .nvv-row .nvv-attr { flex: 0 0 38%; min-width: 0; height: 40px; padding: 0 8px; border: 1px solid #D7DEE5; border-radius: 9px; background: #fff; font: 500 14px var(--font-sans, sans-serif); cursor: pointer; }
+  .nvv-row .nvv-val-box { flex: 1; min-width: 0; position: relative; }
+  .nvv-row .nvv-val { width: 100%; box-sizing: border-box; height: 40px; padding: 0 10px; border: 1px solid #D7DEE5; border-radius: 9px; font: 500 14px var(--font-sans, sans-serif); }
+  .nvv-row.unread .nvv-attr, .nvv-row.unread .nvv-val { border-color: #F2C94C; background: #FFFBEB; }
+  .nvv-row .nvv-x { flex: 0 0 32px; height: 40px; padding: 0; border: 0; background: none; color: var(--gray-500, #6B7280); font-size: 20px; cursor: pointer; }
+  .nvv-sugg { position: absolute; z-index: 20; left: 0; right: 0; top: 42px; background: #fff; border: 1px solid #D7DEE5; border-radius: 9px; box-shadow: 0 6px 18px rgba(15, 23, 42, .12); overflow: hidden; }
+  .nvv-sugg[hidden] { display: none; }
+  .nvv-sugg .nvv-pick { display: block; width: 100%; text-align: left; padding: 9px 12px; border: 0; background: none; font: 500 13.5px var(--font-sans, sans-serif); cursor: pointer; }
+  .nvv-sugg .nvv-pick:hover { background: #EFF6F5; }
+  .nvv-sugg .nvv-pick small { color: var(--gray-500, #6B7280); }
+  .nvv-add { padding: 4px 0; border: 0; background: none; color: #0B5F60; font: 600 13px var(--font-sans, sans-serif); cursor: pointer; }
+</style>
+<script src="{% static 'erp/js/variant_values.js' %}"></script>

@@ -214,6 +214,16 @@ def variant_name(request):
         for language in CATALOG_LANGUAGES}})
 
 
+@login_required
+@require_GET
+def variant_sku_read(request):
+    """A typed variant SKU read back into its main product and values:
+    ?sku=1026.V106-320-CRYSTAL → 1026, from 1026.V106-320 (colour v-106,
+    width 320) plus embellishment crystal. See marketing.variant_sku."""
+    from .variant_sku import read_variant_sku
+    return JsonResponse(read_variant_sku(request.GET.get("sku")))
+
+
 def _reader():
     from django.utils.translation import get_language
     return (get_language() or "en").lower().split("-")[0]

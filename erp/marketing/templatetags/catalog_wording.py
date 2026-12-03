@@ -26,3 +26,14 @@ def worded_or_stored(attribute_value):
     line reads "r-1106-ecru", the code the mill is sent)."""
     stored = attribute_value.product_variant_attribute_value
     return wording(attribute_value.product_variant_attribute.name, stored) or stored
+
+
+@register.inclusion_tag("components/variant_values.html")
+def variant_values_box():
+    """The box a new variant's values are typed in (erp/js/variant_values.js),
+    offering every attribute a variant can be described by, in the reader's
+    language."""
+    import json
+    from marketing.models import ProductVariantAttribute
+    names = ProductVariantAttribute.objects.order_by("name").values_list("name", flat=True)
+    return {"attrs_json": json.dumps([[n, attribute_label(n)] for n in names])}

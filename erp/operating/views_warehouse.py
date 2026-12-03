@@ -8492,6 +8492,33 @@ def _scan_new_variant(request, sku, name, barcode):
     attribute_value = (request.POST.get("catalog_value") or cp["attribute_value"] or "").strip() or None
     manual_pid = (request.POST.get("catalog_base_product_id") or "").strip()
     existing_base = _Prod.objects.filter(pk=int(manual_pid)).first() if manual_pid.isdigit() else None
+    # The values box sends every value the variant has ([[name, value]]).
+    # Without it, a SKU with a dot is read the way the box reads it — from
+    # the variant it is a change of — and not as one colour made of
+    # everything after the dot ("v106-320-crystal").
+    attributes = None
+    try:
+        sent = json.loads(request.POST.get("catalog_values") or "null")
+    except ValueError:
+        sent = None
+    if isinstance(sent, list):
+        attributes = [(str(p[0]), str(p[1])) for p in sent
+                      if isinstance(p, (list, tuple)) and len(p) == 2 and str(p[0]).strip() and str(p[1]).strip()]
+        # What the box says is all there is: no guess from the label behind it.
+        attribute_name = attribute_value = None
+    elif "." in sku and not request.POST.get("catalog_value"):
+        from marketing.variant_sku import read_variant_sku
+        read = read_variant_sku(sku)
+        if read["ask"]:
+            return None, _gettext("More than one meaning: {parts}. Choose which.").format(
+                parts=", ".join(read["ask"]))
+        if read["values"] and not read["unread"]:
+            attributes = [(v["attribute"], v["value"]) for v in read["values"]]
+            if existing_base is None and read["product"]:
+                existing_base = _Prod.objects.filter(pk=read["product"]["id"]).first()
+    if attributes:
+        attribute_name = attributes[0][0]
+        attribute_value = attributes[0][1]
     from django.db import transaction
     try:
         # Its own savepoint: a refusal takes back a main product the sync
@@ -8499,6 +8526,7 @@ def _scan_new_variant(request, sku, name, barcode):
         with transaction.atomic():
             cat_product, cat_variant, p_created, v_created = sync_roll_to_catalog(
                 base_name=base_name, attribute_name=attribute_name, attribute_value=attribute_value,
+                attributes=attributes or None,
                 variant_sku=sku, variant_barcode=barcode, existing_base_product=existing_base,
             )
     except CatalogSyncConflict as exc:

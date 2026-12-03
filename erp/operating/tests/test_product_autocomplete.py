@@ -229,7 +229,7 @@ class WarehouseFirstCatalogOnDemandTest(TestCase):
         html = self._search("ARDEN-P.1")
         # The attribute NAME comes too: "nevresim takimi" alone reads as
         # a product, and a bare "yes" or "g54" says nothing at all.
-        self.assertIn("model: nevresim takimi", html)
+        self.assertIn("Model: Nevresim takimi", html)
         self.assertNotIn("nevresim_takimi", html)
 
     def test_the_search_does_not_scale_its_queries_with_its_rows(self):
@@ -294,6 +294,19 @@ class WarehouseRowNamedByVariantValuesTest(TestCase):
 
     def test_the_row_is_called_by_its_values(self):
         html = self._search("KREM")
-        self.assertIn("color: cream", html)
-        self.assertIn("width: 320", html)
+        self.assertIn("Color: Cream", html)
+        self.assertIn("Width: 320 cm", html)
         self.assertNotIn("BLACKOUR", html)
+
+    def test_the_values_read_in_the_readers_language(self):
+        from django.conf import settings
+        from marketing.attributes import forget_wordings
+        from marketing.models import CatalogWording
+        CatalogWording.objects.create(kind="name", key="color", language="tr", text="Renk")
+        CatalogWording.objects.create(kind="value", scope="color", key="cream",
+                                      language="tr", text="Krem")
+        forget_wordings()
+        self.client.cookies[settings.LANGUAGE_COOKIE_NAME] = "tr"
+        html = self._search("KREM")
+        forget_wordings()
+        self.assertIn("Renk: Krem", html)

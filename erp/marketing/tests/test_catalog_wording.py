@@ -77,6 +77,20 @@ class WordingTest(TestCase):
             word("value", "color", "White", "ru", "Белый")
             self.assertEqual(display_value("color", "white"), "Белый")
 
+    def test_a_combined_value_reads_as_its_parts(self):
+        word("value", "color", "gray", "tr", "Gri")
+        word("value", "", "pink", "tr", "Pembe")
+        with translation.override("tr"):
+            self.assertEqual(display_value("color", "gray+pink"), "Gri + Pembe")
+            self.assertEqual(display_value("color", "gray + lilac"), "Gri + lilac")
+            self.assertEqual(display_value("color", "teal+lilac"), "Teal + lilac")
+
+    def test_a_combination_worded_whole_keeps_its_own_wording(self):
+        word("value", "color", "gray", "tr", "Gri")
+        word("value", "color", "gray+pink", "tr", "Gül kurusu")
+        with translation.override("tr"):
+            self.assertEqual(display_value("color", "gray+pink"), "Gül kurusu")
+
     def test_one_wording_per_term_and_language(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
             word("value", "yarn", "750 matte nacre", "tr", "again")

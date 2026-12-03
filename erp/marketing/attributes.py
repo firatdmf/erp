@@ -112,9 +112,24 @@ def wording(attribute_name, value="", language=None):
     held, language = _wordings(), _reader_language(language)
     if not str(value or "").strip():
         return held.get((WORDING_NAME, "", term_key(attribute_name), language)) or None
+    scope = term_key(attribute_name)
+
+    def one(key):
+        return (held.get((WORDING_VALUE, scope, key, language))
+                or held.get((WORDING_VALUE, "", key, language)) or None)
+
     key = term_key(value)
-    return (held.get((WORDING_VALUE, term_key(attribute_name), key, language))
-            or held.get((WORDING_VALUE, "", key, language)) or None)
+    whole = one(key)
+    if whole or "+" not in key:
+        return whole
+    # A value made of several ("gray+pink") reads as its parts' wordings
+    # joined, so each term is worded once rather than every combination.
+    # A part nobody has worded stays as stored; none worded → None.
+    parts = [term_key(p) for p in key.split("+") if p.strip()]
+    worded = [one(p) for p in parts]
+    if not any(worded):
+        return None
+    return " + ".join(w or p for w, p in zip(worded, parts))
 
 
 def fold_term(text):

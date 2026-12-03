@@ -6662,28 +6662,27 @@ def product_autocomplete(request):
         """Escape string for safe use inside JS onclick single quotes"""
         return (s or "").replace("\\", "\\\\").replace("'", "\\'").replace('"', '&quot;').replace("\n", " ")
 
-    def unslug(s):
-        """Attribute values are stored slugged and lowercase
-        (`light_cream`, see catalog_sync._norm_value). Un-slug for
-        display, but do NOT title-case: Turkish suffixes carry an
-        apostrophe, and .title() turns "3'lü" into "3'Lü"."""
-        return (s or "").replace("_", " ").strip()
-
     def variant_values(variant, with_names=False):
         """Which variant of the product this is.
 
-        With names ("color: petrol, cristal: yes") for the dropdown row,
+        With names ("Color: Petrol, Cristal: Yes") for the dropdown row,
         because a bare value is often not self-describing — "yes" and
         "g54" say nothing on their own. Without them for the order line
         the pick creates, where the product is already named and the
         card wants to stay short.
+
+        Both read in the reader's language (catalog wording), the way the
+        product page prints them; only shown, never saved on the order.
         """
+        from marketing.attributes import attribute_label, display_value
         parts = []
         for v in variant.product_variant_attribute_values.all():
-            value = unslug(v.product_variant_attribute_value)
-            if not value:
+            stored = (v.product_variant_attribute_value or "").strip()
+            if not stored:
                 continue
-            name = unslug(getattr(v.product_variant_attribute, "name", ""))
+            raw_name = getattr(v.product_variant_attribute, "name", "") or ""
+            value = display_value(raw_name, stored)
+            name = attribute_label(raw_name) if raw_name.strip() else ""
             parts.append(f"{name}: {value}" if (with_names and name) else value)
         return ", ".join(parts)
 

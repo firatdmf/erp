@@ -188,11 +188,19 @@ def _misplaced(urls_q, adopt=()):
 def _move(old_url, new_path):
     """Copy the file, point everything that used it at the copy, and retire
     the original. Returns the new URL."""
-    from .models import ProductCategory, ProductFile, RetiredCdnFile, VariantAttributeValueImage
     from .utils.bunny_storage import download_from_bunny, upload_to_bunny
 
     content = download_from_bunny(storage_path(old_url), stream=False).content
     new_url = upload_to_bunny(content, new_path, purge=False)
+    _repoint(old_url, new_url)
+    return new_url
+
+
+def _repoint(old_url, new_url):
+    """Point everything that used `old_url` at `new_url`, and retire the
+    old file for RETIRE_DAYS (see delete_expired)."""
+    from .models import ProductCategory, ProductFile, RetiredCdnFile, VariantAttributeValueImage
+
     with transaction.atomic():
         ProductFile.everywhere.filter(file_url=old_url).update(file_url=new_url)
         ProductFile.everywhere.filter(video_thumbnail=old_url).update(video_thumbnail=new_url)
@@ -202,7 +210,95 @@ def _move(old_url, new_path):
             url=old_url,
             defaults={"delete_after": timezone.now() + timedelta(days=RETIRE_DAYS)},
         )
-    return new_url
+
+
+# ── Shrinking photos stored before the optimizer ────────────────────────
+#
+# Uploads go through erp/image_optimizer.py (WEB: AVIF, 1500 px, 300 KB).
+# Photos brought in before it — the March 2026 import, the older optimizer's
+# — were stored as they came, some as multi-megabyte PNGs and JPEGs. These
+# put such a photo through the same profile and store the result under a
+# fresh name, the way a move does: the old file is retired, not deleted.
+
+def shrink_candidates(skus=()):
+    """{url: product} for every stored product photo (and colour swatch)
+    one product owns. A photo several products show, or none, is left out:
+    its name and folder aren't one product's to decide."""
+    from .models import Product, ProductFile, VariantAttributeValueImage
+
+    owners = {}
+    files = ProductFile.everywhere.filter(file_type="image").exclude(file_url__isnull=True).exclude(file_url="")
+    for file_url, pid, variant_pid in files.values_list(
+            "file_url", "product_id", "product_variant__product_id"):
+        owners.setdefault(file_url, set()).add(pid or variant_pid)
+    for image_url, pid in VariantAttributeValueImage.objects.exclude(image_url="").values_list(
+            "image_url", "product_id"):
+        owners.setdefault(image_url, set()).add(pid)
+
+    owned = {u: next(iter(p)) for u, p in owners.items() if len(p) == 1 and None not in p and storage_path(u)}
+    products = Product.objects.in_bulk(set(owned.values()))
+    wanted = {s.lower() for s in skus}
+    return {
+        u: products[pid] for u, pid in owned.items()
+        if pid in products and (not wanted or (products[pid].sku or "").lower() in wanted)
+    }
+
+
+MIN_SAVING = 0.10  # a re-encode is kept only if it is at least this much smaller
+
+_TIDY_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{6}\.[a-z0-9]+$")
+
+
+def has_tidy_name(url):
+    """True when the file is named as new_file_name names an upload:
+    "florenza-3fa9c2.avif". Spaces, brackets, capitals, underscores or a
+    name with no title in it ("Generated Image (1).png", "MT-1020.avif",
+    "dh6rrtykbtcszpogsmme.avif") are not."""
+    return bool(_TIDY_NAME.match((storage_path(url) or "").rsplit("/", 1)[-1]))
+
+
+def shrink(old_url, product, apply=False):
+    """Put one stored photo through the WEB profile, and give it a tidy name.
+
+    Returns (bytes before, bytes after, new URL). after is None when the
+    photo is already light and tidily named (or can't be read): it is left
+    as it is. after equals before when it is light but badly named: the
+    same bytes are stored again under a tidy name. The new URL is None
+    unless `apply`. Applied, the file is stored beside the old one (or in
+    the product's folder, for an upload from before the SKU-folder layout)
+    under a fresh name, everything that used the old one points at it, and
+    the old one is retired.
+    """
+    from erp.image_optimizer import CONTENT_TYPES, WEB, optimize_image
+
+    from .utils.bunny_storage import download_from_bunny, upload_to_bunny
+
+    content = download_from_bunny(storage_path(old_url), stream=False).content
+    result = optimize_image(content, WEB)
+    # A photo the optimizer has had already can come out a hair smaller
+    # (one still over the target after the lowest quality is encoded again
+    # at it). That gains nothing and loses detail, and would repeat on every
+    # run; only a real saving is kept.
+    if result is not None and result is not content and result.size > len(content) * (1 - MIN_SAVING):
+        result = content
+    if result is not None and result is not content:
+        data, extension, content_type = result.getvalue(), result.name[result.name.rfind("."):], result.content_type
+    elif not has_tidy_name(old_url):
+        name = storage_path(old_url).rsplit("/", 1)[-1]
+        extension = name[name.rfind("."):].lower() if "." in name else ""
+        data = content
+        content_type = next((t for f, t in CONTENT_TYPES.items()
+                             if extension == {"JPEG": ".jpg"}.get(f, "." + f.lower())), None)
+    else:
+        return len(content), None, None
+    if not apply:
+        return len(content), len(data), None
+
+    folder = storage_path(old_url).rsplit("/", 1)[0] if in_layout(old_url) else product_folder(product)
+    new_url = upload_to_bunny(data, f"{folder}/{new_file_name(product, extension)}",
+                              content_type=content_type, purge=False)
+    _repoint(old_url, new_url)
+    return len(content), len(data), new_url
 
 
 def relocate(product_id, adopt=()):

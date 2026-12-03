@@ -249,6 +249,118 @@ class FoldersFollowUse(TestCase):
                          [url("media/product_images/K12767/K12767.G141/florenza-aaaaaa.avif")])
 
 
+def _png(edge, noise=True):
+    """A PNG of `edge` px a side; noise keeps it from compressing small."""
+    import io, os
+    from PIL import Image
+    img = Image.frombytes("RGB", (edge, edge), os.urandom(edge * edge * 3)) if noise \
+        else Image.new("RGB", (edge, edge), "white")
+    out = io.BytesIO()
+    img.save(out, format="PNG")
+    return out.getvalue()
+
+
+@override_settings(BUNNY_CDN_URL=CDN)
+@patch("marketing.utils.bunny_storage.upload_to_bunny", side_effect=lambda content, path, **kw: url(path))
+class ShrinkingOldPhotos(TestCase):
+    """Photos stored before the optimizer, put through it (shrink)."""
+
+    def setUp(self):
+        self.product = Product.objects.create(title="Florenza", sku="K12767")
+        self.g141 = ProductVariant.objects.create(product=self.product, variant_sku="K12767.G141")
+
+    def _row(self, path, variant=None):
+        return ProductFile.objects.create(product=self.product, product_variant=variant, file_url=url(path))
+
+    def _download(self, content):
+        return patch("marketing.utils.bunny_storage.download_from_bunny",
+                     return_value=MagicMock(content=content))
+
+    def test_a_heavy_png_becomes_a_light_avif_under_a_fresh_name(self, upload):
+        old = "media/product_images/product_K12767/Generated Image (1).png"
+        row = self._row(old)
+        content = _png(1800)
+        with self._download(content):
+            before, after, new_url = product_images.shrink(url(old), self.product, apply=True)
+        self.assertEqual(before, len(content))
+        self.assertLess(after, before)
+        # An upload from before the SKU folders lands in the product's.
+        self.assertRegex(new_url, rf"^{CDN}/media/product_images/K12767/{NAME}\.avif$")
+        self.assertEqual(upload.call_args.kwargs["content_type"], "image/avif")
+        row.refresh_from_db()
+        self.assertEqual(row.file_url, new_url)
+
+    def test_the_old_file_is_retired_not_deleted(self, upload):
+        old = "media/product_images/K12767/K12767.G141/florenza-aaaaaa.png"
+        self._row(old, self.g141)
+        with self._download(_png(1800)):
+            _, _, new_url = product_images.shrink(url(old), self.product, apply=True)
+        # Beside the old one, when that was already in the layout.
+        self.assertTrue(new_url.startswith(url("media/product_images/K12767/K12767.G141/")))
+        self.assertEqual(RetiredCdnFile.objects.get().url, url(old))
+
+    def test_a_dry_run_changes_nothing(self, upload):
+        old = "media/product_images/K12767/florenza-aaaaaa.png"
+        row = self._row(old)
+        with self._download(_png(1800)):
+            before, after, new_url = product_images.shrink(url(old), self.product)
+        self.assertLess(after, before)
+        self.assertIsNone(new_url)
+        upload.assert_not_called()
+        row.refresh_from_db()
+        self.assertEqual(row.file_url, url(old))
+        self.assertFalse(RetiredCdnFile.objects.exists())
+
+    def test_a_light_photo_with_an_untidy_name_is_stored_again_under_a_tidy_one(self, upload):
+        old = "media/product_images/K12767/Generated Image (1).avif"
+        row = self._row(old)
+        with patch("erp.image_optimizer.optimize_image", side_effect=lambda f, p: f), \
+                self._download(b"light"):
+            before, after, new_url = product_images.shrink(url(old), self.product, apply=True)
+        self.assertEqual((before, after), (5, 5))
+        self.assertRegex(new_url, rf"^{CDN}/media/product_images/K12767/{NAME}\.avif$")
+        self.assertEqual(upload.call_args.args[0], b"light")  # the same bytes, not re-encoded
+        self.assertEqual(upload.call_args.kwargs["content_type"], "image/avif")
+        row.refresh_from_db()
+        self.assertEqual(row.file_url, new_url)
+        self.assertEqual(RetiredCdnFile.objects.get().url, url(old))
+
+    def test_a_re_encode_that_saves_next_to_nothing_is_not_kept(self, upload):
+        from erp.image_optimizer import OptimizedImage
+        old = "media/product_images/K12767/florenza-aaaaaa.avif"
+        self._row(old)
+        content = b"x" * 1000
+        with patch("erp.image_optimizer.optimize_image",
+                   return_value=OptimizedImage(b"y" * 990, "florenza.avif", "AVIF")), \
+                self._download(content):
+            self.assertEqual(product_images.shrink(url(old), self.product, apply=True), (1000, None, None))
+        upload.assert_not_called()
+
+    def test_what_counts_as_a_tidy_name(self, upload):
+        self.assertTrue(product_images.has_tidy_name(url("media/product_images/K12767/florenza-3fa9c2.avif")))
+        self.assertTrue(product_images.has_tidy_name(url("media/product_images/K12767/kizilirmak-grek-3fa9c2.jpg")))
+        for name in ("Generated Image (1).png", "MT-1020.avif", "dh6rrtykbtcszpogsmme.avif",
+                     "Gemini_Generated_Image_3jms.avif", "florenza.avif"):
+            self.assertFalse(product_images.has_tidy_name(url(f"media/product_images/K12767/{name}")), name)
+
+    def test_a_photo_already_light_is_left_alone(self, upload):
+        old = "media/product_images/K12767/florenza-aaaaaa.avif"
+        self._row(old)
+        with patch("erp.image_optimizer.optimize_image", side_effect=lambda f, p: f), \
+                self._download(b"light"):
+            self.assertEqual(product_images.shrink(url(old), self.product, apply=True), (5, None, None))
+        upload.assert_not_called()
+
+    def test_only_a_photo_one_product_owns_is_a_candidate(self, upload):
+        mine = self._row("media/product_images/K12767/florenza-aaaaaa.png")
+        other = Product.objects.create(title="Other", sku="X1")
+        shared = "media/product_images/K12767/shared-bbbbbb.png"
+        self._row(shared)
+        ProductFile.objects.create(product=other, file_url=url(shared))
+        self.assertEqual(list(product_images.shrink_candidates()), [mine.file_url])
+        self.assertEqual(product_images.shrink_candidates(["x1"]), {})
+
+
 @override_settings(BUNNY_CDN_URL=CDN)
 @patch("marketing.utils.bunny_storage.delete_empty_bunny_folder", return_value=True)
 @patch("marketing.utils.bunny_storage.delete_from_bunny", return_value=True)

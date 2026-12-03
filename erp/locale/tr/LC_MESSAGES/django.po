@@ -11452,6 +11452,11 @@ msgstr[1] "%(counter)s top"
 msgid "Rolls not yet chosen"
 msgstr "Toplar henüz seçilmedi"
 
+#: operating/templates/operating/order_print.html
+msgctxt "goods bought for the order, not arrived yet"
+msgid "On the way"
+msgstr "Yolda"
+
 #: operating/views_warehouse.py
 msgid ""
 "This warehouse belongs to another book — pick one of the supplier account's "

@@ -148,7 +148,7 @@
          list's. Nothing reserved yet, no headings.{% endcomment %}
       {% for shelf in g.shelves %}
       {% if g.has_rolls %}
-      <tr class="wh"><td colspan="6">{% if shelf.name %}{{ shelf.name }} <span>· {% blocktrans count counter=shelf.roll_count %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktrans %}</span>{% else %}{% trans "Rolls not yet chosen" %}{% endif %}</td></tr>
+      <tr class="wh"><td colspan="6">{% if shelf.expected %}{% trans "On the way" context "goods bought for the order, not arrived yet" %}{% if shelf.roll_count %} <span>· ≈ {% blocktrans count counter=shelf.roll_count %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktrans %}</span>{% endif %}{% elif shelf.name %}{{ shelf.name }} <span>· {% blocktrans count counter=shelf.roll_count %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktrans %}</span>{% else %}{% trans "Rolls not yet chosen" %}{% endif %}</td></tr>
       {% endif %}
       {% for row in shelf.rows %}
       {% with item=row.item %}
@@ -182,7 +182,7 @@
            the separator a comma, whatever locale the person printing has
            active — a Turkish session renders 4.577,91 for the same figure,
            and this document quotes dollars to a foreign customer. {% endcomment %}
-        <td class="num">{{ row.quantity|default:0|floatformat:"2u"|intcomma:False }}&nbsp;{{ item.unit_short }}
+        <td class="num">{% if row.expected %}≈&nbsp;{% endif %}{{ row.quantity|default:0|floatformat:"2u"|intcomma:False }}&nbsp;{{ item.unit_short }}
           {% if row.pack_count %}<div class="packs">{{ row.pack_count }}&nbsp;{{ row.pack_noun }}</div>{% endif %}
         </td>
         <td class="num">{{ order_currency_symbol }}{{ item.price|default:0|floatformat:"2u"|intcomma:False }}</td>

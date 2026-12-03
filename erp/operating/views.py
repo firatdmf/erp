@@ -3795,9 +3795,20 @@ def order_print_shelves(order, items):
     warehouse accounts for, so it prints whole under the warehouse holding
     most of it. Split amounts round like the whole line does, the last
     piece taking what is left, so the pieces add up to it to the cent. A
-    line with nothing reserved closes the sheet, under no warehouse."""
+    line with nothing reserved closes the sheet, under no warehouse.
+
+    The meters no reserved roll covers, on a line a supplier purchase
+    still on order brings in (attach_line_purchases — the same rolls the
+    order page draws in purple), print as their own row under "On the
+    way", after the warehouses: its quantity marked ≈, its rolls the
+    plan's guess. Without it the sheet printed 185 m beside the 4 rolls
+    holding 113 of them. The purchase is not named: this sheet goes to
+    the customer, and the supplier's paperwork is not theirs."""
     from decimal import Decimal, ROUND_HALF_UP
     from types import SimpleNamespace
+
+    attach_line_purchases(items, order.supplier_purchases.exclude(status="cancelled")
+                          .select_related("intake_warehouse"))
 
     held = {}
     for r in (order.stock_reservations.filter(order_item__isnull=False)
@@ -3811,13 +3822,38 @@ def order_print_shelves(order, items):
         wh[2] += r["quantity"] or Decimal("0")
 
     shelves = {}
+    EXPECTED = "expected"
 
     def shelf(key, name):
-        return shelves.setdefault(key, SimpleNamespace(name=name, rows=[], rolls=set()))
+        return shelves.setdefault(key, SimpleNamespace(name=name, rows=[], rolls=set(),
+                                                       expected=key == EXPECTED,
+                                                       expected_rolls=0))
 
     for it in items:
-        per = held.get(it.pk)
+        per = held.get(it.pk) or {}
         qty = it.quantity or Decimal("0")
+        coming = qty - sum((w[2] for w in per.values()), Decimal("0"))
+        if it.expected_rolls and coming > 0:
+            # Each warehouse's held meters, then what is on its way.
+            pieces = [(key, name, rolls, meters)
+                      for key, (name, rolls, meters) in sorted(per.items(), key=lambda kv: kv[1][0])]
+            pieces.append((EXPECTED, "", None, coming))
+            spent = Decimal("0.00")
+            for n, (key, name, rolls, meters) in enumerate(pieces, start=1):
+                amount = (it.line_total_calc - spent if n == len(pieces) else
+                          (meters * (it.price or Decimal("0"))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+                spent += amount
+                s = shelf(key, name)
+                if rolls is None:
+                    count = len(it.expected_rolls) if units.counts_packs(it.pack_type) else 0
+                    s.expected_rolls += count
+                else:
+                    count = len(rolls) if units.counts_packs(it.pack_type) else 0
+                    s.rolls |= rolls
+                s.rows.append(SimpleNamespace(item=it, quantity=meters, amount=amount,
+                                              pack_count=count, expected=rolls is None,
+                                              pack_noun=units.pack_noun(it.pack_type, count)))
+            continue
         whole = SimpleNamespace(item=it, quantity=qty, amount=it.line_total_calc,
                                 pack_count=it.pack_count, pack_noun=it.pack_noun)
         if not per:
@@ -3842,12 +3878,14 @@ def order_print_shelves(order, items):
                                           pack_noun=units.pack_noun(it.pack_type, len(rolls))))
             s.rolls |= rolls
 
-    ordered = sorted((s for k, s in shelves.items() if k is not None), key=lambda s: s.name)
-    if None in shelves:
-        ordered.append(shelves[None])
+    ordered = sorted((s for k, s in shelves.items() if k not in (None, EXPECTED)),
+                     key=lambda s: s.name)
+    for key in (EXPECTED, None):
+        if key in shelves:
+            ordered.append(shelves[key])
     for s in ordered:
-        s.roll_count = len(s.rolls)
-    return ordered, bool(held)
+        s.roll_count = s.expected_rolls if s.expected else len(s.rolls)
+    return ordered, bool(held) or EXPECTED in shelves
 
 
 def order_print_totals_units(items, pack_count):

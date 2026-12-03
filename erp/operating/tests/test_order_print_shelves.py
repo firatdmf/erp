@@ -9,6 +9,7 @@ Run with:
 import html
 import re
 import uuid
+from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -17,7 +18,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounting.models import Book, CurrencyCategory
-from accounting.models_accounts import CurrentAccount
+from accounting.models_accounts import CurrentAccount, Invoice
 from crm.models import Contact
 from marketing.models import Product, ProductVariant
 from operating.models import (Order, OrderItem, OrderStockReservation, Warehouse,
@@ -114,6 +115,54 @@ class OrderPrintShelvesTest(TestCase):
         self.assertEqual([cls for cls, _ in rows][:2], ["wh", ""])
         self.assertTrue(rows[0][1].startswith("Laleli Fabrika · 2 rolls"), rows[0][1])
         self.assertIn("50.00 m", rows[1][1])
+
+    def _coming(self, order, *tops, status="ordered"):
+        supplier = CurrentAccount.objects.create(
+            book=order.current_account.book, code=f"S-{order.pk}-{status}", name="Mill",
+            type="supplier", default_currency=self.usd)
+        return Invoice.objects.create(
+            book=order.current_account.book, current_account=supplier, currency=self.usd,
+            type="purchase", status=status, number=f"PUR-{order.pk}-{status}",
+            date=date(2026, 11, 17), due_date=date(2026, 12, 17), for_order=order,
+            intake_plan={"products": [{"unit": "m", "pack_type": "roll", "variants": [
+                {"sku": "KRP.1", "tops": [{"qty": t, "barcode": ""} for t in tops]}]}]})
+
+    def test_the_part_still_on_a_purchase_prints_on_the_way(self):
+        """Order 359: 185.40 m, 113.10 of it in 4 held rolls, the rest on a
+        purchase still on order. The sheet printed the whole line beside
+        the 4 rolls; the meters coming print as their own ≈ row, unnamed."""
+        order = self._order(self.laleli, "ORD-11")
+        line = self._line(order, "50", "3.33")                   # $166.50
+        self._hold(line, "R-7", "20", "Laleli", self.laleli)
+        self._coming(order, "18", "12.5")
+        self._coming(order, "99", status="cancelled")           # brings nothing
+
+        rows = self._print(order)
+        self.assertEqual([cls for cls, _ in rows][:4], ["wh", "", "wh", ""])
+        self.assertTrue(rows[0][1].startswith("Laleli · 1 roll"), rows[0][1])
+        self.assertIn("20.00 m", rows[1][1]); self.assertIn("$66.60", rows[1][1])
+        self.assertTrue(rows[2][1].startswith("On the way · ≈ 2 rolls"), rows[2][1])
+        self.assertIn("≈ 30.00 m", rows[3][1]); self.assertIn("$99.90", rows[3][1])
+        self.assertNotIn("PUR-", " ".join(text for _, text in rows))
+
+    def test_a_line_wholly_on_its_way_prints_under_on_the_way(self):
+        order = self._order(self.laleli, "ORD-12")
+        self._line(order, "30")
+        self._coming(order, "30")
+        rows = self._print(order)
+        self.assertEqual([cls for cls, _ in rows][:2], ["wh", ""])
+        self.assertTrue(rows[0][1].startswith("On the way · ≈ 1 roll"), rows[0][1])
+        self.assertIn("≈ 30.00 m", rows[1][1]); self.assertIn("$60.00", rows[1][1])
+
+    def test_a_received_purchase_prints_nothing_on_the_way(self):
+        order = self._order(self.laleli, "ORD-13")
+        line = self._line(order, "50")
+        self._hold(line, "R-8", "10", "Laleli", self.laleli)
+        self._hold(line, "R-9", "20", "Laleli Fabrika", self.laleli)
+        self._coming(order, "20", status="received")
+        page = " ".join(text for _, text in self._print(order))
+        self.assertNotIn("On the way", page)
+        self.assertIn("50.00 m", page)
 
     def test_an_order_with_nothing_reserved_prints_no_headings(self):
         order = self._order(self.laleli, "ORD-4")

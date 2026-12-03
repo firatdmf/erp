@@ -144,6 +144,8 @@ class OrderPrintShelvesTest(TestCase):
         self.assertTrue(rows[2][1].startswith("On the way · ≈ 2 rolls"), rows[2][1])
         self.assertIn("≈ 30.00 m", rows[3][1]); self.assertIn("$99.90", rows[3][1])
         self.assertNotIn("PUR-", " ".join(text for _, text in rows))
+        # The foot counts every roll above it: 1 held + ≈ 2 coming.
+        self.assertIn("≈ 3 rolls", [text for cls, text in rows if cls == "sum"][0])
 
     def test_a_line_wholly_on_its_way_prints_under_on_the_way(self):
         order = self._order(self.laleli, "ORD-12")
@@ -153,6 +155,7 @@ class OrderPrintShelvesTest(TestCase):
         self.assertEqual([cls for cls, _ in rows][:2], ["wh", ""])
         self.assertTrue(rows[0][1].startswith("On the way · ≈ 1 roll"), rows[0][1])
         self.assertIn("≈ 30.00 m", rows[1][1]); self.assertIn("$60.00", rows[1][1])
+        self.assertIn("≈ 1 roll", [text for cls, text in rows if cls == "sum"][0])
 
     def test_a_received_purchase_prints_nothing_on_the_way(self):
         order = self._order(self.laleli, "ORD-13")
@@ -162,6 +165,7 @@ class OrderPrintShelvesTest(TestCase):
         self._coming(order, "20", status="received")
         page = " ".join(text for _, text in self._print(order))
         self.assertNotIn("On the way", page)
+        self.assertNotIn("≈", page)
         self.assertIn("50.00 m", page)
 
     def test_an_order_with_nothing_reserved_prints_no_headings(self):

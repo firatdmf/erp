@@ -221,7 +221,7 @@
       {% if order_total_packs %}
       <tr class="sum">
         <td colspan="3"></td>
-        <td class="val">{{ order_total_packs }}&nbsp;{{ order_total_pack_noun }}</td>
+        <td class="val">{% if order_total_packs_estimated %}≈&nbsp;{% endif %}{{ order_total_packs }}&nbsp;{{ order_total_pack_noun }}</td>
         <td colspan="2"></td>
       </tr>
       {% endif %}

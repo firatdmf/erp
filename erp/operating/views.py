@@ -3888,6 +3888,13 @@ def order_print_shelves(order, items):
     return ordered, bool(held) or EXPECTED in shelves
 
 
+def expected_roll_count(shelves):
+    """The rolls the sheet's "On the way" rows say are coming — the
+    plan's guess, added to the foot's count of rolls in hand so the foot
+    adds up the rows above it (the foot then prints it ≈)."""
+    return sum(s.roll_count for s in shelves if s.expected)
+
+
 def order_print_totals_units(items, pack_count):
     """The unit and pack noun the foot of an order's lines prints.
 
@@ -3896,7 +3903,8 @@ def order_print_totals_units(items, pack_count):
     otherwise. Mixed packs fall back to the generic "packs".
     """
     unit_set = {it.unit_short for it in items}
-    pack_set = {it.pack_type for it in items if it.pack_count}
+    pack_set = {it.pack_type for it in items
+                if it.pack_count or getattr(it, "expected_rolls", None)}
     return {
         "order_total_unit": unit_set.pop() if len(unit_set) == 1 else "",
         "order_total_pack_noun": (units.pack_noun(pack_set.pop(), pack_count)
@@ -3965,8 +3973,10 @@ class OrderPrint(DetailView):
         ctx["order_total"] = total
         ctx["order_currency_symbol"] = order.currency_symbol
         ctx["order_total_quantity"] = total_qty
-        ctx["order_total_packs"] = len(pack_ids)
-        ctx.update(order_print_totals_units(items, len(pack_ids)))
+        coming = expected_roll_count(shelves)
+        ctx["order_total_packs"] = len(pack_ids) + coming
+        ctx["order_total_packs_estimated"] = bool(coming)
+        ctx.update(order_print_totals_units(items, len(pack_ids) + coming))
         ctx["is_pdf"] = True   # template can strip JS auto-print when rendering for PDF
         ctx["has_customer_info"] = bool(order.contact_id or order.company_id or order.web_client_id)
         ctx["has_delivery_info"] = order_has_delivery_info(order)
@@ -4107,6 +4117,7 @@ def combined_print_context(orders, request=None):
 
     groups, items = [], []
     total, total_qty, pack_ids = Decimal("0.00"), Decimal("0"), set()
+    coming = 0
     # One sheet, one total — so it has to be in ONE currency. Orders
     # for the same customer usually share theirs; where they don't
     # (an order raised before orders carried one is dollars, a newer
@@ -4120,6 +4131,7 @@ def combined_print_context(orders, request=None):
         totals[o.pk] = o_total
         shelves, has_rolls = order_print_shelves(o, rows)
         groups.append({"order": o, "items": rows, "shelves": shelves, "has_rolls": has_rolls})
+        coming += expected_roll_count(shelves)
         items.extend(rows)
         total += o_total
         base_total += o.to_base(o_total)
@@ -4161,8 +4173,9 @@ def combined_print_context(orders, request=None):
                                   else _base_currency_symbol()),
         "combined_mixed_currency": sorted(codes) if len(codes) > 1 else None,
         "order_total_quantity": total_qty,
-        "order_total_packs": len(pack_ids),
-        **order_print_totals_units(items, len(pack_ids)),
+        "order_total_packs": len(pack_ids) + coming,
+        "order_total_packs_estimated": bool(coming),
+        **order_print_totals_units(items, len(pack_ids) + coming),
         "brand_line": brand_name_for(),
         "has_customer_info": bool(primary.contact_id or primary.company_id
                                   or primary.web_client_id),

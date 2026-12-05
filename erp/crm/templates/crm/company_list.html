@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% load static %}
+{% load static %}{% load operating_tags %}
 {% block title %}{% trans "Companies" %} | Nejum ERP{% endblock %}
 
 {% block css %}
@@ -559,10 +559,8 @@
         </span>
         <div style="min-width:0;">
           <div class="ord-co-n">{{ company.name }}</div>
-          {% if company.contacts_count > 0 %}
-            <div class="ord-co-sub">{{ company.contacts_count }} {% blocktrans count counter=company.contacts_count %}contact{% plural %}contacts{% endblocktrans %}</div>
-          {% else %}
-            <div class="ord-co-sub">{% trans "No contacts" %}</div>
+          {% if company.country %}
+            <div class="ord-co-sub">{{ company.country|country_name }}</div>
           {% endif %}
         </div>
         <div class="cell-email">

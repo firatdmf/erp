@@ -343,7 +343,8 @@ class CurrentAccountList(View):
 
         # Paginate — stats above stay whole-filtered-set; only the rows page.
         from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
-        paginator = Paginator(qs, 50)
+        # The rows show the linked record's country under the name.
+        paginator = Paginator(qs.select_related("contact", "company"), 50)
         try:
             page = paginator.page(request.GET.get("page") or 1)
         except (EmptyPage, PageNotAnInteger):

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% load static %}
+{% load static %}{% load operating_tags %}
 {% block title %}{% trans "Contacts" %} | Nejum ERP{% endblock %}
 
 {% block css %}
@@ -522,8 +522,8 @@
 
         <div class="ord-name">
           <div class="ord-name-main">{{ contact.name }}</div>
-          {% if contact.title %}
-            <div class="ord-name-sub">{{ contact.title }}</div>
+          {% if contact.country %}
+            <div class="ord-name-sub">{{ contact.country|country_name }}</div>
           {% endif %}
         </div>
 

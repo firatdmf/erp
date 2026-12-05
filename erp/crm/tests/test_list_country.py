@@ -49,3 +49,13 @@ class CountryUnderTheName(TestCase):
         html = r.content.decode()
         self.assertIn('<span class="ca-country">Russia</span>', html)
         self.assertEqual(html.count('class="ca-country"'), 1)
+
+    def test_search_shows_the_country_and_reads_notes(self):
+        from crm.models import Note
+        Note.everywhere.create(contact=self.zahra, content="Hasavyurt. MİR 730")
+        r = self.client.get(reverse("global_search"), {"q": "zahra", "type": "contacts"})
+        row = [x for x in r.json()["results"] if x["name"] == "Zahra Magamedova"][0]
+        self.assertEqual(row["detail"], "Russia")
+        # A cargo code taken out of a legacy name is found in the note.
+        r = self.client.get(reverse("global_search"), {"q": "mir 730", "type": "contacts"})
+        self.assertEqual([x["name"] for x in r.json()["results"]], ["Zahra Magamedova"])

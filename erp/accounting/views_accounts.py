@@ -633,7 +633,8 @@ def _crm_subtitle(obj):
     bits = []
     country = (getattr(obj, "country", "") or "").strip()
     if country:
-        bits.append(country)
+        from operating.countries import country_name
+        bits.append(country_name(country))
     email = getattr(obj, "email", None)
     if isinstance(email, list):          # Contact/Company hold an array
         email = email[0] if email else ""

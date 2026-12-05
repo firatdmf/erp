@@ -1,0 +1,64 @@
+/* Country and phone fields (erp/js/country_phone.js). */
+
+.cp-picker { position: relative; width: 100%; }
+.cp-picker > input[type="text"] { width: 100%; box-sizing: border-box; }
+.cp-picker > input.cp-has-flag { padding-left: 42px !important; }
+.cp-chosen {
+  position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.cp-flag {
+  flex-shrink: 0; width: 20px; height: 14px; object-fit: cover;
+  border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+/* The phone box sits where the plain input was, inside the row's border. */
+.cp-phone { width: 100%; }
+.cp-phone-field {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 42px; padding: 0 14px; box-sizing: border-box; cursor: text;
+}
+/* base.css pads every button: reset it, or the flag gets 20px around it. */
+.cp-phone-country {
+  display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
+  margin: 0; padding: 0 !important; border: 0; background: none;
+  box-shadow: none; min-height: 0; cursor: pointer; color: inherit;
+}
+.cp-phone-country:focus-visible { outline: 2px solid #147F74; outline-offset: 3px; border-radius: 3px; }
+.cp-chev { font-size: 10px; color: #94a3b8; transition: transform 0.15s ease; }
+.cp-chev.up { transform: rotate(180deg); }
+.cp-phone-code { flex-shrink: 0; font-weight: 700; font-size: 14px; color: #0F1419; }
+.cp-phone-number {
+  flex: 1; min-width: 0; margin: 0; padding: 0 !important;
+  border: 0 !important; outline: none; background: transparent !important;
+  box-shadow: none !important; font: inherit; font-size: 14px; color: inherit;
+}
+
+/* The lists float on <body>, so no panel can clip them. */
+.cp-list {
+  position: fixed; z-index: 100000;
+  width: max-content; max-width: min(360px, calc(100vw - 16px));
+  box-sizing: border-box; overflow-y: auto;
+  margin: 0; padding: 4px; list-style: none;
+  background: #fff; border: 1px solid #e5e7eb; border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+}
+.cp-option, .cp-empty {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 6px;
+  font: 500 13.5px var(--font-sans, inherit); color: #1e293b;
+}
+.cp-option { cursor: pointer; }
+.cp-empty { color: #94a3b8; }
+.cp-option.active { background: #EFF6F5; }
+.cp-option.selected { background: #DCEFEC; }
+.cp-option.selected .cp-dial, .cp-option.selected .cp-dial-name { color: #0F5F57; }
+.cp-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cp-check { font-size: 11px; color: #147F74; }
+.cp-dial { flex-shrink: 0; min-width: 3.2em; font-variant-numeric: tabular-nums; }
+.cp-dial-name { color: #64748b; overflow-wrap: anywhere; }
+
+/* Outside the CRM phone rows the box wears the input's own class (border,
+   radius); keep it a row whatever that class says about display. */
+.cp-phone-field.cp-phone-own { display: flex !important; align-items: center; width: 100%; }

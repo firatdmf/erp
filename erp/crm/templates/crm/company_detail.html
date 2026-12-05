@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load i18n todo_filters todo_tags crm_tags static accounts_tags %}
+{% load i18n todo_filters todo_tags crm_tags static accounts_tags operating_tags %}
 {% block title %}{% trans "Company" %} · {{ company.name }} | Nejum ERP{% endblock %}
 {% comment %}
 Company detail. The same page as contact_detail.html — one stylesheet
@@ -63,11 +63,11 @@ follow-up email campaign while it is still a prospect.
         {% endif %}
         {% if company.phone %}
           {% if company.website or company.email %}<span class="od-dot"></span>{% endif %}
-          <span><i class="fa fa-phone"></i>{{ company.phone.0 }}</span>
+          <span><i class="fa fa-phone"></i><span data-phone-show>{{ company.phone.0 }}</span></span>
         {% endif %}
         {% if company.address or company.country %}
           {% if company.website or company.email or company.phone %}<span class="od-dot"></span>{% endif %}
-          <span><i class="fa fa-map-pin"></i>{{ company.address }}{% if company.address and company.country %} · {% endif %}{{ company.country }}</span>
+          <span><i class="fa fa-map-pin"></i>{{ company.address }}{% if company.address and company.country %} · {% endif %}{{ company.country|country_name }}</span>
         {% endif %}
         {% if not company.website and not company.email and not company.phone and not company.address and not company.country %}
           <span class="od-empty-mute">{% trans "No contact details yet" %}</span>
@@ -234,7 +234,7 @@ follow-up email campaign while it is still a prospect.
               {% if company.group %}
                 <div class="od-cust-c">{{ company.group.name }}</div>
               {% elif company.country %}
-                <div class="od-cust-c">{{ company.country }}</div>
+                <div class="od-cust-c">{{ company.country|country_name }}</div>
               {% endif %}
             </div>
           </div>
@@ -256,7 +256,7 @@ follow-up email campaign while it is still a prospect.
                 <span class="k">{% trans "Phone" %}{{ company.phone|length|pluralize }}</span>
                 <div class="od-dt-stack">
                   {% for phone in company.phone %}
-                    <span class="v-line">{{ phone }}</span>
+                    <span class="v-line" data-phone-show>{{ phone }}</span>
                   {% endfor %}
                 </div>
               </div>
@@ -295,7 +295,7 @@ follow-up email campaign while it is still a prospect.
             {% if company.country %}
               <div class="od-dt-block">
                 <span class="k">{% trans "Country" %}</span>
-                <div class="od-dt-stack"><span class="v-line">{{ company.country }}</span></div>
+                <div class="od-dt-stack"><span class="v-line">{{ company.country|country_name }}</span></div>
               </div>
             {% endif %}
 

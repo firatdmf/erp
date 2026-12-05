@@ -178,6 +178,9 @@ class ContactCreateForm(ModelForm):
         exclude = ("company", "email", "phone")
         widgets = {
             "birthday": forms.DateInput(attrs={"type": "date"}),
+            # A code ("TR") picked from the countries, named in the reader's
+            # language (erp/js/country_phone.js).
+            "country": forms.TextInput(attrs={"data-country-picker": ""}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -339,6 +342,7 @@ class ContactUpdateForm(KeepUnsentFieldsMixin, ModelForm):
     class Meta:
         model = Contact
         exclude = ["email", "phone"]
+        widgets = {"country": forms.TextInput(attrs={"data-country-picker": ""})}
 
 
 class CompanyForm(KeepUnsentFieldsMixin, ModelForm):
@@ -482,6 +486,7 @@ class CompanyForm(KeepUnsentFieldsMixin, ModelForm):
     class Meta:
         model = Company
         exclude = ["email", "phone"]  # Exclude ArrayFields, we'll handle them manually
+        widgets = {"country": forms.TextInput(attrs={"data-country-picker": ""})}
 
 
 class NoteForm(ModelForm):

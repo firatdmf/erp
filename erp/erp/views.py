@@ -562,6 +562,8 @@ class GlobalSearch(View):
         limit = 50 if search_type != 'all' else 5
 
         # 1. Contacts (email and phone are ArrayFields, so we need special handling)
+        # The second line is the country, in the reader's language.
+        from operating.countries import country_name
         if search_type in ['all', 'contacts']:
             # For ArrayFields, cast to text and use ILIKE for partial matching
             from django.db.models.functions import Cast
@@ -570,10 +572,12 @@ class GlobalSearch(View):
                 email_text=Cast('email', TextField()),
                 phone_text=Cast('phone', TextField())
             ).filter(
-                unaccent_icontains(query, 'name') |
+                # Notes too: a cargo code or city taken out of a legacy
+                # name went into the record's note (CR21).
+                unaccent_icontains(query, 'name', 'notes__content') |
                 Q(email_text__icontains=query) |
                 Q(phone_text__icontains=query)
-            )[:limit]
+            ).distinct()[:limit]
             for c in contacts:
                 try:
                     url = reverse('crm:contact_detail', args=[c.id])
@@ -582,7 +586,7 @@ class GlobalSearch(View):
                 results.append({
                     'type': 'Contact',
                     'name': c.name,
-                    'detail': c.email[0] if c.email else '',
+                    'detail': country_name(c.country) or (c.email[0] if c.email else ''),
                     'url': url,
                     'icon': 'fa-user'
                 })
@@ -595,10 +599,12 @@ class GlobalSearch(View):
                 email_text=Cast('email', TextField()),
                 phone_text=Cast('phone', TextField())
             ).filter(
-                unaccent_icontains(query, 'name') |
+                # Notes too: a cargo code or city taken out of a legacy
+                # name went into the record's note (CR21).
+                unaccent_icontains(query, 'name', 'notes__content') |
                 Q(email_text__icontains=query) |
                 Q(phone_text__icontains=query)
-            )[:limit]
+            ).distinct()[:limit]
             for c in companies:
                 try:
                     url = reverse('crm:company_detail', args=[c.id])
@@ -607,7 +613,7 @@ class GlobalSearch(View):
                 results.append({
                     'type': 'Company',
                     'name': c.name,
-                    'detail': c.status,
+                    'detail': country_name(c.country) or c.status,
                     'url': url,
                     'icon': 'fa-building'
                 })

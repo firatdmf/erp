@@ -537,7 +537,7 @@
 
         <div class="ord-cell{% if not contact.phone %} muted{% endif %}">
           {% if contact.phone %}
-            <i class="fa fa-phone"></i>{{ contact.phone|first }}
+            <i class="fa fa-phone"></i><span data-phone-show>{{ contact.phone|first }}</span>
           {% else %}
             —
           {% endif %}

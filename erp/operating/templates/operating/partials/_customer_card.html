@@ -34,7 +34,7 @@
           <div class="od-dt"><span>{% trans "Email" %}</span><b>{{ order.contact.email.0|default:"—" }}</b></div>
           <div class="od-dt"><span>{% trans "Phone" %}</span><b>{{ order.contact.phone.0|default:"—" }}</b></div>
           <div class="od-dt"><span>{% trans "Address" %}</span><b>{{ order.contact.address|default:"—"|truncatechars:60 }}</b></div>
-          {% if order.contact.country %}<div class="od-dt"><span>{% trans "Country" %}</span><b>{{ order.contact.country }}</b></div>{% endif %}
+          {% if order.contact.country %}<div class="od-dt"><span>{% trans "Country" %}</span><b>{{ order.contact.country|country_name }}</b></div>{% endif %}
         </div>
         {% if order.contact.company %}
           {# Whose account the order goes on. The company unless someone #}
@@ -78,7 +78,7 @@
           <div class="od-dt"><span>{% trans "Phone" %}</span><b>{{ order.company.phone.0|default:"—" }}</b></div>
           <div class="od-dt"><span>{% trans "Address" %}</span><b>{{ order.company.address|default:"—"|truncatechars:60 }}</b></div>
           {% if order.company.website %}<div class="od-dt"><span>{% trans "Website" %}</span><b>{{ order.company.website }}</b></div>{% endif %}
-          {% if order.company.country %}<div class="od-dt"><span>{% trans "Country" %}</span><b>{{ order.company.country }}</b></div>{% endif %}
+          {% if order.company.country %}<div class="od-dt"><span>{% trans "Country" %}</span><b>{{ order.company.country|country_name }}</b></div>{% endif %}
         </div>
         <a class="od-link" href="{% url 'crm:company_detail' order.company.pk %}">{% trans "Open company profile" %} <i class="fa fa-external-link-alt"></i></a>
 
@@ -342,7 +342,7 @@
         </div>
         <div>
           <label class="od-cust-flbl">{% trans "Phone" %}</label>
-          <input type="text" class="od-input" name="phone" placeholder="+90 ...">
+          <input type="text" class="od-input" name="phone" data-phone-input>
         </div>
         <div>
           <label class="od-cust-flbl">{% trans "Address" %}</label>
@@ -350,7 +350,7 @@
         </div>
         <div>
           <label class="od-cust-flbl">{% trans "Country" %}</label>
-          <input type="text" class="od-input" name="country">
+          <input type="text" class="od-input" name="country" data-country-picker>
         </div>
         <div style="display:flex; gap:6px; margin-top:4px;">
           <button type="submit" class="ord-btn primary" style="flex:1; font-size:12px;">

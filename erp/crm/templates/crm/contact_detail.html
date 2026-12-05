@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load i18n todo_filters todo_tags crm_tags static accounts_tags %}
+{% load i18n todo_filters todo_tags crm_tags static accounts_tags operating_tags %}
 {% block title %}{% trans "Contact" %} · {{ contact.name }} | Nejum ERP{% endblock %}
 
 {% block css %}
@@ -183,7 +183,7 @@
                 <span class="k">{% trans "Phone" %}{{ contact.phone|length|pluralize }}</span>
                 <div class="od-dt-stack">
                   {% for phone in contact.phone %}
-                    <span class="v-line">{{ phone }}</span>
+                    <span class="v-line" data-phone-show>{{ phone }}</span>
                   {% endfor %}
                 </div>
               </div>
@@ -214,7 +214,14 @@
               </div>
             {% endif %}
 
-            {% if not contact.email and not contact.phone and not contact.job_title and not contact.company and not contact.address %}
+            {% if contact.country %}
+              <div class="od-dt-block">
+                <span class="k">{% trans "Country" %}</span>
+                <div class="od-dt-stack"><span class="v-line">{{ contact.country|country_name }}</span></div>
+              </div>
+            {% endif %}
+
+            {% if not contact.email and not contact.phone and not contact.job_title and not contact.company and not contact.address and not contact.country %}
               <div class="od-empty-mute" style="padding: 4px 0;">{% trans "No additional information." %}</div>
             {% endif %}
           </div>

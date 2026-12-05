@@ -36,6 +36,12 @@
   </div>
 
   <div class="form-group">
+    <label for="id_edit_contact_country">{% trans "Country" %}</label>
+    <input type="text" name="country" id="id_edit_contact_country" class="form-input"
+           value="{{ contact.country|default:'' }}" data-country-picker>
+  </div>
+
+  <div class="form-group">
     <label for="id_edit_contact_birthday">{% trans "Birthday" %}</label>
     <input type="date" name="birthday" id="id_edit_contact_birthday" class="form-input"
            value="{{ contact.birthday|date:'Y-m-d'|default:'' }}">

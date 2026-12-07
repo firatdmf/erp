@@ -41,6 +41,21 @@ def _pack_lines(pack):
     return list(lines.values())
 
 
+def _holds_goods(pack):
+    """Anything in the sack: a roll held for the order, or a line with no
+    stock behind it dropped in by hand."""
+    return pack.stock_reservations.exists() or pack.catalog_items.exists()
+
+
+def _numbering(order):
+    """{pack_id: (number, of)} for the order's sacks that hold something,
+    counted among themselves: an empty sack — one made and never filled —
+    is no sack on the lorry, so it takes no number and adds nothing to
+    "of". Numbers follow the packages' own order."""
+    filled = [p for p in order_packs(order) if _holds_goods(p)]
+    return {p.pk: (n, len(filled)) for n, p in enumerate(filled, start=1)}
+
+
 def _describe(items, quantity, unit, pack_type, tracking):
     """"4 rolls · 212.50 m". Goods tracked by variant are just their count:
     the stock entries behind "22 pcs" are batches, not boxes anyone can find."""
@@ -118,6 +133,7 @@ def labels_pdf_bytes(packs, title, link=None, brand=None):
             size -= 0.25
         return size
 
+    numbering = {}
     for pack in packs:
         order = pack.order
         # The book the order's money posts to, so each sack carries the
@@ -128,7 +144,13 @@ def labels_pdf_bytes(packs, title, link=None, brand=None):
         # A split order's packages are one run across its halves, and a
         # sack may hold either half's goods: the label names both.
         halves = split_halves(order)
-        of = order_packs(order).count()
+        if order.pk not in numbering:
+            numbering[order.pk] = _numbering(order)
+        # "3 / 7" counts only sacks with goods (_numbering). An empty one
+        # printed on its own keeps its number on the packing screen, over
+        # every package the order has.
+        pack_no, of = numbering[order.pk].get(
+            pack.pk, (pack.pack_number, order_packs(order).count()))
         lines = _pack_lines(pack)
         total = _total(lines)
         # Each product on one line — its code left, what of it is inside
@@ -223,7 +245,7 @@ def labels_pdf_bytes(packs, title, link=None, brand=None):
             # before their label prints; one not weighed shows nothing,
             # never "0 kg". Too little room shrinks the weight, then the
             # number, and never cuts the weight off.
-            of_text = f"{pack.pack_number} / {of}"
+            of_text = f"{pack_no} / {of}"
             num_size = 11
             if pack.gross_kg is not None:
                 kg_text = f"{pack.gross_kg:.2f} kg"
@@ -306,9 +328,13 @@ def pack_label(request, pack_pk):
 
 
 def order_pack_labels(request, pk):
-    """Every package of an order, a label each, to print in one go."""
+    """Every package of an order that holds something, a label each, to
+    print in one go. An empty sack gets no label: it is not going out. An
+    order with nothing packed yet still prints its first sack, empty,
+    rather than a PDF with no pages."""
     order = get_object_or_404(Order, pk=pk)
     packs = list(order_packs(order))
+    packs = [p for p in packs if _holds_goods(p)] or packs[:1]
     pdf = labels_pdf_bytes(packs, title=f"{_('Package labels')} — {combined_number(split_halves(order))}",
                            link=_packing_list_link(request), brand=label_brand(request))
     return inline_pdf_response(pdf, f"package-labels-{order.order_number or order.pk}")

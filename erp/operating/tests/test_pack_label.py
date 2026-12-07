@@ -88,6 +88,36 @@ class PackLabel(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.content.count(b"/Type /Page\n"), 2)
 
+    def test_an_empty_package_gets_no_label_and_is_not_counted(self):
+        # Made between the two full ones and never filled: the order's
+        # print skips it, and the full ones read 1 / 2 and 2 / 2.
+        self.pack2.pack_number = 3
+        self.pack2.save(update_fields=["pack_number"])
+        Pack.objects.create(order=self.order, pack_number=2)
+        drawn, _ = self._printed(reverse("operating:order_pack_labels", kwargs={"pk": self.order.pk}))
+        self.assertEqual([t for t in drawn if " / " in t], ["1 / 2", "2 / 2"])
+        self.assertNotIn("Empty", drawn)
+
+    def test_a_package_holding_only_an_unscanned_line_still_gets_a_label(self):
+        pack3 = Pack.objects.create(order=self.order, pack_number=3)
+        variant = ProductVariant.objects.first()
+        OrderItem.objects.create(order=self.order, product=variant.product,
+                                 product_variant=variant,
+                                 quantity=Decimal("1"), price=10, pack=pack3)
+        drawn, _ = self._printed(reverse("operating:order_pack_labels", kwargs={"pk": self.order.pk}))
+        self.assertEqual([t for t in drawn if " / " in t], ["1 / 3", "2 / 3", "3 / 3"])
+
+    def test_an_order_with_nothing_packed_prints_its_first_package(self):
+        OrderStockReservation.objects.filter(order=self.order).update(pack=None)
+        resp = self.client.get(reverse("operating:order_pack_labels", kwargs={"pk": self.order.pk}))
+        self.assertEqual(resp.content.count(b"/Type /Page\n"), 1)
+
+    def test_an_empty_package_printed_on_its_own_keeps_its_number(self):
+        empty = Pack.objects.create(order=self.order, pack_number=3)
+        drawn, _ = self._printed(reverse("operating:pack_label", kwargs={"pack_pk": empty.pk}))
+        self.assertIn("3 / 3", drawn)
+        self.assertIn("Empty", drawn)
+
     def test_a_package_too_full_for_one_label_runs_onto_a_second(self):
         with patch.object(pack_label, "LINES_PER_LABEL", 1):
             pdf = pack_label.labels_pdf_bytes([self.pack1], title="t")

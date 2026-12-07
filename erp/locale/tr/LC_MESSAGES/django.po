@@ -17454,3 +17454,11 @@ msgstr "Katalogda bunun birden fazla anlamı var: hangisi olduğunu seçin."
 
 msgid "More than one meaning: {parts}. Choose which."
 msgstr "Birden fazla anlamı var: {parts}. Hangisi olduğunu seçin."
+
+#: operating/templates/operating/warehouse_product_detail.html
+msgid "Order line quantity changed:"
+msgstr "Sipariş satırı miktarı değişti:"
+
+#: operating/templates/operating/warehouse_product_detail.html
+msgid "Order line quantity left as it was — it was entered by hand."
+msgstr "Sipariş satırı miktarı olduğu gibi bırakıldı — elle girilmişti."

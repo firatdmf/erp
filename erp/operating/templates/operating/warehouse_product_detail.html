@@ -1744,22 +1744,28 @@
       renderRollMetersHint();   // re-assert the floor state
       if (!data.success) { alert(data.error || '{% trans "Failed" %}'); return; }
       // An order's reserved figure moving is the user's business, and the
-      // page reload underneath would otherwise wash it away unseen.
+      // page reload underneath would otherwise wash it away unseen. So is
+      // its line quantity, when that followed — it is what the customer is
+      // billed — or, when it did not, the fact that it stayed.
+      function heldLine(t) {
+        let s = '• ' + t.label + ': ' + pUnit(fmtNum(t.was)) + ' → ' + pUnit(fmtNum(t.now));
+        if (t.line_was != null && t.line_now != null) {
+          s += '\n   {% filter escapejs %}{% trans "Order line quantity changed:" %}{% endfilter %} ' +
+               pUnit(fmtNum(t.line_was)) + ' → ' + pUnit(fmtNum(t.line_now));
+        } else {
+          s += '\n   {% filter escapejs %}{% trans "Order line quantity left as it was — it was entered by hand." %}{% endfilter %}';
+        }
+        return s;
+      }
       const trimmed = data.reservations_trimmed || [];
       if (trimmed.length) {
         alert('{% blocktrans with n=product.item_noun %}Reserved amounts were trimmed to fit this {{ n }}:{% endblocktrans %}\n\n' +
-              trimmed.map(function(t){
-                return '• ' + t.label + ': ' + pUnit(fmtNum(t.was)) +
-                       ' → ' + pUnit(fmtNum(t.now));
-              }).join('\n'));
+              trimmed.map(heldLine).join('\n'));
       }
       const grown = data.reservations_grown || [];
       if (grown.length) {
         alert('{% blocktrans with n=product.item_noun %}The order holding this whole {{ n }} now holds its new amount:{% endblocktrans %}\n\n' +
-              grown.map(function(t){
-                return '• ' + t.label + ': ' + pUnit(fmtNum(t.was)) +
-                       ' → ' + pUnit(fmtNum(t.now));
-              }).join('\n'));
+              grown.map(heldLine).join('\n'));
       }
       closeRE();
       window.location.reload();

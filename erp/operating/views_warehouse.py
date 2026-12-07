@@ -360,7 +360,15 @@ def _line_tracks_its_rolls(item):
     So the test is the invariant itself rather than the kind of line:
     only a quantity that still equals its own rolls is one we may move,
     which also means a line that has already drifted is never dragged
-    further from wherever it should be."""
+    further from wherever it should be.
+
+    "Its own rolls" is either the rolls plus the outsourced meters, or the
+    rolls alone: the outsourced meters are often brought in after all — a
+    purchase made for the line lands rolls that are held for it — and then
+    the rolls cover the whole line while the outsourced figure stays
+    behind. The scanned picture reads such a line the same way (the scan
+    supersedes the outsourced part, Order.compute_billable_line_quantities); reading it as
+    typed by hand left order 503 billing 155.70 m for 156.00 m of rolls."""
     from django.db.models import Sum
     from .models import OrderStockReservation
 
@@ -369,7 +377,7 @@ def _line_tracks_its_rolls(item):
     scanned = (OrderStockReservation.objects
                .filter(order_item=item)
                .aggregate(s=Sum("quantity"))["s"]) or Decimal("0")
-    return item.quantity == scanned + (item.outsourced_quantity or Decimal("0"))
+    return item.quantity in (scanned, scanned + (item.outsourced_quantity or Decimal("0")))
 
 
 def _note_trim_on_order(order, roll, was, now, *, line=None):

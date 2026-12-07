@@ -264,6 +264,32 @@ class RollEditTrimsReservations(TestCase):
         item.refresh_from_db()
         self.assertEqual(item.quantity, Decimal("23.50"))
 
+    def test_a_line_whose_rolls_covered_its_outsourced_meters_follows_them(self):
+        """Order 503: 30 m outsourced, then a purchase for the line brought
+        rolls in and held them, so the rolls are the whole line while the
+        outsourced figure stayed behind. A roll re-measured longer takes the
+        line along, as it does any line that is its rolls."""
+        order, res = self._order("DK0000503", Decimal("19.50"))
+        item = order.items.first()
+        item.outsourced_quantity = Decimal("30.00")
+        item.save(update_fields=["outsourced_quantity"])   # quantity = the rolls alone
+
+        body = self._edit("20.50").json()
+
+        item.refresh_from_db()
+        self.assertEqual(item.quantity, Decimal("20.50"))
+        grown = body["reservations_grown"][0]
+        self.assertEqual((grown["line_was"], grown["line_now"]), (19.50, 20.50))
+        order.refresh_from_db()
+        self.assertIn("Line quantity followed it up to 20.50", order.internal_notes)
+
+    def test_the_line_change_is_reported_back_for_the_confirmation(self):
+        order, res = self._order("DK0000313", Decimal("19.50"))
+
+        trimmed = self._edit("18.50").json()["reservations_trimmed"][0]
+
+        self.assertEqual((trimmed["line_was"], trimmed["line_now"]), (19.50, 18.50))
+
     def test_the_line_never_goes_below_zero(self):
         order, res = self._order("DK0000312", Decimal("19.50"))
         item = order.items.first()

@@ -566,7 +566,12 @@ def _line_photo(item):
 
 def _shared_context(quote):
     """What the client's page shows: each line with its photo, name and
-    the variant's values; the totals; the house's name and colour."""
+    the variant's values; the totals; the house's name and colour.
+
+    Past the quote's valid-until date the prices go and the photos stay:
+    the client can still look at the designs, but an old price doesn't
+    keep circulating with the link (prices_expired)."""
+    from django.utils import timezone
     from accounting.services_accounts import brand_name_for
     from erp.nejum_credit import brand_color
     items = list(quote.items.select_related("product", "product_variant")
@@ -592,6 +597,8 @@ def _shared_context(quote):
                    (quote.currency.code + " " if quote.currency else "$")),
         "brand_line": brand_name_for(quote.book),
         "brand_color": brand_color(),
+        "prices_expired": (quote.valid_until is not None
+                           and quote.valid_until < timezone.localdate()),
     }
 
 

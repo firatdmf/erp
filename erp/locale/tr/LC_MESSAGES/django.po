@@ -17541,8 +17541,13 @@ msgstr "Müşteri bağlantısı oluşturuldu. Kopyalayıp müşteriye gönderin.
 
 #: marketing/templates/marketing/quote_shared.html
 #, python-format
-msgid "This quote expired on %(day)s."
-msgstr "Bu teklifin süresi %(day)s tarihinde doldu."
+msgid "These prices expired on %(day)s. Ask us for an updated quote."
+msgstr "Bu fiyatların süresi %(day)s tarihinde doldu. Güncel teklif için bize ulaşın."
+
+#: marketing/templates/marketing/quote_detail.html
+#, python-format
+msgid "After %(day)s it shows the photos without prices."
+msgstr "%(day)s tarihinden sonra fotoğrafları fiyatsız gösterir."
 
 #: marketing/templates/marketing/quote_shared.html
 msgid "Tap a photo to see it larger."

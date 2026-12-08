@@ -76,8 +76,8 @@
     {% if quote.valid_until %}<li>{% trans "Valid until" %} <b>{{ quote.valid_until|date:"d.m.Y" }}</b></li>{% endif %}
     <li>{% trans "Currency" %} <b>{{ quote.currency.code|default:"USD" }}</b></li>
   </ul>
-  {% if quote.is_expired %}
-  <p class="expired">{% blocktrans with day=quote.valid_until|date:"d.m.Y" %}This quote expired on {{ day }}.{% endblocktrans %}</p>
+  {% if prices_expired %}
+  <p class="expired">{% blocktrans with day=quote.valid_until|date:"d.m.Y" %}These prices expired on {{ day }}. Ask us for an updated quote.{% endblocktrans %}</p>
   {% endif %}
   {% if items %}<p class="hint">{% trans "Tap a photo to see it larger." %}</p>{% endif %}
 
@@ -95,14 +95,19 @@
         <h2 class="name">{{ it.name }}</h2>
         {% if it.details %}<p class="details">{{ it.details|join:" · " }}</p>{% endif %}
         {% if it.note %}<p class="details">{{ it.note }}</p>{% endif %}
+        {% comment %}Past the valid-until date no price is written at all:
+        the photos stay, the prices go (views_quotes._shared_context).{% endcomment %}
+        {% if not prices_expired %}
         <div class="price">{{ symbol }}{{ it.price|floatformat:"2g" }}{% if it.unit_label %} <small>/ {{ it.unit_label }}</small>{% endif %}</div>
-        {% if not quote.price_list %}<div class="amount"><span>{{ it.quantity|floatformat:"-2g" }} {{ it.unit_label }}</span><b>{{ symbol }}{{ it.line_total|floatformat:"2g" }}</b></div>{% endif %}
+        {% endif %}
+        {% if not quote.price_list and not prices_expired %}<div class="amount"><span>{{ it.quantity|floatformat:"-2g" }} {{ it.unit_label }}</span><b>{{ symbol }}{{ it.line_total|floatformat:"2g" }}</b></div>{% endif %}
       </div>
     </article>
     {% endfor %}
   </div>
 
-  {% if quote.price_list %}
+  {% if prices_expired %}
+  {% elif quote.price_list %}
   <p class="fine">{% trans "Price list: prices per unit." %}</p>
   {% else %}
   <div class="sum">
@@ -110,7 +115,7 @@
     <strong>{{ symbol }}{{ total|floatformat:"2g" }}</strong>
   </div>
   {% endif %}
-  {% if quote.notes %}<div class="notes">{{ quote.notes }}</div>{% endif %}
+  {% if quote.notes and not prices_expired %}<div class="notes">{{ quote.notes }}</div>{% endif %}
   <p class="fine">{% trans "This is a quotation, not an invoice." %} · {{ brand_line }} · {{ quote.number }}</p>
 </main>
 

@@ -132,6 +132,26 @@ class QuoteShareTest(TestCase):
         self.quote.refresh_from_db()
         self.assertIsNone(self.quote.share_token)
 
+    def test_past_its_date_the_photos_stay_and_the_prices_go(self):
+        self.quote.valid_until = date.today() - timedelta(days=1)
+        self.quote.save()
+        self._share()
+        page = Client().get(self._public_url(), {"lang": "en"})
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, self.product_photo.file_url)
+        self.assertContains(page, "These prices expired on")
+        self.assertNotContains(page, "$")
+        self.assertNotContains(page, "4.00")
+        self.assertNotContains(page, "Delivery in 2 weeks.")
+
+    def test_on_its_last_day_the_prices_still_show(self):
+        self.quote.valid_until = date.today()
+        self.quote.save()
+        self._share()
+        page = Client().get(self._public_url(), {"lang": "en"})
+        self.assertContains(page, "$4.00")
+        self.assertNotContains(page, "These prices expired on")
+
     def test_language_switch(self):
         self._share()
         url = self._public_url()

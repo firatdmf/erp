@@ -196,7 +196,8 @@
     <i class="fa fa-link"></i>
     <div class="qd-share-body">
       <strong>{% trans "Client link" %}</strong>
-      <span>{% trans "Anyone with this link sees the quote with photos and prices, without signing in." %}</span>
+      <span>{% trans "Anyone with this link sees the quote with photos and prices, without signing in." %}
+        {% if quote.valid_until %}{% blocktrans with day=quote.valid_until|date:"d M Y" %}After {{ day }} it shows the photos without prices.{% endblocktrans %}{% endif %}</span>
       <input type="text" readonly value="{{ share_url }}" id="qd-share-url" aria-label="{% trans 'Client link' %}" onclick="this.select()">
     </div>
     <div class="qd-share-acts">

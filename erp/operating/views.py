@@ -6662,29 +6662,29 @@ def product_autocomplete(request):
         """Escape string for safe use inside JS onclick single quotes"""
         return (s or "").replace("\\", "\\\\").replace("'", "\\'").replace('"', '&quot;').replace("\n", " ")
 
-    def variant_values(variant, with_names=False):
-        """Which variant of the product this is.
+    def variant_pairs(variant):
+        """Which variant of the product this is: [(name, value), …].
 
-        With names ("Color: Petrol, Cristal: Yes") for the dropdown row,
-        because a bare value is often not self-describing — "yes" and
-        "g54" say nothing on their own. Without them for the order line
-        the pick creates, where the product is already named and the
-        card wants to stay short.
-
-        Both read in the reader's language (catalog wording), the way the
-        product page prints them; only shown, never saved on the order.
+        The dropdown row shows the names too, because a bare value is often
+        not self-describing — "yes" and "g54" say nothing on their own. Both
+        read in the reader's language (catalog wording), the way the product
+        page prints them; only shown, never saved on the order.
         """
         from marketing.attributes import attribute_label, display_value
-        parts = []
+        pairs = []
         for v in variant.product_variant_attribute_values.all():
             stored = (v.product_variant_attribute_value or "").strip()
             if not stored:
                 continue
             raw_name = getattr(v.product_variant_attribute, "name", "") or ""
-            value = display_value(raw_name, stored)
-            name = attribute_label(raw_name) if raw_name.strip() else ""
-            parts.append(f"{name}: {value}" if (with_names and name) else value)
-        return ", ".join(parts)
+            pairs.append((attribute_label(raw_name) if raw_name.strip() else "",
+                          display_value(raw_name, stored)))
+        return pairs
+
+    def variant_values(variant):
+        """The values alone, for the order line the pick creates, where the
+        product is already named and the card wants to stay short."""
+        return ", ".join(value for _name, value in variant_pairs(variant))
 
     def sale_price(product, variant=None):
         """The SELLING price, or None: the variant's cost marked up
@@ -6829,14 +6829,26 @@ def product_autocomplete(request):
         goes through here, so a product cannot be named one way on one
         row and another way three rows down, and the badges cannot drift
         apart. Appearance lives in erp/css/product_autocomplete.css; the
-        only thing decided here is WHAT the row says."""
-        name = f"<strong>{escape(title)}</strong>"
-        if qualifier:
-            name += f" <span class='pa-qual'>— {escape(qualifier)}</span>"
+        only thing decided here is WHAT the row says.
+
+        `qualifier` says which variant: [(name, value), …] pairs, or plain
+        text for a variant with no values (named by its warehouse row). It
+        gets a line of its own under the title — run on after it with a
+        dash, title, names and values read as one wrapping sentence."""
+        if isinstance(qualifier, str):
+            qualifier = [("", qualifier)] if qualifier else []
+        vals = "".join(
+            "<span class='pa-val'>"
+            + (f"<span class='pa-key'>{escape(n)}</span> " if n else "")
+            + f"{escape(v)}</span>"
+            for n, v in qualifier)
         return (
             f"<li class='pa-row {extra_class}' data-sku='{escape(sku)}' "
             f"onclick=\"selectProduct({js_args})\">"
-            f"<span class='pa-main'>{name} <code class='pa-sku'>{escape(sku)}</code></span>"
+            f"<span class='pa-main'><strong class='pa-title'>{escape(title)}</strong>"
+            f"<code class='pa-sku'>{escape(sku)}</code>"
+            + (f"<span class='pa-vals'>{vals}</span>" if vals else "")
+            + "</span>"
             f"<span class='pa-meta'>{meta}{price_cell(price, is_cost)}</span>"
             f"</li>"
         )
@@ -6850,7 +6862,7 @@ def product_autocomplete(request):
         sku = variant.variant_sku or ""
         price, is_cost = (sale_price(product, variant) or 0), False
         stock = variant.live_quantity
-        qualifier = variant_values(variant, with_names=True)
+        qualifier = variant_pairs(variant)
         card_label = variant_values(variant)
 
         # The picked item's card must NAME the variant, not just the base
@@ -6883,7 +6895,7 @@ def product_autocomplete(request):
         # Turkish); it is just not what the row is called. Only a variant
         # with no values (one named by its printed barcode) falls back to
         # the warehouse name, as there is nothing else to tell it apart.
-        qualifier = variant_values(variant, with_names=True)
+        qualifier = variant_pairs(variant)
         card_label = variant_values(variant)
         if not qualifier and display_name and base_title \
                 and display_name.lower() != base_title.lower():

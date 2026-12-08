@@ -131,10 +131,9 @@
             {% for s in entry.items %}
               <a class="smp-row" href="{% url 'operating:warehouse_product_detail' s.product.warehouse_id s.product_id %}">
                 <div class="smp-what">
-                  <div class="smp-name">{{ s.product.name|default:s.product.sku }}</div>
+                  <div class="smp-name">{{ s.product.sku|default:s.product.name }}</div>
                   <div class="smp-meta">
-                    {% if s.product.sku %}<span class="mono">{{ s.product.sku }}</span>{% endif %}
-                    {% if s.stock_item and s.stock_item.barcode %} · <span class="mono">{{ s.stock_item.barcode }}</span>{% endif %}
+                    {% if s.stock_item and s.stock_item.barcode %}<span class="mono">{{ s.stock_item.barcode }}</span>{% endif %}
                     {% if show_contact and s.contact %} · {{ s.contact.name }}{% endif %}
                   </div>
                 </div>
@@ -148,10 +147,9 @@
         {% for s in entry.items %}
           <a class="smp-row" href="{% url 'operating:warehouse_product_detail' s.product.warehouse_id s.product_id %}">
             <div class="smp-what">
-              <div class="smp-name">{{ s.product.name|default:s.product.sku }}</div>
+              <div class="smp-name">{{ s.product.sku|default:s.product.name }}</div>
               <div class="smp-meta">
                 {{ s.created_at|date:"M d, Y" }}
-                {% if s.product.sku %} · <span class="mono">{{ s.product.sku }}</span>{% endif %}
                 {% if s.stock_item and s.stock_item.barcode %} · <span class="mono">{{ s.stock_item.barcode }}</span>{% endif %}
                 {% if show_contact and s.contact %} · {{ s.contact.name }}{% endif %}
               </div>

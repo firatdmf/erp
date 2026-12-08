@@ -65,6 +65,7 @@
           <div class="line"><b>{% trans "Date" %}:</b> {{ quote.date|date:"d M Y" }}</div>
           <div class="line"><b>{% trans "Valid until" %}:</b> {{ quote.valid_until|date:"d M Y"|default:"—" }}</div>
           <div class="line"><b>{% trans "Currency" %}:</b> {{ quote.currency.code|default:"USD" }}</div>
+          {% if quote.price_list %}<div class="line">{% trans "Price list: prices per unit." %}</div>{% endif %}
         </div>
       </td>
     </tr>
@@ -73,10 +74,18 @@
   <!-- ITEMS -->
   <h3>{% trans "Items" %}</h3>
   <table class="items" cellspacing="0" cellpadding="0">
+    {% comment %}A price list has no quantities: its rows are a price each.{% endcomment %}
+    {% if quote.price_list %}
+    <colgroup><col class="c-no"><col class="c-item"><col class="c-price"></colgroup>
+    <thead>
+      <tr><th>#</th><th>{% trans "Item" %}</th><th class="num">{% trans "Unit price" %}</th></tr>
+    </thead>
+    {% else %}
     <colgroup><col class="c-no"><col class="c-item"><col class="c-qty"><col class="c-price"><col class="c-amount"></colgroup>
     <thead>
       <tr><th>#</th><th>{% trans "Item" %}</th><th class="num">{% trans "Quantity" %}</th><th class="num">{% trans "Unit price" %}</th><th class="num">{% trans "Amount" %}</th></tr>
     </thead>
+    {% endif %}
     <tbody>
     {% comment %}Book by book — each book's lines become that book's order
     on acceptance — and within a book by the warehouse the rolls are picked
@@ -85,14 +94,14 @@
       {% if sections|length > 1 or s.rolls %}
       <tr class="grp">
         <td colspan="2">{{ s.book.name|default:"—" }}</td>
-        <td class="num" colspan="3">{% if s.rolls %}{% blocktrans count counter=s.rolls %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktrans %}{% endif %}</td>
+        <td class="num" colspan="{% if quote.price_list %}1{% else %}3{% endif %}">{% if s.rolls %}{% blocktrans count counter=s.rolls %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktrans %}{% endif %}</td>
       </tr>
       {% endif %}
       {% for shelf in s.shelves %}
         {% if shelf.warehouse %}
-        <tr class="wh"><td></td><td colspan="4">{{ shelf.warehouse.name }} <span>· {% blocktrans count counter=shelf.rolls %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktrans %}</span></td></tr>
+        <tr class="wh"><td></td><td colspan="{% if quote.price_list %}2{% else %}4{% endif %}">{{ shelf.warehouse.name }} <span>· {% blocktrans count counter=shelf.rolls %}{{ counter }} roll{% plural %}{{ counter }} rolls{% endblocktrans %}</span></td></tr>
         {% elif s.rolls %}
-        <tr class="wh"><td></td><td colspan="4">{% trans "Rolls not yet chosen" %}</td></tr>
+        <tr class="wh"><td></td><td colspan="{% if quote.price_list %}2{% else %}4{% endif %}">{% trans "Rolls not yet chosen" %}</td></tr>
         {% endif %}
         {% for row in shelf.rows %}
         {% with it=row.item %}
@@ -105,19 +114,25 @@
           </td>
           {% comment %}How many rolls, never which: barcodes are for picking
           and belong on the packing list, not on the customer's copy.{% endcomment %}
+          {% if quote.price_list %}
+          <td class="num">{{ symbol }}{{ it.price|floatformat:"2g" }}{% if it.unit_label %} / {{ it.unit_label }}{% endif %}</td>
+          {% else %}
           <td class="num">{{ row.quantity|floatformat:"-2g" }} {{ it.unit_label }}{% if row.pack_label %}<div class="packs">{{ row.pack_label }}</div>{% endif %}</td>
           <td class="num">{{ symbol }}{{ it.price|floatformat:"2g" }}</td>
           <td class="num">{{ symbol }}{{ row.amount|floatformat:"2g" }}</td>
+          {% endif %}
         </tr>
         {% endwith %}
         {% endfor %}
       {% endfor %}
     {% empty %}
-      <tr><td colspan="5" style="text-align: center; color: #6B7280; padding: 18pt;">{% trans "No items." %}</td></tr>
+      <tr><td colspan="{% if quote.price_list %}3{% else %}5{% endif %}" style="text-align: center; color: #6B7280; padding: 18pt;">{% trans "No items." %}</td></tr>
     {% endfor %}
+      {% if not quote.price_list %}
       <tr class="grand"><td colspan="2" class="lbl">{% trans "Total" %}</td>
         <td class="num">{% for unit, qty in unit_totals %}<div>{{ qty|floatformat:"-2g" }} {{ unit }}</div>{% endfor %}{% for p in pack_totals %}<div style="font-size: 9pt; color: #6B7280;">{{ p }}</div>{% endfor %}</td>
         <td></td><td class="num">{{ symbol }}{{ total|floatformat:"2g" }}</td></tr>
+      {% endif %}
     </tbody>
   </table>
 

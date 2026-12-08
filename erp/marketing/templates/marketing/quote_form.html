@@ -57,12 +57,22 @@
   .qf-roll-book { display:inline-block; padding:0 6px; border-radius:5px; background:#EDE9FE; color:#6D28D9; font:700 10.5px var(--font-sans); }
   .qf-roll-book.own { background:#E5F1F0; color:#005354; }
   .qf-roll-row .qf-roll-qty { height:28px; padding:0 6px; text-align:right; }
+  /* A price list: prices per unit only. The quantity and amount columns
+     keep their cells (the table's layout is fixed) but take no room. */
+  .qf-pl { display:flex; align-items:flex-start; gap:10px; margin-top:14px; padding:10px 12px; border:1px solid #E2E8EE; border-radius:10px; background:#FBFCFD; cursor:pointer; }
+  .qf-pl input { width:18px; height:18px; margin:1px 0 0; accent-color:#0F6B62; flex:none; }
+  .qf-pl b { display:block; font:700 13px var(--font-sans); }
+  .qf-pl span { font-size:12px; color:#6B7280; }
+  .qf.pl .qf-lines col.c-qty, .qf.pl .qf-lines col.c-amount { width:0; }
+  .qf.pl .qf-lines .pl-hide { padding:0; visibility:hidden; overflow:hidden; }
+  .qf.pl .qf-total, .qf.pl .qf-roll-toggle, .qf.pl .qf-roll-panel { display:none !important; }
+  @media (max-width: 640px) { .qf.pl .qf-lines .pl-hide { display:none; } }
   .qf-err { display:none; margin-bottom:12px; padding:10px 14px; border-radius:10px; background:#FEF2F2; border:1px solid #FCA5A5; color:#B91C1C; font-weight:600; }
   @media (max-width: 640px) { .qf { padding: 12px 12px 120px; } .qf-lines { table-layout:auto; } .qf-lines colgroup, .qf-lines thead { display:none; } .qf-lines tr { display:grid; grid-template-columns: 1fr 1fr; gap:6px; padding:8px 0; border-bottom:1px solid #F1F5F9; } .qf-lines td { padding:0; } .qf-lines td:first-child { grid-column: 1 / -1; } }
 </style>
 {% endblock %}
 {% block content %}
-<div class="qf">
+<div class="qf{% if quote.price_list %} pl{% endif %}" id="qf-root">
   <a class="qf-back" href="{% if quote %}{% url 'marketing:quote_detail' quote.pk %}{% else %}{% url 'marketing:quote_list' %}{% endif %}"><i class="fa fa-arrow-left"></i> {% trans "Back" %}</a>
   <h1>{% if quote %}{% trans "Edit quote" %} {{ quote.number }}{% else %}{% trans "New quote" %}{% endif %}</h1>
   <div class="qf-err" id="qf-err"></div>
@@ -100,13 +110,15 @@
       <div class="qf-f"><span class="qf-l">{% trans "Date" %}</span><input class="qf-in" type="date" id="qf-date" value="{% if quote %}{{ quote.date|date:'Y-m-d' }}{% else %}{{ today }}{% endif %}"></div>
       <div class="qf-f"><span class="qf-l">{% trans "Valid until" %}</span><input class="qf-in" type="date" id="qf-valid" value="{% if quote %}{{ quote.valid_until|date:'Y-m-d' }}{% else %}{{ default_valid_until }}{% endif %}"{% if quote %} data-set-by-hand="1"{% endif %}></div>
     </div>
+    <label class="qf-pl"><input type="checkbox" id="qf-price-list"{% if quote.price_list %} checked{% endif %}>
+      <div><b>{% trans "Price list" %}</b><span>{% trans "Prices per unit for the client to choose from: no quantities, amounts or total. A price list can't become an order." %}</span></div></label>
   </div>
 
   <div class="qf-card">
     <h3>{% trans "Lines" %}</h3>
     <table class="qf-lines">
       <colgroup><col><col class="c-qty"><col class="c-unit"><col class="c-price"><col class="c-amount"><col class="c-x"></colgroup>
-      <thead><tr><th>{% trans "Product or description" %}</th><th class="qf-num">{% trans "Quantity" %}</th><th>{% trans "Unit" %}</th><th class="qf-num">{% trans "Unit price" %}</th><th class="qf-num">{% trans "Amount" %}</th><th></th></tr></thead>
+      <thead><tr><th>{% trans "Product or description" %}</th><th class="qf-num pl-hide">{% trans "Quantity" %}</th><th>{% trans "Unit" %}</th><th class="qf-num">{% trans "Unit price" %}</th><th class="qf-num pl-hide">{% trans "Amount" %}</th><th></th></tr></thead>
       <tbody id="qf-rows"></tbody>
     </table>
     <button type="button" class="qf-add" onclick="qfAddRow()"><i class="fa fa-plus"></i> {% trans "Add line" %}</button>
@@ -255,10 +267,10 @@
         '<input class="qf-in qf-roll-scan" placeholder="{% trans "Scan or type a barcode, then Enter" %}" autocomplete="off">' +
         '<div class="qf-roll-msg"></div><div class="qf-roll-rows"></div>' +
       '</div></td>' +
-      '<td><input class="qf-in qf-qty qf-num" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(data.quantity || '') + '" oninput="qfRecalc()"></td>' +
+      '<td class="pl-hide"><input class="qf-in qf-qty qf-num" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(data.quantity || '') + '" oninput="qfRecalc()"></td>' +
       '<td><input class="qf-in qf-unit" value="' + esc(data.unit || '') + '"></td>' +
       '<td><input class="qf-in qf-price qf-num" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(data.price || '') + '" oninput="qfRecalc()"></td>' +
-      '<td class="qf-num qf-amount-cell"><span class="qf-amount"></span></td>' +
+      '<td class="qf-num qf-amount-cell pl-hide"><span class="qf-amount"></span></td>' +
       '<td><button type="button" class="qf-x" title="{% trans "Remove" %}" onclick="this.closest(\'tr\').remove(); qfRecalc();">×</button></td>';
     rows.appendChild(tr);
     // The line's rolls, by stock item id. Saved ones arrive picked, with
@@ -430,6 +442,10 @@
     rows.querySelectorAll('tr').forEach(tr => { if (tr.querySelector('.qf-roll-panel').style.display !== 'none') paintRolls(tr); });
   });
 
+  document.getElementById('qf-price-list').addEventListener('change', (e) => {
+    document.getElementById('qf-root').classList.toggle('pl', e.target.checked);
+  });
+
   window.qfRecalc = function () {
     let total = 0;
     rows.querySelectorAll('tr').forEach(tr => {
@@ -468,6 +484,7 @@
       valid_until: document.getElementById('qf-valid').value,
       notes: document.getElementById('qf-notes').value,
       internal_notes: document.getElementById('qf-internal-notes').value,
+      price_list: document.getElementById('qf-price-list').checked,
       items: items,
     };
     const btn = document.getElementById('qf-save'); btn.disabled = true;

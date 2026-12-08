@@ -17551,3 +17551,23 @@ msgstr "Büyütmek için fotoğrafa dokunun."
 #: marketing/templates/marketing/quote_shared.html
 msgid "No photo yet"
 msgstr "Henüz fotoğraf yok"
+
+#: marketing/templates/marketing/quote_form.html
+msgid "Price list"
+msgstr "Fiyat listesi"
+
+#: marketing/templates/marketing/quote_form.html
+msgid "Prices per unit for the client to choose from: no quantities, amounts or total. A price list can't become an order."
+msgstr "Müşterinin seçmesi için birim fiyatlar: miktar, tutar ve toplam yok. Fiyat listesi siparişe dönüştürülemez."
+
+#: marketing/templates/marketing/quote_print.html
+msgid "Price list: prices per unit."
+msgstr "Fiyat listesi: birim fiyatlar."
+
+#: marketing/models_quotes.py
+msgid "A price list names no quantities. Untick \"Price list\" and enter them to make an order."
+msgstr "Fiyat listesinde miktar yoktur. Sipariş oluşturmak için \"Fiyat listesi\" işaretini kaldırıp miktarları girin."
+
+#: marketing/views_quotes.py
+msgid "Add at least one line with a price."
+msgstr "Fiyatı olan en az bir satır ekleyin."

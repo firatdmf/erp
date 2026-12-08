@@ -134,3 +134,76 @@ class QuoteShareTest(TestCase):
         # No pick, or one the ERP doesn't speak: English.
         self.assertContains(Client().get(url), '<html lang="en">')
         self.assertContains(Client().get(url, {"lang": "xx"}), '<html lang="en">')
+
+
+class PriceListTest(TestCase):
+    """A quote ticked "Price list" is prices per unit: no quantities,
+    amounts or total anywhere the client or the team reads it, and it
+    can't become an order."""
+
+    def setUp(self):
+        CurrencyCategory.objects.create(code="USD", name="US Dollar", symbol="$")
+        self.book = Book.objects.create(name="Laleli Fabric")
+        self.customer = Contact.objects.create(name="Umit Sarihan")
+        self.product = Product.objects.create(title="K12195", sku="K12195")
+        ProductVariant.objects.create(product=self.product, variant_sku="K12195.S18")
+        ProductVariant.objects.create(product=self.product, variant_sku="K12195.S16")
+        self.admin = get_user_model().objects.create_superuser(
+            username="firat_pl", password="pw", email="pl@example.com")
+        self.client.force_login(self.admin)
+
+    def _save(self, price_list=True, **over):
+        import json
+        body = {
+            "book_id": self.book.pk,
+            "customer": {"type": "contact", "pk": self.customer.pk},
+            "currency": "USD", "date": "2026-12-08", "valid_until": "2027-01-08",
+            "notes": "", "internal_notes": "", "price_list": price_list,
+            "items": [
+                {"sku": "K12195.S18", "quantity": "", "unit": "m", "price": "4.00"},
+                {"sku": "K12195.S16", "quantity": "37", "unit": "m", "price": "4.50"},
+            ],
+        }
+        body.update(over)
+        r = self.client.post(reverse("marketing:quote_create"), data=json.dumps(body),
+                             content_type="application/json")
+        self.assertEqual(r.status_code, 200, r.content)
+        return Quote.objects.get(pk=r.json()["quote_id"])
+
+    def test_lines_are_kept_without_a_quantity(self):
+        quote = self._save()
+        self.assertTrue(quote.price_list)
+        self.assertEqual([it.price for it in quote.items.order_by("line_no")],
+                         [Decimal("4.00"), Decimal("4.50")])
+        self.assertEqual({it.quantity for it in quote.items.all()}, {Decimal("1")})
+
+    def test_an_ordinary_quote_still_needs_quantities(self):
+        quote = self._save(price_list=False)
+        self.assertFalse(quote.price_list)
+        self.assertEqual([it.quantity for it in quote.items.all()], [Decimal("37")])
+
+    def test_pages_show_prices_but_no_amounts_or_total(self):
+        quote = self._save()
+        detail = self.client.get(reverse("marketing:quote_detail", args=[quote.pk]))
+        self.assertContains(detail, "Price list")
+        self.assertNotContains(detail, '<div class="qd-totals">')
+        printed = self.client.get(reverse("marketing:quote_print", args=[quote.pk]), {"html": "1"})
+        self.assertContains(printed, "Price list: prices per unit.")
+        self.assertContains(printed, "$4.50")
+        self.assertNotContains(printed, 'class="grand"')
+        listed = self.client.get(reverse("marketing:quote_list"))
+        self.assertContains(listed, "Price list")
+        self.client.post(reverse("marketing:quote_share", args=[quote.pk]))
+        quote.refresh_from_db()
+        shared = Client().get(reverse("marketing:quote_shared", args=[quote.share_token]))
+        self.assertContains(shared, "$4.50")
+        self.assertNotContains(shared, 'class="amount"')
+        self.assertNotContains(shared, 'class="sum"')
+
+    def test_a_price_list_cannot_become_an_order(self):
+        quote = self._save()
+        self.assertFalse(quote.can_convert)
+        self.client.post(reverse("marketing:quote_convert", args=[quote.pk]))
+        quote.refresh_from_db()
+        self.assertIsNone(quote.order_id)
+        self.assertEqual(quote.status, "draft")

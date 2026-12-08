@@ -48,6 +48,7 @@
   .qd-share-acts { display:flex; gap:8px; flex-wrap:wrap; }
   .qd-share-acts form { display:inline; }
   .qd-badge { display:inline-block; padding:4px 11px; border-radius:999px; font:700 11.5px var(--font-sans); }
+  .qd-badge.pricelist { background:#ECFDF5; color:#065F46; }
   .qd-badge.draft { background:#F1F5F9; color:#475569; } .qd-badge.sent { background:#DBEAFE; color:#1D4ED8; }
   .qd-badge.accepted { background:#D1FAE5; color:#065F46; } .qd-badge.declined { background:#FEE2E2; color:#B91C1C; }
   .qd-badge.expired { background:#FEF3C7; color:#8B5A00; }
@@ -149,6 +150,7 @@
       <div class="qd-head-row">
         <h1 class="qd-title">{{ quote.number }}</h1>
         <span class="qd-badge {{ quote.status_key }}">{{ quote.status_label }}</span>
+        {% if quote.price_list %}<span class="qd-badge pricelist"><i class="fa fa-tags"></i> {% trans "Price list" %}</span>{% endif %}
       </div>
       <div class="qd-meta">
         <span><i class="fa fa-calendar"></i>{{ quote.date|date:"d M Y" }}</span>
@@ -226,14 +228,15 @@
           <span class="qd-half-book"><i class="fa fa-book"></i>{{ g.book.name }}</span>
           {% if g.is_own %}<span class="qd-half-tag">{% trans "Quote's book" %}</span>{% endif %}
           {% endif %}
-          <span class="qd-half-sum">{% blocktrans count n=g.parts|length %}{{ n }} line{% plural %}{{ n }} lines{% endblocktrans %} · {{ symbol }}{{ g.subtotal|floatformat:"2g" }}</span>
+          <span class="qd-half-sum">{% blocktrans count n=g.parts|length %}{{ n }} line{% plural %}{{ n }} lines{% endblocktrans %}{% if not quote.price_list %} · {{ symbol }}{{ g.subtotal|floatformat:"2g" }}{% endif %}</span>
         </div>
         {% endif %}
         <div class="qd-prods-scroll">
         <table class="qd-prods">
           <thead><tr>
             <th>{% trans "Product" %}</th><th>SKU</th><th>{% trans "Variant" %}</th>
-            <th class="num">{% trans "Qty" %}</th><th class="num">{% trans "Price" %}</th><th class="num">{% trans "Amount" %}</th>
+            {% if quote.price_list %}<th class="num">{% trans "Price" %}</th>
+            {% else %}<th class="num">{% trans "Qty" %}</th><th class="num">{% trans "Price" %}</th><th class="num">{% trans "Amount" %}</th>{% endif %}
           </tr></thead>
           <tbody>
           {% for part in g.parts %}{% with it=part.item %}
@@ -267,9 +270,13 @@
                   <span class="mono{% if part.variant_lines %} qd-variant-sku{% endif %}">{{ it.product_variant.variant_sku }}</span>
                 {% else %}<span class="qd-empty">—</span>{% endif %}
               </td>
+              {% if quote.price_list %}
+              <td class="num"><b>{{ symbol }}{{ it.price|floatformat:"2g" }}</b>{% if it.unit_label %} <span class="qd-empty">/ {{ it.unit_label }}</span>{% endif %}</td>
+              {% else %}
               <td class="num"><span class="qd-num-val">{{ part.quantity|floatformat:"-2g" }}</span> {{ it.unit_label }}</td>
               <td class="num"><span class="qd-num-val">{{ symbol }}{{ it.price|floatformat:"2g" }}</span></td>
               <td class="num"><b>{{ symbol }}{{ part.amount|floatformat:"2g" }}</b></td>
+              {% endif %}
             </tr>
             {% if part.rolls %}
             <tr class="qd-rolls-row" data-rolls-for="{{ part.key }}" style="display:none;">
@@ -290,6 +297,7 @@
         </div>
         {% endfor %}
 
+        {% if not quote.price_list %}
         <div class="qd-totals">
           {% for unit, qty in unit_totals %}
           <div class="qd-tot-row"><span>{% trans "Quantity" %}</span><span>{{ qty|floatformat:"-2g" }} {{ unit }}</span></div>
@@ -299,6 +307,7 @@
           {% endfor %}
           <div class="qd-tot-row total"><span>{% trans "Total" %}</span><span>{{ symbol }}{{ total|floatformat:"2g" }}</span></div>
         </div>
+        {% endif %}
       </div>
     </div>
 

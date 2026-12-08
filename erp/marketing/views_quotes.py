@@ -190,10 +190,14 @@ def _resolve_rolls(raw_rolls, product, variant, already_quoted, taken):
     return out
 
 
-def _resolve_lines(data, already_quoted=frozenset()):
+def _resolve_lines(data, already_quoted=frozenset(), price_list=False):
+    """The form's lines, checked. On a price list a line is a price for
+    one unit: whatever quantity or rolls came with it are dropped."""
     lines = []
     taken = set()
     for raw in data.get("items") or []:
+        if price_list:
+            raw = dict(raw, quantity="1", rolls=[])
         qty = _dec(raw.get("quantity"))
         if qty <= 0 and not raw.get("rolls"):
             continue
@@ -225,7 +229,8 @@ def _resolve_lines(data, already_quoted=frozenset()):
                       "quantity": qty, "unit": unit, "price": _dec(raw.get("price")),
                       "rolls": rolls})
     if not lines:
-        raise QuoteSaveError(_("Add at least one line with a quantity."))
+        raise QuoteSaveError(_("Add at least one line with a price.") if price_list
+                             else _("Add at least one line with a quantity."))
     return lines
 
 
@@ -326,13 +331,14 @@ class QuoteForm(View):
                 quote.valid_until = _parse_date(data.get("valid_until"))
                 quote.notes = (data.get("notes") or "")[:4000]
                 quote.internal_notes = (data.get("internal_notes") or "")[:4000]
+                quote.price_list = bool(data.get("price_list"))
                 code = (data.get("currency") or "").strip().upper()
                 quote.currency = (CurrencyCategory.objects.filter(code=code).first() if code
                                   else None) or _customer_currency(quote) or _base_currency()
                 already_quoted = (set(QuoteItemRoll.objects.filter(quote_item__quote=quote)
                                       .values_list("stock_item_id", flat=True))
                                   if quote.pk else set())
-                lines = _resolve_lines(data, already_quoted)
+                lines = _resolve_lines(data, already_quoted, price_list=quote.price_list)
                 quote.save()
                 quote.items.all().delete()
                 for n, line in enumerate(lines, start=1):

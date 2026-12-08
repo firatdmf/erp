@@ -13,4 +13,9 @@ class Migration(migrations.Migration):
             name="share_token",
             field=models.CharField(blank=True, max_length=32, null=True, unique=True),
         ),
+        migrations.AddField(
+            model_name="quote",
+            name="price_list",
+            field=models.BooleanField(default=False),
+        ),
     ]

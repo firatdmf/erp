@@ -61,6 +61,11 @@ class Quote(models.Model):
     # holding it sees the quote with photos, without signing in. Empty =
     # not shared; clearing it is how the link is taken back.
     share_token = models.CharField(max_length=32, unique=True, null=True, blank=True)
+    # A price list: prices per unit for the client to choose from, not an
+    # order's worth of goods. Its pages and printout show no quantities,
+    # amounts or total, and it can't become an order — there is nothing
+    # to order yet.
+    price_list = models.BooleanField(default=False)
     created_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name="quotes")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -113,6 +118,9 @@ class Quote(models.Model):
     def conversion_blockers(self):
         """Why this quote can't become an order yet — empty when it can."""
         why = []
+        if self.price_list:
+            why.append(_("A price list names no quantities. Untick \"Price list\" and enter "
+                         "them to make an order."))
         if self.status not in ("draft", "sent"):
             why.append(_("Only an open quote can become an order."))
         if not (self.contact_id or self.company_id):

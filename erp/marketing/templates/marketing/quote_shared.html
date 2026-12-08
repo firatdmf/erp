@@ -96,16 +96,20 @@
         {% if it.details %}<p class="details">{{ it.details|join:" · " }}</p>{% endif %}
         {% if it.note %}<p class="details">{{ it.note }}</p>{% endif %}
         <div class="price">{{ symbol }}{{ it.price|floatformat:"2g" }}{% if it.unit_label %} <small>/ {{ it.unit_label }}</small>{% endif %}</div>
-        <div class="amount"><span>{{ it.quantity|floatformat:"-2g" }} {{ it.unit_label }}</span><b>{{ symbol }}{{ it.line_total|floatformat:"2g" }}</b></div>
+        {% if not quote.price_list %}<div class="amount"><span>{{ it.quantity|floatformat:"-2g" }} {{ it.unit_label }}</span><b>{{ symbol }}{{ it.line_total|floatformat:"2g" }}</b></div>{% endif %}
       </div>
     </article>
     {% endfor %}
   </div>
 
+  {% if quote.price_list %}
+  <p class="fine">{% trans "Price list: prices per unit." %}</p>
+  {% else %}
   <div class="sum">
     <span>{% trans "Total" %}{% for unit, qty in unit_totals %}{% if unit %} · {{ qty|floatformat:"-2g" }} {{ unit }}{% endif %}{% endfor %}</span>
     <strong>{{ symbol }}{{ total|floatformat:"2g" }}</strong>
   </div>
+  {% endif %}
   {% if quote.notes %}<div class="notes">{{ quote.notes }}</div>{% endif %}
   <p class="fine">{% trans "This is a quotation, not an invoice." %} · {{ brand_line }} · {{ quote.number }}</p>
 </main>

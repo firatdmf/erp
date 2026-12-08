@@ -17462,3 +17462,39 @@ msgstr "Sipariş satırı miktarı değişti:"
 #: operating/templates/operating/warehouse_product_detail.html
 msgid "Order line quantity left as it was — it was entered by hand."
 msgstr "Sipariş satırı miktarı olduğu gibi bırakıldı — elle girilmişti."
+
+#: accounting/templates/accounts/invoice_document.html
+msgid "Credit Note"
+msgstr "Alacak Dekontu"
+
+#: accounting/templates/accounts/invoice_document.html
+msgid "CREDIT NOTE"
+msgstr "ALACAK DEKONTU"
+
+#: accounting/templates/accounts/invoice_document.html
+msgid "Credit Note Number"
+msgstr "Alacak Dekontu No"
+
+#: accounting/templates/accounts/invoice_document.html
+msgid "Credit Note Date"
+msgstr "Alacak Dekontu Tarihi"
+
+#: accounting/templates/accounts/invoice_document.html
+msgid "Against Invoice"
+msgstr "İlgili Fatura"
+
+#: accounting/templates/accounts/invoice_document.html
+msgid "Amount Credited"
+msgstr "Alacaklandırılan Tutar"
+
+#: accounting/templates/accounts/movement_detail.html
+msgid "Get credit note"
+msgstr "Alacak dekontu al"
+
+#: accounting/templates/accounts/movement_detail.html
+msgid "Credit note Excel"
+msgstr "Alacak dekontu Excel"
+
+#: accounting/templates/accounts/current_account_detail.html
+msgid "Credit note"
+msgstr "Alacak dekontu"

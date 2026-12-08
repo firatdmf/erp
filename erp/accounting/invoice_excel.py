@@ -46,12 +46,14 @@ def build_invoice_workbook(doc):
 
     wb = Workbook()
     ws = wb.active
-    ws.title = "Invoice"
+    ws.title = "Credit Note" if doc.kind == "credit" else "Invoice"
     ws.sheet_view.showGridLines = False
     for i, (h, w, k) in enumerate(icols, 1):
         ws.column_dimensions[get_column_letter(i)].width = w
 
-    title = "PURCHASE INVOICE" if doc.kind == "purchase" else "INVOICE"
+    credit = doc.kind == "credit"
+    title = {"purchase": "PURCHASE INVOICE", "credit": "CREDIT NOTE"}.get(doc.kind, "INVOICE")
+    no_label = "Credit Note No" if credit else "Invoice No"
 
     # ── Header ──
     r = 1
@@ -64,9 +66,12 @@ def build_invoice_workbook(doc):
     r += 2
 
     # ── Invoice details ──
-    r = section(ws, r, "INVOICE DETAILS", NCOLS)
-    r = kv_pair(ws, r, "Invoice No", doc.number or "—", "Date", _date(doc.date), NCOLS)
-    r = kv_pair(ws, r, "Currency", ccode or "—", "Lines", str(len(lines)), NCOLS)
+    r = section(ws, r, "CREDIT NOTE DETAILS" if credit else "INVOICE DETAILS", NCOLS)
+    r = kv_pair(ws, r, no_label, doc.number or "—", "Date", _date(doc.date), NCOLS)
+    if credit:
+        r = kv_pair(ws, r, "Against Invoice", doc.against or "—", "Currency", ccode or "—", NCOLS)
+    else:
+        r = kv_pair(ws, r, "Currency", ccode or "—", "Lines", str(len(lines)), NCOLS)
     r += 1
 
     def party_block(r, heading, p):
@@ -90,6 +95,27 @@ def build_invoice_workbook(doc):
 
     r = party_block(r, "ISSUER", iss)
     r = party_block(r, "SUPPLIER" if doc.kind == "purchase" else "BILL TO", party)
+
+    # ── Credit note: what for and how much, nothing per unit ──
+    if credit:
+        r = section(ws, r, "CREDIT", NCOLS)
+        cell(ws, r, 1, "Description", font=F_HEAD, fill=FILL_HEAD, border=GRID, align=LEFT)
+        merge(ws, r, 1, NCOLS - 1)
+        merge_border(ws, r, 1, NCOLS - 1, GRID)
+        cell(ws, r, NCOLS, "Amount", font=F_HEAD, fill=FILL_HEAD, border=GRID, align=RIGHT)
+        r += 1
+        for ln in lines:
+            cell(ws, r, 1, ln.description or "—", font=F_VAL, border=GRID, align=TOP)
+            merge(ws, r, 1, NCOLS - 1)
+            merge_border(ws, r, 1, NCOLS - 1, GRID)
+            cell(ws, r, NCOLS, _dec(ln.total), font=F_VAL, border=GRID, align=RIGHT, fmt=money)
+            r += 1
+        r += 1
+        cell(ws, r, NCOLS - 2, "AMOUNT CREDITED", font=F_TOTAL, border=GRID, align=RIGHT)
+        merge(ws, r, NCOLS - 2, NCOLS - 1)
+        merge_border(ws, r, NCOLS - 2, NCOLS - 1, GRID)
+        cell(ws, r, NCOLS, _dec(doc.total), font=F_TOTAL, border=GRID, align=RIGHT, fmt=money)
+        return wb
 
     # ── Items ──
     r = section(ws, r, f"ITEMS ({len(lines)})", NCOLS)

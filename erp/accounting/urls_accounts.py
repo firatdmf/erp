@@ -136,6 +136,8 @@ urlpatterns = [
     owned("accounts/<int:pk>/movements/new/", views.CurrentAccountMovementCreate.as_view(), "movement_create", CurrentAccount),
     owned("accounts/<int:pk>/movements/<int:mv_pk>/", views.CurrentAccountMovementDetail.as_view(), "movement_detail", CurrentAccount),
     owned("accounts/<int:pk>/movements/<int:mv_pk>/edit/", views.CurrentAccountMovementEdit.as_view(), "movement_edit", CurrentAccount),
+    owned("accounts/<int:pk>/movements/<int:mv_pk>/credit-note/", views_invoice.CreditNote.as_view(), "credit_note", CurrentAccount),
+    owned("accounts/<int:pk>/movements/<int:mv_pk>/credit-note/excel/", views_invoice.credit_note_excel, "credit_note_excel", CurrentAccount),
     owned("accounts/<int:pk>/movements/<int:mv_pk>/delete/", views.CurrentAccountMovementDelete.as_view(), "movement_delete", CurrentAccount),
 
     # A transfer belongs to two accounts, so it is not nested under either.

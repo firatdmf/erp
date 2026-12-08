@@ -566,6 +566,12 @@
                 {% else %}
                   <span style="color: var(--gray-500);">{{ m.mv.reference|default:"—" }}</span>
                 {% endif %}
+                {% if m.mv.is_credit_note %}
+                  <div style="margin-top: 3px;">
+                    <a href="{% url 'accounts:credit_note' current_account.pk m.mv.pk %}" target="_blank" rel="noopener"
+                       class="mv-ref" onclick="event.stopPropagation();">{% trans "Credit note" %}</a>
+                  </div>
+                {% endif %}
               </td>
               {% comment %}
                 The base-currency value under the figure it converted from,

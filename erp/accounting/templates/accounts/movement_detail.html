@@ -91,6 +91,14 @@
       </h1>
     </div>
     <div class="md-actions">
+      {% if mv.is_credit_note %}
+        <a href="{% url 'accounts:credit_note' current_account.pk mv.pk %}" target="_blank" rel="noopener" class="md-btn ghost">
+          <i data-lucide="file-text"></i> {% trans "Get credit note" %}
+        </a>
+        <a href="{% url 'accounts:credit_note_excel' current_account.pk mv.pk %}" class="md-btn ghost">
+          <i data-lucide="file-spreadsheet"></i> {% trans "Credit note Excel" %}
+        </a>
+      {% endif %}
       {% if row.editable %}
         <a href="{% url 'accounts:movement_edit' current_account.pk mv.pk %}" class="md-btn primary">
           <i data-lucide="pencil"></i> {% trans "Edit" %}

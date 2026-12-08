@@ -668,6 +668,15 @@ class CurrentAccountMovement(models.Model):
         "write_off", "advance_in", "check_in",
     })
 
+    @property
+    def is_credit_note(self):
+        """Whether this row prints as a credit note: a credit that takes
+        back a sale — its other leg is Sales (4000), as a credited
+        discount's or a sales return's is. Kept rows only."""
+        from .services_posting import CONTRA_BY_TYPE
+        return (not self.is_void and self.amount is not None and self.amount < 0
+                and CONTRA_BY_TYPE.get(self.movement_type) == "4000")
+
     @classmethod
     def fixed_direction(cls, movement_type):
         """'debit', 'credit', or None when the type may go either way."""

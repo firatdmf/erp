@@ -10,7 +10,8 @@ current-account movement; a purchase's debt is posted by the purchase.
 
 build_order_doc(order)       → the sales invoice of an order
 build_purchase_doc(purchase) → the purchase invoice of a PO / receipt
-Both return an InvoiceDoc, which invoice_document.html and
+build_credit_note_doc(mv)    → the credit note of a credit on an account
+All three return an InvoiceDoc, which invoice_document.html and
 invoice_excel.build_invoice_workbook render.
 """
 from dataclasses import dataclass, field
@@ -66,8 +67,9 @@ class Adjustment:
 
 @dataclass
 class InvoiceDoc:
-    kind: str                  # "sales" | "purchase"
+    kind: str                  # "sales" | "purchase" | "credit"
     number: str                # the order / PO number — invoices have none of their own
+                               # (a credit note: CN- and the movement's id)
     date: date | None
     currency_code: str
     currency_symbol: str
@@ -77,6 +79,7 @@ class InvoiceDoc:
     notes: str = ""
     book: object = None
     adjustments: list = field(default_factory=list)
+    against: str = ""          # a credit note: the invoice it is against
 
     @property
     def subtotal(self):
@@ -99,8 +102,9 @@ class InvoiceDoc:
         """Without an extension — the PDF and the .xlsx add their own.
         The customer's name (a purchase's: the supplier's) in front."""
         from erp.download_names import client_filename
+        stem = "credit-note" if self.kind == "credit" else "invoice"
         return client_filename(self.party.name,
-                               f"invoice-{self.number}".replace("/", "-"))
+                               f"{stem}-{self.number}".replace("/", "-"))
 
 
 def _s(name):
@@ -241,4 +245,33 @@ def build_purchase_doc(purchase):
         lines=lines,
         notes=purchase.notes or "",
         book=purchase.book,
+    )
+
+
+def credit_note_number(mv):
+    """A credit note borrows its movement's id, as an invoice borrows its
+    order's number: there is no series of its own to keep unbroken."""
+    return f"CN-{mv.pk}"
+
+
+def build_credit_note_doc(mv):
+    """`mv` is a credit on a current account that takes back a sale — see
+    CurrentAccountMovement.is_credit_note. The movement carries everything:
+    the amount and currency credited, the reason (its description) and the
+    invoice it is against (its reference)."""
+    acc = mv.current_account
+    amount = _money(abs(mv.amount))
+    reason = (mv.description or "").strip() or mv.type_label
+    return InvoiceDoc(
+        kind="credit",
+        number=credit_note_number(mv),
+        date=mv.date,
+        currency_code=mv.currency.code if mv.currency_id else "",
+        currency_symbol=mv.currency.symbol if mv.currency_id else "",
+        issuer=_issuer(mv.book),
+        party=_account_party(acc),
+        lines=[Line(sku="", group="", description=reason, quantity=Decimal("1"),
+                    unit="", unit_price=amount, total=amount)],
+        book=mv.book,
+        against=(mv.reference or "").strip(),
     )

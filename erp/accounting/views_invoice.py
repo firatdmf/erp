@@ -12,15 +12,21 @@ the Excel download is the one other form it takes.
     /accounting/accounts/purchases/<id>/invoice/  → PurchaseInvoice
     /accounting/accounts/purchases/<id>/invoice/excel/ → purchase_invoice_excel
     /accounting/accounts/invoices/<id>/           → InvoiceRedirect (old links)
+    /accounting/accounts/<id>/movements/<mv>/credit-note/       → CreditNote
+    /accounting/accounts/<id>/movements/<mv>/credit-note/excel/ → credit_note_excel
+
+A credit note is the same kind of printout, of a credit on an account
+that takes back a sale (a discount given, a sales return).
 """
 from django.contrib.auth.decorators import login_required
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.decorators import method_decorator
 from django.views import View
 
-from .invoice_doc import build_order_doc, build_purchase_doc
+from .invoice_doc import build_credit_note_doc, build_order_doc, build_purchase_doc
 from .invoice_excel import workbook_response
-from .models import Invoice
+from .models import CurrentAccountMovement, Invoice
 
 
 def _render_doc(request, doc):
@@ -72,6 +78,28 @@ class PurchaseInvoice(View):
 @login_required
 def purchase_invoice_excel(request, pk):
     return workbook_response(build_purchase_doc(_purchase(pk)))
+
+
+def _credit(pk, mv_pk):
+    mv = get_object_or_404(
+        CurrentAccountMovement.objects.select_related(
+            "current_account", "currency", "book"),
+        pk=mv_pk, current_account_id=pk,
+    )
+    if not mv.is_credit_note:
+        raise Http404("This movement is not a credit note.")
+    return mv
+
+
+@method_decorator(login_required, name="dispatch")
+class CreditNote(View):
+    def get(self, request, pk, mv_pk):
+        return _render_doc(request, build_credit_note_doc(_credit(pk, mv_pk)))
+
+
+@login_required
+def credit_note_excel(request, pk, mv_pk):
+    return workbook_response(build_credit_note_doc(_credit(pk, mv_pk)))
 
 
 @method_decorator(login_required, name="dispatch")

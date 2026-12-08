@@ -69,7 +69,9 @@ def build_invoice_workbook(doc):
     r = section(ws, r, "CREDIT NOTE DETAILS" if credit else "INVOICE DETAILS", NCOLS)
     r = kv_pair(ws, r, no_label, doc.number or "—", "Date", _date(doc.date), NCOLS)
     if credit:
-        r = kv_pair(ws, r, "Against Invoice", doc.against or "—", "Currency", ccode or "—", NCOLS)
+        r = kv_pair(ws, r, "Against Order", doc.against_order or "—",
+                    "Reference", doc.against or "—", NCOLS)
+        r = kv_full(ws, r, "Currency", ccode or "—", NCOLS)
     else:
         r = kv_pair(ws, r, "Currency", ccode or "—", "Lines", str(len(lines)), NCOLS)
     r += 1

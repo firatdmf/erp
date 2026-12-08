@@ -79,7 +79,8 @@ class InvoiceDoc:
     notes: str = ""
     book: object = None
     adjustments: list = field(default_factory=list)
-    against: str = ""          # a credit note: the invoice it is against
+    against: str = ""          # a credit note: the invoice it is against (its reference)
+    against_order: str = ""    # a credit note: the order it is against
 
     @property
     def subtotal(self):
@@ -282,8 +283,9 @@ def _credits_against(order):
 def build_credit_note_doc(mv):
     """`mv` is a credit on a current account that takes back a sale — see
     CurrentAccountMovement.is_credit_note. The movement carries everything:
-    the amount and currency credited, the reason (its description) and the
-    invoice it is against (its reference)."""
+    the amount and currency credited, the reason (its description), the
+    order it is against and the invoice (its reference) — both stated when
+    both are there."""
     acc = mv.current_account
     amount = _money(abs(mv.amount))
     reason = (mv.description or "").strip() or mv.type_label
@@ -298,6 +300,6 @@ def build_credit_note_doc(mv):
         lines=[Line(sku="", group="", description=reason, quantity=Decimal("1"),
                     unit="", unit_price=amount, total=amount)],
         book=mv.book,
-        against=((mv.reference or "").strip()
-                 or getattr(mv.credit_order, "order_number", "") or ""),
+        against=(mv.reference or "").strip(),
+        against_order=getattr(mv.credit_order, "order_number", "") or "",
     )

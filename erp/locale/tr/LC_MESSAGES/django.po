@@ -17571,3 +17571,7 @@ msgstr "Fiyat listesinde miktar yoktur. Sipariş oluşturmak için \"Fiyat liste
 #: marketing/views_quotes.py
 msgid "Add at least one line with a price."
 msgstr "Fiyatı olan en az bir satır ekleyin."
+
+#: accounting/templates/accounts/credit_note_print.html
+msgid "Against Order"
+msgstr "İlgili Sipariş"

@@ -4,7 +4,8 @@ Like an invoice it stores nothing: it is built from the account movement
 every time — a discount given to a customer, or a sales return. Numbered
 after the order it is against, CRN-2026-000005 (-2, -3 for later credits on
 the same order), or CRN-<movement id> when it is against no order. Its
-description is the reason, its reference the invoice it is against.
+description is the reason; it states the order and, from its reference, the
+invoice it is against — both when both are there.
 """
 from datetime import date
 from decimal import Decimal
@@ -134,6 +135,17 @@ class NumberedAfterItsOrder(CreditNoteBase):
         self.credit.save()
         self.assertEqual(build_credit_note_doc(self.credit).number, "CRN-2026-000005")
 
+    def test_it_states_the_order_and_the_invoice(self):
+        self.credit.order = self.order
+        self.credit.save()
+        resp = self.client.get(
+            reverse("accounts:credit_note", args=[self.customer.pk, self.credit.pk]),
+            {"html": "1"})
+        self.assertContains(resp, "Against Order")
+        self.assertContains(resp, "ORD-2026-000005")
+        self.assertContains(resp, "Reference")
+        self.assertContains(resp, "FRT2026000000090")
+
     def test_a_later_credit_on_the_same_order_counts_on(self):
         self.credit.order = self.order
         self.credit.save()
@@ -149,8 +161,9 @@ class NumberedAfterItsOrder(CreditNoteBase):
                              source_id=self.order.pk)
         doc = build_credit_note_doc(ret)
         self.assertEqual(doc.number, "CRN-2026-000005")
-        # No reference typed: the order's number is the one it is against.
-        self.assertEqual(doc.against, "ORD-2026-000005")
+        self.assertEqual(doc.against_order, "ORD-2026-000005")
+        # No reference typed: no invoice line.
+        self.assertEqual(doc.against, "")
 
 
 class TheFormNamesTheOrder(CreditNoteBase):

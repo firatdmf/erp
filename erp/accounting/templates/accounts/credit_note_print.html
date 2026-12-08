@@ -51,7 +51,8 @@
         <div class="card">
           <table class="facts" cellspacing="0" cellpadding="0">
             <tr><td class="k">{% trans "Date" %}</td><td>{{ doc.date|date:"d M Y"|default:"—" }}</td></tr>
-            {% if doc.against %}<tr><td class="k">{% trans "Against Invoice" %}</td><td class="ref">{{ doc.against }}</td></tr>{% endif %}
+            {% if doc.against_order %}<tr><td class="k">{% trans "Against Order" %}</td><td class="ref">{{ doc.against_order }}</td></tr>{% endif %}
+            {% if doc.against %}<tr><td class="k">{% trans "Reference" %}</td><td class="ref">{{ doc.against }}</td></tr>{% endif %}
             <tr><td class="k">{% trans "Currency" %}</td><td>{{ doc.currency_code|default:"—" }}</td></tr>
           </table>
         </div>

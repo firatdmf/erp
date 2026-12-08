@@ -564,7 +564,7 @@ def _line_photo(item):
     return ""
 
 
-def _shared_context(quote):
+def _shared_context(quote, language="en"):
     """What the client's page shows: a card per line with its photo, name,
     variant SKU and values; the totals; the house's name and colour. A
     price list has no quantities to keep its lines apart, so there the
@@ -573,14 +573,20 @@ def _shared_context(quote):
 
     Past the quote's valid-until date the prices go and the photos stay:
     the client can still look at the designs, but an old price doesn't
-    keep circulating with the link (prices_expired)."""
+    keep circulating with the link (prices_expired).
+
+    Variant values read in `language`, as the catalog's wordings have
+    them (/marketing/catalog-wording/); one nobody has worded reads as
+    stored."""
     from django.utils import timezone
     from accounting.services_accounts import brand_name_for
     from erp.nejum_credit import brand_color
     items = list(quote.items.select_related("product", "product_variant")
                  .prefetch_related("product__files",
-                                   "product_variant__product_variant_attribute_values"))
+                                   "product_variant__product_variant_attribute_values"
+                                   "__product_variant_attribute"))
     from types import SimpleNamespace
+    from .attributes import wording
     from .product_images import is_video, storefront_gallery
     unit_totals = {}
     cards, by_product = [], {}
@@ -588,7 +594,9 @@ def _shared_context(quote):
         it.unit_label = it.product.unit_short if it.product_id else (it.unit or "").strip()
         it.note = it.description if it.product_id else ""
         it.sku = it.product_variant.variant_sku if it.product_variant_id else ""
-        it.details = ([v.product_variant_attribute_value
+        it.details = ([wording(v.product_variant_attribute.name,
+                               v.product_variant_attribute_value, language)
+                       or v.product_variant_attribute_value
                        for v in it.product_variant.product_variant_attribute_values.all()
                        if v.product_variant_attribute_value]
                       if it.product_variant_id else [])
@@ -642,7 +650,7 @@ def quote_shared(request, token):
     lang = request.GET.get("lang")
     if lang not in languages:
         lang = settings.LANGUAGE_CODE
-    context = _shared_context(quote)
+    context = _shared_context(quote, lang)
     context.update({"lang": lang, "languages": languages})
     with translation.override(lang):
         response = render(request, "marketing/quote_shared.html", context)

@@ -162,6 +162,17 @@ class QuoteShareTest(TestCase):
         self.assertContains(page, "$4.00")
         self.assertNotContains(page, "These prices expired on")
 
+    def test_values_read_in_the_pages_language(self):
+        from marketing.models import CatalogWording
+        CatalogWording.objects.create(kind="value", scope="color", key="dark cream",
+                                      language="tr", text="Koyu Krem")
+        self._share()
+        turkish = Client().get(self._public_url(), {"lang": "tr"})
+        self.assertContains(turkish, "Koyu Krem")
+        self.assertNotContains(turkish, "dark cream")
+        # No English wording: the value reads as stored.
+        self.assertContains(Client().get(self._public_url(), {"lang": "en"}), "dark cream")
+
     def test_language_switch(self):
         self._share()
         url = self._public_url()

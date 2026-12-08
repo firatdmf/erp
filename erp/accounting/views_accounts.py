@@ -1600,6 +1600,7 @@ class CurrentAccountMovementCreate(View):
             "default_movement_type": ("opening" if _opening_allowed(current_account)
                                       else "adjustment"),
             "currencies": _currencies(),
+            "credit_orders": _credit_orders(current_account),
             **_movement_currency_rule(current_account),
         })
 
@@ -1643,7 +1644,7 @@ class CurrentAccountMovementCreate(View):
             return redirect("accounts:movement_create", pk=current_account.pk)
 
         try:
-            mv = CurrentAccountMovement.objects.create(
+            mv = CurrentAccountMovement(
                 current_account=current_account,
                 book=current_account.book,
                 date=request.POST.get("date") or timezone.now().date(),
@@ -1655,6 +1656,8 @@ class CurrentAccountMovementCreate(View):
                 reference=request.POST.get("reference", ""),
                 created_by=getattr(request.user, "member", None),
             )
+            _set_credit_order(mv, request, current_account)
+            mv.save()
         except ValidationError as exc:
             # A debt-changing type in another currency — see
             # CurrentAccountMovement.check_currency.
@@ -1672,6 +1675,26 @@ class CurrentAccountMovementCreate(View):
 # ---------------------------------------------------------------------------
 # Movement edit / delete — hand-entered rows only
 # ---------------------------------------------------------------------------
+def _credit_orders(current_account):
+    """The account's orders, newest first: what a credit taking back a
+    sale may be against, so its credit note is numbered after the order."""
+    from operating.models import Order
+    return (Order.objects.filter(current_account=current_account)
+            .only("pk", "order_number", "order_date").order_by("-pk"))
+
+
+def _set_credit_order(mv, request, current_account):
+    """The order picked on the form, kept only on a row that prints as a
+    credit note — on any other row it would say nothing."""
+    from operating.models import Order
+    order_id = (request.POST.get("order") or "").strip()
+    order = (Order.objects.filter(pk=int(order_id), current_account=current_account).first()
+             if order_id.isdigit() else None)
+    mv.order = order
+    if not mv.is_credit_note:
+        mv.order = None
+
+
 def _movement_currency_rule(current_account, movement=None):
     """What the movement form's script needs to hold debt-changing types to
     the account's currency (CurrentAccountMovement.check_currency).
@@ -1815,6 +1838,7 @@ class CurrentAccountMovementEdit(View):
             "movement_type_choices": _movement_choices_including(
                 mv.movement_type, current_account, mv),
             "currencies": _currencies(),
+            "credit_orders": _credit_orders(current_account),
             **_movement_currency_rule(current_account, mv),
         })
 
@@ -1873,6 +1897,7 @@ class CurrentAccountMovementEdit(View):
 
         mv.description = request.POST.get("description", "")
         mv.reference = request.POST.get("reference", "")
+        _set_credit_order(mv, request, current_account)
         try:
             mv.save()   # recomputes amount_base + the account balance
         except ValidationError as exc:

@@ -1,9 +1,10 @@
 """A credit note is the printout of a credit that takes back a sale.
 
 Like an invoice it stores nothing: it is built from the account movement
-every time — a discount given to a customer, or a sales return — with the
-movement's id as its number (CN-<id>), its description as the reason and
-its reference as the invoice it is against.
+every time — a discount given to a customer, or a sales return. Numbered
+after the order it is against, CRN-2026-000005 (-2, -3 for later credits on
+the same order), or CRN-<movement id> when it is against no order. Its
+description is the reason, its reference the invoice it is against.
 """
 from datetime import date
 from decimal import Decimal
@@ -16,6 +17,7 @@ from django.urls import reverse
 from accounting.invoice_doc import build_credit_note_doc
 from accounting.models import Book, CurrencyCategory
 from accounting.models_accounts import CurrentAccount, CurrentAccountMovement
+from operating.models import Order
 
 
 class CreditNoteBase(TestCase):
@@ -65,7 +67,7 @@ class TheCreditNote(CreditNoteBase):
     def test_it_mirrors_the_movement(self):
         doc = build_credit_note_doc(self.credit)
         self.assertEqual(doc.kind, "credit")
-        self.assertEqual(doc.number, f"CN-{self.credit.pk}")
+        self.assertEqual(doc.number, f"CRN-{self.credit.pk}")
         self.assertEqual(doc.date, date(2026, 12, 8))
         self.assertEqual(doc.against, "Invoice #: FRT2026000000090")
         self.assertEqual(doc.party.name, "Delta Interiors")
@@ -80,7 +82,7 @@ class TheCreditNote(CreditNoteBase):
             {"html": "1"})
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "CREDIT NOTE")
-        self.assertContains(resp, f"CN-{self.credit.pk}")
+        self.assertContains(resp, f"CRN-{self.credit.pk}")
         self.assertContains(resp, "FRT2026000000090")
         self.assertContains(resp, "Defective goods")
         self.assertContains(resp, "441.50")
@@ -118,3 +120,69 @@ class TheCreditNote(CreditNoteBase):
         resp = self.client.get(reverse("accounts:detail", args=[self.customer.pk]))
         self.assertContains(resp, reverse("accounts:credit_note",
                                           args=[self.customer.pk, self.credit.pk]))
+
+
+class NumberedAfterItsOrder(CreditNoteBase):
+
+    def setUp(self):
+        super().setUp()
+        self.order = Order.objects.create(order_number="ORD-2026-000005",
+                                          current_account=self.customer, status="pending")
+
+    def test_a_credit_against_an_order_takes_its_number(self):
+        self.credit.order = self.order
+        self.credit.save()
+        self.assertEqual(build_credit_note_doc(self.credit).number, "CRN-2026-000005")
+
+    def test_a_later_credit_on_the_same_order_counts_on(self):
+        self.credit.order = self.order
+        self.credit.save()
+        second = self._movement("discount", "-20.00", order=self.order)
+        self.assertEqual(build_credit_note_doc(second).number, "CRN-2026-000005-2")
+        # The first keeps its number once there is a second.
+        self.assertEqual(build_credit_note_doc(self.credit).number, "CRN-2026-000005")
+
+    def test_a_sales_return_is_numbered_after_the_order_that_posted_it(self):
+        from django.contrib.contenttypes.models import ContentType
+        ret = self._movement("return_sale", "-100.00",
+                             source_type=ContentType.objects.get_for_model(Order),
+                             source_id=self.order.pk)
+        doc = build_credit_note_doc(ret)
+        self.assertEqual(doc.number, "CRN-2026-000005")
+        # No reference typed: the order's number is the one it is against.
+        self.assertEqual(doc.against, "ORD-2026-000005")
+
+
+class TheFormNamesTheOrder(CreditNoteBase):
+
+    def setUp(self):
+        super().setUp()
+        self.order = Order.objects.create(order_number="ORD-2026-000005",
+                                          current_account=self.customer, status="pending")
+
+    def _post(self, direction, order):
+        self.client.post(reverse("accounts:movement_create", args=[self.customer.pk]), {
+            "date": "2026-12-08", "movement_type": "discount", "currency": self.eur.pk,
+            "direction": direction, "amount": "60.00", "order": order.pk,
+        })
+        return self.customer.movements.latest("pk")
+
+    def test_a_credited_discount_keeps_its_order(self):
+        mv = self._post("credit", self.order)
+        self.assertEqual(mv.order, self.order)
+        self.assertEqual(build_credit_note_doc(mv).number, "CRN-2026-000005")
+
+    def test_a_row_that_is_no_credit_note_keeps_none(self):
+        self.assertIsNone(self._post("debit", self.order).order)
+
+    def test_another_accounts_order_is_not_taken(self):
+        other = CurrentAccount.objects.create(
+            book=self.book, code="C-602", name="Someone Else", type="customer",
+            default_currency=self.eur)
+        foreign = Order.objects.create(order_number="ORD-2026-000006",
+                                       current_account=other, status="pending")
+        self.assertIsNone(self._post("credit", foreign).order)
+
+    def test_the_form_lists_the_accounts_orders(self):
+        resp = self.client.get(reverse("accounts:movement_create", args=[self.customer.pk]))
+        self.assertContains(resp, "ORD-2026-000005")

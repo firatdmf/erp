@@ -69,7 +69,7 @@ class Adjustment:
 class InvoiceDoc:
     kind: str                  # "sales" | "purchase" | "credit"
     number: str                # the order / PO number — invoices have none of their own
-                               # (a credit note: CN- and the movement's id)
+                               # (a credit note: see credit_note_number)
     date: date | None
     currency_code: str
     currency_symbol: str
@@ -249,9 +249,34 @@ def build_purchase_doc(purchase):
 
 
 def credit_note_number(mv):
-    """A credit note borrows its movement's id, as an invoice borrows its
-    order's number: there is no series of its own to keep unbroken."""
-    return f"CN-{mv.pk}"
+    """CRN and the order's number, as a package's code is built from it
+    (operating.Pack.code_for): CRN-2026-000005 for the first credit on
+    ORD-2026-000005, CRN-2026-000005-2 for the next. A credit against no
+    order goes by the movement's id, CRN-2393. No series of its own to
+    keep unbroken, as an invoice borrows its order's number."""
+    order = mv.credit_order
+    if order is None:
+        return f"CRN-{mv.pk}"
+    base = "CRN-" + (order.order_number or str(order.pk)).removeprefix("ORD-")
+    position = sum(1 for other in _credits_against(order) if other.pk <= mv.pk)
+    return base if position <= 1 else f"{base}-{position}"
+
+
+def _credits_against(order):
+    """Every credit-note row on this order, oldest first — named on the row
+    or posted by the order. Void ones count too, so a cancelled credit does
+    not hand its number to the next."""
+    from django.contrib.contenttypes.models import ContentType
+    from django.db.models import Q
+    from .models_accounts import CurrentAccountMovement
+    from .services_posting import CONTRA_BY_TYPE
+
+    sale_types = [t for t, code in CONTRA_BY_TYPE.items() if code == "4000"]
+    ct = ContentType.objects.get_for_model(order.__class__)
+    return (CurrentAccountMovement.objects
+            .filter(Q(order=order) | Q(source_type=ct, source_id=order.pk),
+                    movement_type__in=sale_types, amount__lt=0)
+            .order_by("pk"))
 
 
 def build_credit_note_doc(mv):
@@ -273,5 +298,6 @@ def build_credit_note_doc(mv):
         lines=[Line(sku="", group="", description=reason, quantity=Decimal("1"),
                     unit="", unit_price=amount, total=amount)],
         book=mv.book,
-        against=(mv.reference or "").strip(),
+        against=((mv.reference or "").strip()
+                 or getattr(mv.credit_order, "order_number", "") or ""),
     )

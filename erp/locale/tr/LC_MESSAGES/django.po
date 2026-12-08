@@ -17498,3 +17498,11 @@ msgstr "Alacak dekontu Excel"
 #: accounting/templates/accounts/current_account_detail.html
 msgid "Credit note"
 msgstr "Alacak dekontu"
+
+#: accounting/templates/accounts/movement_form.html
+msgid "Against order"
+msgstr "İlgili sipariş"
+
+#: accounting/templates/accounts/movement_form.html
+msgid "None — not about one order"
+msgstr "Yok — tek bir siparişle ilgili değil"

@@ -70,6 +70,7 @@
   }
 
   .mf-f { display:flex; flex-direction: column; gap: 6px; }
+  .mf-f[hidden] { display: none; }
   .mf-f label { font: 600 11.5px var(--font-sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--gray-600); display: inline-flex; align-items: center; gap: 4px; }
   .mf-f .req { color: #B23B12; font-size: 11px; margin-left: 2px; }
   .mf-f input, .mf-f select, .mf-f textarea {
@@ -244,6 +245,19 @@
           <div class="mf-f">
             <label>{% trans "Reference" %}</label>
             <input type="text" name="reference" maxlength="50" value="{{ movement.reference|default:'' }}" placeholder="{% trans 'Invoice no, check no, etc.' %}">
+          </div>
+
+          {% comment %}Which order a credit taking back a sale is against, so
+             its credit note is numbered after it (CRN-2026-000005). Shown
+             only while the entry is such a credit — see the script below.{% endcomment %}
+          <div class="mf-f span-2" id="mfOrderField" hidden>
+            <label>{% trans "Against order" %}</label>
+            <select name="order" id="mfOrder">
+              <option value="">{% trans "None — not about one order" %}</option>
+              {% for o in credit_orders %}
+                <option value="{{ o.pk }}" {% if movement.order_id == o.pk %}selected{% endif %}>{{ o.order_number|default:o.pk }}{% if o.order_date %} · {{ o.order_date|date:"d M Y" }}{% endif %}</option>
+              {% endfor %}
+            </select>
           </div>
 
           <div class="mf-f span-2">
@@ -431,6 +445,25 @@
       el.addEventListener('change', draw);
     });
     draw();
+  })();
+
+  // The order picker, for a credit that takes back a sale (its other leg
+  // is Sales) — the rows that print as a credit note.
+  (function () {
+    var field = document.getElementById('mfOrderField');
+    var typeSel = document.getElementById('mfType');
+    if (!field || !typeSel) return;
+    var rules = JSON.parse(document.getElementById('mfPostingPreview').textContent).rules;
+    function sync() {
+      var dir = document.querySelector('input[name="direction"]:checked');
+      var rule = rules[typeSel.value];
+      field.hidden = !(rule && rule.code === '4000' && dir && dir.value === 'credit');
+    }
+    typeSel.addEventListener('change', sync);
+    document.querySelectorAll('input[name="direction"]').forEach(function (el) {
+      el.addEventListener('change', sync);
+    });
+    sync();
   })();
 </script>
 {% endblock %}

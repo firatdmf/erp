@@ -612,6 +612,16 @@ class CurrentAccountMovement(models.Model):
 
     description = models.CharField(max_length=300, blank=True)
     reference   = models.CharField(max_length=50,  blank=True, help_text="Invoice no, check no, etc.")
+    # The order a hand-entered credit is against — a discount given for
+    # faulty goods, say. Not `source`: a source owns its row and recomputes
+    # it, where this only says which order the credit concerns, so its
+    # credit note is numbered after that order (credit_note_number). A
+    # sales return knows its order through `source` already.
+    order = models.ForeignKey(
+        "operating.Order", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="account_credits",
+        help_text="The order this credit is against, when it concerns one.",
+    )
 
     # Kept for history, excluded from every total. Set on both halves of
     # a cancelled document's pair — see CurrentAccountMovementQuerySet. Stored
@@ -676,6 +686,18 @@ class CurrentAccountMovement(models.Model):
         from .services_posting import CONTRA_BY_TYPE
         return (not self.is_void and self.amount is not None and self.amount < 0
                 and CONTRA_BY_TYPE.get(self.movement_type) == "4000")
+
+    @property
+    def credit_order(self):
+        """The order this credit note is against: the one named on the row,
+        else the order that posted it (a sales return). None for neither."""
+        if self.order_id:
+            return self.order
+        if self.source_id and self.source_type_id:
+            model = self.source_type.model_class()
+            if model is not None and model.__name__ == "Order":
+                return model.objects.filter(pk=self.source_id).first()
+        return None
 
     @classmethod
     def fixed_direction(cls, movement_type):

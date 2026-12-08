@@ -56,6 +56,9 @@ urlpatterns = [
     path("quotes/<int:pk>/print/", views_quotes.quote_print, name="quote_print"),
     path("quotes/<int:pk>/status/", views_quotes.quote_status, name="quote_status"),
     path("quotes/<int:pk>/convert/", views_quotes.quote_convert, name="quote_convert"),
+    path("quotes/<int:pk>/share/", views_quotes.quote_share, name="quote_share"),
+    # The client's link: open to anyone holding the secret (no sign-in).
+    path("quotes/shared/<str:token>/", views_quotes.quote_shared, name="quote_shared"),
     # path("product_file_create/",views.ProductFileCreate.as_view(),name="product_file_create"),
     # below are for api routes
     path("api/get_product_categories",views.get_product_categories,name="get_product_categories"),

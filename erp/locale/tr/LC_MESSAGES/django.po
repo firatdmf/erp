@@ -17506,3 +17506,48 @@ msgstr "İlgili sipariş"
 #: accounting/templates/accounts/movement_form.html
 msgid "None — not about one order"
 msgstr "Yok — tek bir siparişle ilgili değil"
+
+#: marketing/templates/marketing/quote_detail.html
+msgid "Client link"
+msgstr "Müşteri bağlantısı"
+
+#: marketing/templates/marketing/quote_detail.html
+msgid "Anyone with this link sees the quote with photos and prices, without signing in."
+msgstr "Bu bağlantıya sahip olan herkes, giriş yapmadan teklifi fotoğraflar ve fiyatlarla görür."
+
+#: marketing/templates/marketing/quote_detail.html
+msgid "Copied"
+msgstr "Kopyalandı"
+
+#: marketing/templates/marketing/quote_detail.html
+msgid "Open link"
+msgstr "Bağlantıyı aç"
+
+#: marketing/templates/marketing/quote_detail.html
+msgid "Stop sharing? The link stops opening."
+msgstr "Paylaşım durdurulsun mu? Bağlantı artık açılmaz."
+
+#: marketing/templates/marketing/quote_detail.html
+msgid "Stop sharing"
+msgstr "Paylaşımı durdur"
+
+#: marketing/views_quotes.py
+msgid "The client link is off. The old link no longer opens."
+msgstr "Müşteri bağlantısı kapatıldı. Eski bağlantı artık açılmaz."
+
+#: marketing/views_quotes.py
+msgid "Client link made. Copy it and send it to the client."
+msgstr "Müşteri bağlantısı oluşturuldu. Kopyalayıp müşteriye gönderin."
+
+#: marketing/templates/marketing/quote_shared.html
+#, python-format
+msgid "This quote expired on %(day)s."
+msgstr "Bu teklifin süresi %(day)s tarihinde doldu."
+
+#: marketing/templates/marketing/quote_shared.html
+msgid "Tap a photo to see it larger."
+msgstr "Büyütmek için fotoğrafa dokunun."
+
+#: marketing/templates/marketing/quote_shared.html
+msgid "No photo yet"
+msgstr "Henüz fotoğraf yok"

@@ -21,7 +21,10 @@ from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views import View
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
+
+from erp.middleware import public
 
 from accounting.models import Book, CurrencyCategory
 from accounting.models_accounts import CurrentAccount
@@ -506,7 +509,107 @@ def _quote_page_context(request, pk):
 
 @login_required
 def quote_detail(request, pk):
-    return render(request, "marketing/quote_detail.html", _quote_page_context(request, pk))
+    context = _quote_page_context(request, pk)
+    token = context["quote"].share_token
+    context["share_url"] = (request.build_absolute_uri(reverse("marketing:quote_shared", args=[token]))
+                            if token else "")
+    return render(request, "marketing/quote_detail.html", context)
+
+
+# ── The client's link ────────────────────────────────────────────────
+
+@login_required
+@require_POST
+def quote_share(request, pk):
+    """Give the quote a client link, or take it back. Taking it back
+    clears the secret, so the old link stops opening; sharing again
+    makes a new one."""
+    import secrets
+    quote = get_object_or_404(_quotes_for(request), pk=pk)
+    if request.POST.get("action") == "stop":
+        if quote.share_token:
+            quote.share_token = None
+            quote.save(update_fields=["share_token", "updated_at"])
+        messages.success(request, _("The client link is off. The old link no longer opens."))
+    else:
+        if not quote.share_token:
+            quote.share_token = secrets.token_urlsafe(16)
+            quote.save(update_fields=["share_token", "updated_at"])
+        messages.success(request, _("Client link made. Copy it and send it to the client."))
+    return redirect("marketing:quote_detail", pk=quote.pk)
+
+
+def _line_photo(item):
+    """The photo a client sees for a line: the variant's own first photo,
+    else the product's."""
+    from .product_images import is_video, storefront_gallery
+    if not item.product_id:
+        return ""
+    files = list(item.product.files.all())
+    for variant_id in ((item.product_variant_id, None) if item.product_variant_id else (None,)):
+        photo = next((f for f in storefront_gallery(files, variant_id) if not is_video(f)), None)
+        if photo is not None:
+            return photo.file_url
+    return ""
+
+
+def _shared_context(quote):
+    """What the client's page shows: each line with its photo, name and
+    the variant's values; the totals; the house's name and colour."""
+    from accounting.services_accounts import brand_name_for
+    from erp.nejum_credit import brand_color
+    items = list(quote.items.select_related("product", "product_variant")
+                 .prefetch_related("product__files",
+                                   "product_variant__product_variant_attribute_values"))
+    unit_totals = {}
+    for it in items:
+        it.photo = _line_photo(it)
+        it.unit_label = it.product.unit_short if it.product_id else (it.unit or "").strip()
+        it.name = (it.product.title if it.product_id else "") or it.description or ""
+        it.note = it.description if it.product_id else ""
+        it.details = ([v.product_variant_attribute_value
+                       for v in it.product_variant.product_variant_attribute_values.all()
+                       if v.product_variant_attribute_value]
+                      if it.product_variant_id else [])
+        unit_totals[it.unit_label] = unit_totals.get(it.unit_label, Decimal("0")) + (it.quantity or 0)
+    return {
+        "quote": quote,
+        "items": items,
+        "total": sum((it.line_total() for it in items), Decimal("0")),
+        "unit_totals": list(unit_totals.items()),
+        "symbol": (quote.currency.symbol if quote.currency and quote.currency.symbol else
+                   (quote.currency.code + " " if quote.currency else "$")),
+        "brand_line": brand_name_for(quote.book),
+        "brand_color": brand_color(),
+    }
+
+
+@public
+@never_cache
+def quote_shared(request, token):
+    """The quote as its client sees it, from the link the quote page
+    hands out: a card per line with its photo, nothing the team keeps to
+    itself (book, rolls, internal notes). In the website's language, or
+    the one the page's switch picks."""
+    from django.conf import settings
+    from django.http import Http404
+    from django.utils import translation
+
+    quote = (Quote.objects.select_related("contact", "company", "currency", "book")
+             .filter(share_token=token).first() if token else None)
+    if quote is None:
+        raise Http404
+    languages = [code for code, _name in settings.LANGUAGES]
+    lang = request.GET.get("lang")
+    if lang not in languages:
+        lang = getattr(settings, "STOREFRONT_LANGUAGE", "tr")
+    context = _shared_context(quote)
+    context.update({"lang": lang, "languages": languages})
+    with translation.override(lang):
+        response = render(request, "marketing/quote_shared.html", context)
+    # A client's prices are not for search engines.
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response
 
 
 @login_required

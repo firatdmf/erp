@@ -36,6 +36,17 @@
   .qd-dot { width:3px; height:3px; background:#C5CCD3; border-radius:50%; display:inline-block; }
   .qd-head-r { display:flex; gap:8px; flex:1 1 0; min-width:0; flex-wrap:wrap; justify-content:flex-end; }
   .qd-head-r form { display:inline; }
+
+  /* CLIENT LINK — the bar under the head while the quote is shared */
+  .qd-share { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:-6px 0 20px; padding:12px 16px;
+    background:#F0FAF8; border:1px solid #BFE3DD; border-radius:12px; }
+  .qd-share > i { color:#0F6B62; font-size:16px; }
+  .qd-share-body { flex:1 1 320px; display:flex; flex-direction:column; gap:4px; min-width:0; }
+  .qd-share-body span { font-size:12.5px; color:var(--gray-600); }
+  .qd-share-body input { font:500 13px var(--font-mono); padding:7px 10px; border:1px solid #D5E5E2; border-radius:8px;
+    background:#fff; color:var(--ink); width:100%; }
+  .qd-share-acts { display:flex; gap:8px; flex-wrap:wrap; }
+  .qd-share-acts form { display:inline; }
   .qd-badge { display:inline-block; padding:4px 11px; border-radius:999px; font:700 11.5px var(--font-sans); }
   .qd-badge.draft { background:#F1F5F9; color:#475569; } .qd-badge.sent { background:#DBEAFE; color:#1D4ED8; }
   .qd-badge.accepted { background:#D1FAE5; color:#065F46; } .qd-badge.declined { background:#FEE2E2; color:#B91C1C; }
@@ -155,6 +166,10 @@
     </div>
     <div class="qd-head-r">
       <a class="qd-btn" href="{% url 'marketing:quote_print' quote.pk %}" target="_blank" rel="noopener"><i class="fa fa-print"></i> {% trans "Print" %}</a>
+      {% if not share_url %}
+      <form method="post" action="{% url 'marketing:quote_share' quote.pk %}">{% csrf_token %}
+        <button type="submit" class="qd-btn"><i class="fa fa-link"></i> {% trans "Client link" %}</button></form>
+      {% endif %}
       {% if quote.can_edit %}
         <a class="qd-btn" href="{% url 'marketing:quote_edit' quote.pk %}"><i class="fa fa-pen"></i> {% trans "Edit" %}</a>
         {% if quote.status == 'draft' %}
@@ -173,6 +188,24 @@
       {% endif %}
     </div>
   </div>
+
+  {% if share_url %}
+  <div class="qd-share">
+    <i class="fa fa-link"></i>
+    <div class="qd-share-body">
+      <strong>{% trans "Client link" %}</strong>
+      <span>{% trans "Anyone with this link sees the quote with photos and prices, without signing in." %}</span>
+      <input type="text" readonly value="{{ share_url }}" id="qd-share-url" aria-label="{% trans 'Client link' %}" onclick="this.select()">
+    </div>
+    <div class="qd-share-acts">
+      <button type="button" class="qd-btn primary" id="qd-share-copy" data-done="{% trans 'Copied' %}"><i class="fa fa-copy"></i> <span>{% trans "Copy" %}</span></button>
+      <a class="qd-btn" href="{{ share_url }}" target="_blank" rel="noopener"><i class="fa fa-arrow-up-right-from-square"></i> {% trans "Open link" %}</a>
+      <form method="post" action="{% url 'marketing:quote_share' quote.pk %}"
+            onsubmit="return confirm('{% trans "Stop sharing? The link stops opening." %}');">{% csrf_token %}<input type="hidden" name="action" value="stop">
+        <button type="submit" class="qd-btn danger"><i class="fa fa-link-slash"></i> {% trans "Stop sharing" %}</button></form>
+    </div>
+  </div>
+  {% endif %}
 
   <div class="qd-grid">
     <div class="qd-left">
@@ -331,5 +364,27 @@
       row.querySelector('[data-chev]').classList.toggle('open', open);
     });
   });
+
+  // Copy the client link; falls back to selecting it where the clipboard
+  // is refused (plain http, older browsers).
+  (function () {
+    const btn = document.getElementById('qd-share-copy');
+    if (!btn) return;
+    const input = document.getElementById('qd-share-url');
+    const label = btn.querySelector('span');
+    const idle = label.textContent;
+    btn.addEventListener('click', function () {
+      const done = function () {
+        label.textContent = btn.dataset.done;
+        setTimeout(function () { label.textContent = idle; }, 1800);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(input.value).then(done, function () { input.select(); });
+      } else {
+        input.select();
+        try { if (document.execCommand('copy')) done(); } catch (e) { /* left selected */ }
+      }
+    });
+  })();
 </script>
 {% endblock %}

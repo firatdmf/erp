@@ -1,0 +1,133 @@
+{% load i18n %}<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% trans "Quote" %} {{ quote.number }} · {{ brand_line }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* The quote as its client sees it (views_quotes.quote_shared): a
+     swatch book — each line a photo of the cloth with its price — so the
+     client matches designs to prices without a second message of photos.
+     Nothing the team keeps to itself is on it. */
+  :root { color-scheme: light dark;
+    --bg: light-dark(#ffffff, #121416); --card: light-dark(#f6f6f4, #1b1e21);
+    --ink: light-dark(#1d1f21, #eceae6); --mute: light-dark(#62666b, #a3a7ac);
+    --line: light-dark(#dedcd7, #2d3136); --acc: light-dark(#0b5f5a, #5cc7be);
+    --warn: light-dark(#9a3b12, #f0a37f); --brand: {{ brand_color }}; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 Jost, system-ui, sans-serif; overflow-x: clip; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: clamp(24px, 4vw, 52px) max(5vw, 16px) 56px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .brand { font-size: 20px; font-weight: 600; color: var(--brand); }
+  .langs { display: flex; gap: 4px; }
+  .langs a { padding: 6px 10px; border-radius: 8px; color: var(--mute); text-decoration: none; font-size: 14px; text-transform: uppercase; }
+  .langs a[aria-current] { background: var(--card); color: var(--ink); font-weight: 600; }
+  h1 { font-size: clamp(32px, 5vw, 46px); line-height: 1.05; font-weight: 500; margin: 26px 0 12px; text-wrap: balance; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--mute); margin: 0; padding: 0; list-style: none; }
+  .facts b { color: var(--ink); font-weight: 500; }
+  .expired { margin: 14px 0 0; color: var(--warn); }
+  .hint { color: var(--mute); font-size: 14px; margin: 18px 0 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 18px; margin-top: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+  /* The photo whole, as it was taken: a crop would cut the design's own
+     label or its hem, the two things a client looks for. */
+  .sw { background: var(--line); border: 0; padding: 0; margin: 0; display: block; width: 100%; cursor: zoom-in; }
+  .sw img { width: 100%; height: auto; display: block; }
+  .sw.none { cursor: default; aspect-ratio: 3 / 4; display: grid; place-items: center; color: var(--mute); font-size: 14px; }
+  .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .name { font-size: 20px; font-weight: 500; margin: 0; }
+  .details { color: var(--mute); font-size: 14px; margin: 0; }
+  .price { font-size: 30px; font-weight: 600; color: var(--acc); white-space: nowrap; line-height: 1.1; margin-top: auto; padding-top: 8px; }
+  .price small { font-size: 14px; font-weight: 400; color: var(--mute); }
+  .amount { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 14px; color: var(--mute); }
+  .amount b { color: var(--ink); font-weight: 500; white-space: nowrap; }
+  .sum { margin-top: 30px; border-top: 2px solid var(--ink); padding-top: 14px; display: flex; justify-content: space-between; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .sum span { color: var(--mute); }
+  .sum strong { font-size: clamp(26px, 4vw, 34px); font-weight: 600; white-space: nowrap; }
+  .notes { margin-top: 22px; white-space: pre-line; max-width: 70ch; }
+  .fine { margin-top: 28px; color: var(--mute); font-size: 13px; }
+  dialog { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 96vh; }
+  dialog::backdrop { background: rgba(0, 0, 0, .82); }
+  dialog img { display: block; max-width: 96vw; max-height: 88vh; object-fit: contain; border-radius: 6px; }
+  dialog p { color: #fff; margin: 10px 0 0; display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+  dialog button { font: inherit; background: #fff; color: #111; border: 0; border-radius: 8px; padding: 10px 16px; min-height: 44px; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  @media print { .langs, .hint { display: none; } .grid { grid-template-columns: repeat(3, 1fr); } .card { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top">
+    <div class="brand">{{ brand_line }}</div>
+    {% if languages|length > 1 %}
+    <nav class="langs" aria-label="{% trans 'Language' %}">
+      {% for code in languages %}<a href="?lang={{ code }}"{% if code == lang %} aria-current="true"{% endif %}>{{ code }}</a>{% endfor %}
+    </nav>
+    {% endif %}
+  </div>
+
+  <h1>{% trans "Quote" %} {{ quote.number }}</h1>
+  <ul class="facts">
+    {% if quote.get_client != "—" %}<li>{% trans "Prepared for" %} <b>{{ quote.get_client }}</b></li>{% endif %}
+    <li>{% trans "Date" %} <b>{{ quote.date|date:"d.m.Y" }}</b></li>
+    {% if quote.valid_until %}<li>{% trans "Valid until" %} <b>{{ quote.valid_until|date:"d.m.Y" }}</b></li>{% endif %}
+    <li>{% trans "Currency" %} <b>{{ quote.currency.code|default:"USD" }}</b></li>
+  </ul>
+  {% if quote.is_expired %}
+  <p class="expired">{% blocktrans with day=quote.valid_until|date:"d.m.Y" %}This quote expired on {{ day }}.{% endblocktrans %}</p>
+  {% endif %}
+  {% if items %}<p class="hint">{% trans "Tap a photo to see it larger." %}</p>{% endif %}
+
+  <div class="grid">
+    {% for it in items %}
+    <article class="card">
+      {% if it.photo %}
+      <button type="button" class="sw" data-full="{{ it.photo }}" data-name="{{ it.name }}" aria-label="{{ it.name }}">
+        <img src="{{ it.photo }}" alt="{{ it.name }}{% if it.details %} — {{ it.details|join:', ' }}{% endif %}" loading="lazy">
+      </button>
+      {% else %}
+      <div class="sw none">{% trans "No photo yet" %}</div>
+      {% endif %}
+      <div class="body">
+        <h2 class="name">{{ it.name }}</h2>
+        {% if it.details %}<p class="details">{{ it.details|join:" · " }}</p>{% endif %}
+        {% if it.note %}<p class="details">{{ it.note }}</p>{% endif %}
+        <div class="price">{{ symbol }}{{ it.price|floatformat:"2g" }}{% if it.unit_label %} <small>/ {{ it.unit_label }}</small>{% endif %}</div>
+        <div class="amount"><span>{{ it.quantity|floatformat:"-2g" }} {{ it.unit_label }}</span><b>{{ symbol }}{{ it.line_total|floatformat:"2g" }}</b></div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <div class="sum">
+    <span>{% trans "Total" %}{% for unit, qty in unit_totals %}{% if unit %} · {{ qty|floatformat:"-2g" }} {{ unit }}{% endif %}{% endfor %}</span>
+    <strong>{{ symbol }}{{ total|floatformat:"2g" }}</strong>
+  </div>
+  {% if quote.notes %}<div class="notes">{{ quote.notes }}</div>{% endif %}
+  <p class="fine">{% trans "This is a quotation, not an invoice." %} · {{ brand_line }} · {{ quote.number }}</p>
+</main>
+
+<dialog id="big">
+  <img alt="">
+  <p><span></span><button type="button" autofocus>{% trans "Close" %}</button></p>
+</dialog>
+<script>
+{
+  const big = document.getElementById('big');
+  const img = big.querySelector('img');
+  const caption = big.querySelector('span');
+  document.querySelectorAll('.sw[data-full]').forEach((b) => b.addEventListener('click', () => {
+    img.src = b.dataset.full;
+    img.alt = b.dataset.name;
+    caption.textContent = b.dataset.name;
+    big.showModal();
+  }));
+  big.querySelector('button').addEventListener('click', () => big.close());
+  big.addEventListener('click', (e) => { if (e.target === big) big.close(); });
+}
+</script>
+</body>
+</html>

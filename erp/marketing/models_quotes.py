@@ -57,6 +57,10 @@ class Quote(models.Model):
     internal_notes = models.TextField(blank=True, default="")
     order = models.ForeignKey("operating.Order", on_delete=models.SET_NULL, null=True, blank=True,
                               related_name="quotes")
+    # The secret in the client's link (views_quotes.quote_shared): anyone
+    # holding it sees the quote with photos, without signing in. Empty =
+    # not shared; clearing it is how the link is taken back.
+    share_token = models.CharField(max_length=32, unique=True, null=True, blank=True)
     created_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name="quotes")
     created_at = models.DateTimeField(auto_now_add=True)

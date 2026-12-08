@@ -38,6 +38,7 @@
   .qd-head-r form { display:inline; }
 
   /* CLIENT LINK — the bar under the head while the quote is shared */
+  .qd-share[hidden], #qd-share-make[hidden] { display:none; }
   .qd-share { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:-6px 0 20px; padding:12px 16px;
     background:#F0FAF8; border:1px solid #BFE3DD; border-radius:12px; }
   .qd-share > i { color:#0F6B62; font-size:16px; }
@@ -168,10 +169,10 @@
     </div>
     <div class="qd-head-r">
       <a class="qd-btn" href="{% url 'marketing:quote_print' quote.pk %}" target="_blank" rel="noopener"><i class="fa fa-print"></i> {% trans "Print" %}</a>
-      {% if not share_url %}
-      <form method="post" action="{% url 'marketing:quote_share' quote.pk %}">{% csrf_token %}
+      {% comment %}Makes the link and copies it, in place: no reload (script below).
+      Without script the form still works, by reloading.{% endcomment %}
+      <form method="post" action="{% url 'marketing:quote_share' quote.pk %}" id="qd-share-make"{% if share_url %} hidden{% endif %}>{% csrf_token %}
         <button type="submit" class="qd-btn"><i class="fa fa-link"></i> {% trans "Client link" %}</button></form>
-      {% endif %}
       {% if quote.can_edit %}
         <a class="qd-btn" href="{% url 'marketing:quote_edit' quote.pk %}"><i class="fa fa-pen"></i> {% trans "Edit" %}</a>
         {% if quote.status == 'draft' %}
@@ -191,8 +192,7 @@
     </div>
   </div>
 
-  {% if share_url %}
-  <div class="qd-share">
+  <div class="qd-share" id="qd-share"{% if not share_url %} hidden{% endif %}>
     <i class="fa fa-link"></i>
     <div class="qd-share-body">
       <strong>{% trans "Client link" %}</strong>
@@ -201,13 +201,12 @@
     </div>
     <div class="qd-share-acts">
       <button type="button" class="qd-btn primary" id="qd-share-copy" data-done="{% trans 'Copied' %}"><i class="fa fa-copy"></i> <span>{% trans "Copy" %}</span></button>
-      <a class="qd-btn" href="{{ share_url }}" target="_blank" rel="noopener"><i class="fa fa-arrow-up-right-from-square"></i> {% trans "Open link" %}</a>
+      <a class="qd-btn" href="{{ share_url|default:'#' }}" id="qd-share-open" target="_blank" rel="noopener"><i class="fa fa-arrow-up-right-from-square"></i> {% trans "Open link" %}</a>
       <form method="post" action="{% url 'marketing:quote_share' quote.pk %}"
             onsubmit="return confirm('{% trans "Stop sharing? The link stops opening." %}');">{% csrf_token %}<input type="hidden" name="action" value="stop">
         <button type="submit" class="qd-btn danger"><i class="fa fa-link-slash"></i> {% trans "Stop sharing" %}</button></form>
     </div>
   </div>
-  {% endif %}
 
   <div class="qd-grid">
     <div class="qd-left">
@@ -374,15 +373,18 @@
     });
   });
 
-  // Copy the client link; falls back to selecting it where the clipboard
-  // is refused (plain http, older browsers).
+  // The client link. "Client link" makes it from script and shows it in
+  // place, already copied, so the page doesn't reload; "Copy" copies it
+  // again. Where the clipboard is refused (plain http, older browsers)
+  // the link is left selected to copy by hand.
   (function () {
+    const bar = document.getElementById('qd-share');
+    const make = document.getElementById('qd-share-make');
     const btn = document.getElementById('qd-share-copy');
-    if (!btn) return;
     const input = document.getElementById('qd-share-url');
     const label = btn.querySelector('span');
     const idle = label.textContent;
-    btn.addEventListener('click', function () {
+    function copy() {
       const done = function () {
         label.textContent = btn.dataset.done;
         setTimeout(function () { label.textContent = idle; }, 1800);
@@ -392,6 +394,29 @@
       } else {
         input.select();
         try { if (document.execCommand('copy')) done(); } catch (e) { /* left selected */ }
+      }
+    }
+    btn.addEventListener('click', copy);
+    make.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const button = make.querySelector('button');
+      button.disabled = true;
+      try {
+        const r = await fetch(make.action, {
+          method: 'POST', body: new FormData(make),
+          headers: { 'Accept': 'application/json' },
+        });
+        const d = await r.json();
+        if (!d.success) throw new Error();
+        input.value = d.url;
+        document.getElementById('qd-share-open').href = d.url;
+        make.hidden = true;
+        bar.hidden = false;
+        copy();
+      } catch (err) {
+        make.submit();  // fall back to the reload
+      } finally {
+        button.disabled = false;
       }
     });
   })();

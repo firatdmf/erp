@@ -541,6 +541,11 @@ def quote_share(request, pk):
         if not quote.share_token:
             quote.share_token = secrets.token_urlsafe(16)
             quote.save(update_fields=["share_token", "updated_at"])
+        # The quote page asks from script and shows the link in place, so
+        # making it doesn't reload the page.
+        if request.headers.get("Accept", "").startswith("application/json"):
+            return JsonResponse({"success": True, "url": request.build_absolute_uri(
+                reverse("marketing:quote_shared", args=[quote.share_token]))})
         messages.success(request, _("Client link made. Copy it and send it to the client."))
     return redirect("marketing:quote_detail", pk=quote.pk)
 

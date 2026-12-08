@@ -63,6 +63,16 @@ class QuoteShareTest(TestCase):
         self.assertContains(page, url)
         self.assertContains(page, 'id="qd-share-copy"')
 
+    def test_the_page_makes_the_link_in_place(self):
+        # Asked from script, the answer is the link itself, not a reload.
+        r = self.client.post(reverse("marketing:quote_share", args=[self.quote.pk]),
+                             HTTP_ACCEPT="application/json")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["url"].endswith(self._public_url()))
+        page = self.client.get(reverse("marketing:quote_detail", args=[self.quote.pk]))
+        self.assertContains(page, '<div class="qd-share" id="qd-share">')
+        self.assertContains(page, 'id="qd-share-make" hidden')
+
     def test_sharing_again_keeps_the_same_link(self):
         self._share()
         first = self._public_url()
@@ -109,7 +119,7 @@ class QuoteShareTest(TestCase):
         self.assertIsNone(self.quote.share_token)
         self.assertEqual(Client().get(url).status_code, 404)
         page = self.client.get(reverse("marketing:quote_detail", args=[self.quote.pk]))
-        self.assertNotContains(page, 'id="qd-share-copy"')
+        self.assertContains(page, '<div class="qd-share" id="qd-share" hidden>')
 
     def test_a_wrong_secret_opens_nothing(self):
         self._share()

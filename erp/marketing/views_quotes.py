@@ -589,8 +589,8 @@ def _shared_context(quote):
 def quote_shared(request, token):
     """The quote as its client sees it, from the link the quote page
     hands out: a card per line with its photo, nothing the team keeps to
-    itself (book, rolls, internal notes). In the website's language, or
-    the one the page's switch picks."""
+    itself (book, rolls, internal notes). In English, the ERP's own
+    language, unless the page's switch picks another."""
     from django.conf import settings
     from django.http import Http404
     from django.utils import translation
@@ -602,7 +602,7 @@ def quote_shared(request, token):
     languages = [code for code, _name in settings.LANGUAGES]
     lang = request.GET.get("lang")
     if lang not in languages:
-        lang = getattr(settings, "STOREFRONT_LANGUAGE", "tr")
+        lang = settings.LANGUAGE_CODE
     context = _shared_context(quote)
     context.update({"lang": lang, "languages": languages})
     with translation.override(lang):

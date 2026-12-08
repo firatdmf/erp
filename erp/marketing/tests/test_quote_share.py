@@ -7,7 +7,6 @@ stops opening once sharing is stopped."""
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
@@ -132,6 +131,6 @@ class QuoteShareTest(TestCase):
         english = Client().get(url, {"lang": "en"})
         self.assertContains(english, '<html lang="en">')
         self.assertContains(english, "Prepared for")
-        # Anything else falls back to the website's language.
-        other = Client().get(url, {"lang": "xx"})
-        self.assertContains(other, f'<html lang="{getattr(settings, "STOREFRONT_LANGUAGE", "tr")}">')
+        # No pick, or one the ERP doesn't speak: English.
+        self.assertContains(Client().get(url), '<html lang="en">')
+        self.assertContains(Client().get(url, {"lang": "xx"}), '<html lang="en">')

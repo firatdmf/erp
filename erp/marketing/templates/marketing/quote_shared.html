@@ -46,7 +46,9 @@
   .rows { list-style: none; margin: 4px 0 0; padding: 0; }
   .rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
   .rows li > div { flex: 1 1 auto; min-width: 0; }
-  .rows .details { color: var(--ink); }
+  .attrs { margin: 2px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; font-size: 14px; }
+  .attrs dt { color: var(--mute); }
+  .attrs dd { margin: 0; }
   .rows .p { flex: none; font-size: 20px; font-weight: 600; color: var(--acc); white-space: nowrap; }
   .rows .p small { font-size: 13px; font-weight: 400; color: var(--mute); }
   .amount { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 14px; color: var(--mute); }
@@ -103,9 +105,7 @@
         {% comment %}Past the valid-until date no price is written at all:
         the photos stay, the prices go (views_quotes._shared_context).{% endcomment %}
         {% if card.rows|length == 1 %}{% with it=card.rows.0 %}
-        {% if it.details %}<p class="details">{{ it.details|join:" · " }}</p>{% endif %}
-        {% if it.sku %}<p class="sku">{{ it.sku }}</p>{% endif %}
-        {% if it.note %}<p class="details">{{ it.note }}</p>{% endif %}
+        {% include "marketing/partials/_quote_shared_attrs.html" %}
         {% if not prices_expired %}
         <div class="price">{{ symbol }}{{ it.price|floatformat:"2g" }}{% if it.unit_label %} <small>/ {{ it.unit_label }}</small>{% endif %}</div>
         {% endif %}
@@ -115,9 +115,7 @@
           {% for it in card.rows %}
           <li>
             <div>
-              {% if it.details %}<p class="details">{{ it.details|join:" · " }}</p>{% endif %}
-              {% if it.sku %}<p class="sku">{{ it.sku }}</p>{% endif %}
-              {% if it.note %}<p class="details">{{ it.note }}</p>{% endif %}
+              {% include "marketing/partials/_quote_shared_attrs.html" %}
             </div>
             {% if not prices_expired %}<span class="p">{{ symbol }}{{ it.price|floatformat:"2g" }}{% if it.unit_label %} <small>/ {{ it.unit_label }}</small>{% endif %}</span>{% endif %}
           </li>

@@ -1,0 +1,9 @@
+{% load i18n %}{% comment %}A client-link line's variant: each attribute under its name, both in
+the page's language (views_quotes._shared_context), then its SKU.{% endcomment %}
+{% if it.attributes or it.sku %}
+<dl class="attrs">
+  {% for label, value in it.attributes %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+  {% if it.sku %}<dt>{% trans "SKU" %}</dt><dd>{{ it.sku }}</dd>{% endif %}
+</dl>
+{% endif %}
+{% if it.note %}<p class="details">{{ it.note }}</p>{% endif %}

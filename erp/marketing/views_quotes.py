@@ -594,12 +594,17 @@ def _shared_context(quote, language="en"):
         it.unit_label = it.product.unit_short if it.product_id else (it.unit or "").strip()
         it.note = it.description if it.product_id else ""
         it.sku = it.product_variant.variant_sku if it.product_variant_id else ""
-        it.details = ([wording(v.product_variant_attribute.name,
-                               v.product_variant_attribute_value, language)
-                       or v.product_variant_attribute_value
-                       for v in it.product_variant.product_variant_attribute_values.all()
-                       if v.product_variant_attribute_value]
-                      if it.product_variant_id else [])
+        # (label, value) per attribute, both worded: "Renk", "Koyu Krem".
+        values = (sorted(it.product_variant.product_variant_attribute_values.all(),
+                         key=lambda v: v.product_variant_attribute.name)
+                  if it.product_variant_id else [])
+        it.attributes = [
+            ((wording(v.product_variant_attribute.name, "", language)
+              or v.product_variant_attribute.name.replace("_", " ").capitalize()),
+             (wording(v.product_variant_attribute.name, v.product_variant_attribute_value, language)
+              or v.product_variant_attribute_value))
+            for v in values if v.product_variant_attribute_value]
+        it.details = [value for _label, value in it.attributes]
         unit_totals[it.unit_label] = unit_totals.get(it.unit_label, Decimal("0")) + (it.quantity or 0)
         card = by_product.get(it.product_id) if quote.price_list and it.product_id else None
         if card is None:

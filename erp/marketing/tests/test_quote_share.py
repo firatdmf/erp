@@ -166,12 +166,15 @@ class QuoteShareTest(TestCase):
         from marketing.models import CatalogWording
         CatalogWording.objects.create(kind="value", scope="color", key="dark cream",
                                       language="tr", text="Koyu Krem")
+        CatalogWording.objects.create(kind="name", key="color", language="tr", text="Renk")
         self._share()
         turkish = Client().get(self._public_url(), {"lang": "tr"})
-        self.assertContains(turkish, "Koyu Krem")
+        self.assertContains(turkish, "<dt>Renk</dt><dd>Koyu Krem</dd>", html=False)
         self.assertNotContains(turkish, "dark cream")
-        # No English wording: the value reads as stored.
-        self.assertContains(Client().get(self._public_url(), {"lang": "en"}), "dark cream")
+        # No English wording: the name and value read as stored.
+        english = Client().get(self._public_url(), {"lang": "en"})
+        self.assertContains(english, "<dt>Color</dt><dd>dark cream</dd>", html=False)
+        self.assertContains(english, "<dt>SKU</dt><dd>K12195.S18</dd>", html=False)
 
     def test_language_switch(self):
         self._share()

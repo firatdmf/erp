@@ -565,8 +565,11 @@ def _line_photo(item):
 
 
 def _shared_context(quote):
-    """What the client's page shows: each line with its photo, name and
-    the variant's values; the totals; the house's name and colour.
+    """What the client's page shows: a card per line with its photo, name,
+    variant SKU and values; the totals; the house's name and colour. A
+    price list has no quantities to keep its lines apart, so there the
+    variants of one product share a card: the photo once, a row per
+    variant with its price.
 
     Past the quote's valid-until date the prices go and the photos stay:
     the client can still look at the designs, but an old price doesn't
@@ -577,19 +580,37 @@ def _shared_context(quote):
     items = list(quote.items.select_related("product", "product_variant")
                  .prefetch_related("product__files",
                                    "product_variant__product_variant_attribute_values"))
+    from types import SimpleNamespace
+    from .product_images import is_video, storefront_gallery
     unit_totals = {}
+    cards, by_product = [], {}
     for it in items:
-        it.photo = _line_photo(it)
         it.unit_label = it.product.unit_short if it.product_id else (it.unit or "").strip()
-        it.name = (it.product.title if it.product_id else "") or it.description or ""
         it.note = it.description if it.product_id else ""
+        it.sku = it.product_variant.variant_sku if it.product_variant_id else ""
         it.details = ([v.product_variant_attribute_value
                        for v in it.product_variant.product_variant_attribute_values.all()
                        if v.product_variant_attribute_value]
                       if it.product_variant_id else [])
         unit_totals[it.unit_label] = unit_totals.get(it.unit_label, Decimal("0")) + (it.quantity or 0)
+        card = by_product.get(it.product_id) if quote.price_list and it.product_id else None
+        if card is None:
+            card = SimpleNamespace(
+                name=(it.product.title if it.product_id else "") or it.description or "",
+                photo=_line_photo(it), rows=[])
+            cards.append(card)
+            if it.product_id:
+                by_product[it.product_id] = card
+        card.rows.append(it)
+    for card in cards:
+        # A shared card shows the product's own photo, not one variant's.
+        if len(card.rows) > 1:
+            files = list(card.rows[0].product.files.all())
+            photo = next((f for f in storefront_gallery(files) if not is_video(f)), None)
+            card.photo = photo.file_url if photo else card.photo
     return {
         "quote": quote,
+        "cards": cards,
         "items": items,
         "total": sum((it.line_total() for it in items), Decimal("0")),
         "unit_totals": list(unit_totals.items()),

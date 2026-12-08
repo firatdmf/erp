@@ -42,6 +42,13 @@
   .details { color: var(--mute); font-size: 14px; margin: 0; }
   .price { font-size: 30px; font-weight: 600; color: var(--acc); white-space: nowrap; line-height: 1.1; margin-top: auto; padding-top: 8px; }
   .price small { font-size: 14px; font-weight: 400; color: var(--mute); }
+  .sku { color: var(--mute); font-size: 13px; margin: 0; letter-spacing: .02em; }
+  .rows { list-style: none; margin: 4px 0 0; padding: 0; }
+  .rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .rows li > div { flex: 1 1 auto; min-width: 0; }
+  .rows .details { color: var(--ink); }
+  .rows .p { flex: none; font-size: 20px; font-weight: 600; color: var(--acc); white-space: nowrap; }
+  .rows .p small { font-size: 13px; font-weight: 400; color: var(--mute); }
   .amount { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 14px; color: var(--mute); }
   .amount b { color: var(--ink); font-weight: 500; white-space: nowrap; }
   .sum { margin-top: 30px; border-top: 2px solid var(--ink); padding-top: 14px; display: flex; justify-content: space-between; align-items: baseline; gap: 14px; flex-wrap: wrap; }
@@ -82,25 +89,41 @@
   {% if items %}<p class="hint">{% trans "Tap a photo to see it larger." %}</p>{% endif %}
 
   <div class="grid">
-    {% for it in items %}
+    {% for card in cards %}
     <article class="card">
-      {% if it.photo %}
-      <button type="button" class="sw" data-full="{{ it.photo }}" data-name="{{ it.name }}" aria-label="{{ it.name }}">
-        <img src="{{ it.photo }}" alt="{{ it.name }}{% if it.details %} — {{ it.details|join:', ' }}{% endif %}" loading="lazy">
+      {% if card.photo %}
+      <button type="button" class="sw" data-full="{{ card.photo }}" data-name="{{ card.name }}" aria-label="{{ card.name }}">
+        <img src="{{ card.photo }}" alt="{{ card.name }}{% if card.rows|length == 1 and card.rows.0.details %} — {{ card.rows.0.details|join:', ' }}{% endif %}" loading="lazy">
       </button>
       {% else %}
       <div class="sw none">{% trans "No photo yet" %}</div>
       {% endif %}
       <div class="body">
-        <h2 class="name">{{ it.name }}</h2>
-        {% if it.details %}<p class="details">{{ it.details|join:" · " }}</p>{% endif %}
-        {% if it.note %}<p class="details">{{ it.note }}</p>{% endif %}
+        <h2 class="name">{{ card.name }}</h2>
         {% comment %}Past the valid-until date no price is written at all:
         the photos stay, the prices go (views_quotes._shared_context).{% endcomment %}
+        {% if card.rows|length == 1 %}{% with it=card.rows.0 %}
+        {% if it.details %}<p class="details">{{ it.details|join:" · " }}</p>{% endif %}
+        {% if it.sku %}<p class="sku">{{ it.sku }}</p>{% endif %}
+        {% if it.note %}<p class="details">{{ it.note }}</p>{% endif %}
         {% if not prices_expired %}
         <div class="price">{{ symbol }}{{ it.price|floatformat:"2g" }}{% if it.unit_label %} <small>/ {{ it.unit_label }}</small>{% endif %}</div>
         {% endif %}
         {% if not quote.price_list and not prices_expired %}<div class="amount"><span>{{ it.quantity|floatformat:"-2g" }} {{ it.unit_label }}</span><b>{{ symbol }}{{ it.line_total|floatformat:"2g" }}</b></div>{% endif %}
+        {% endwith %}{% else %}
+        <ul class="rows">
+          {% for it in card.rows %}
+          <li>
+            <div>
+              {% if it.details %}<p class="details">{{ it.details|join:" · " }}</p>{% endif %}
+              {% if it.sku %}<p class="sku">{{ it.sku }}</p>{% endif %}
+              {% if it.note %}<p class="details">{{ it.note }}</p>{% endif %}
+            </div>
+            {% if not prices_expired %}<span class="p">{{ symbol }}{{ it.price|floatformat:"2g" }}{% if it.unit_label %} <small>/ {{ it.unit_label }}</small>{% endif %}</span>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
       </div>
     </article>
     {% endfor %}

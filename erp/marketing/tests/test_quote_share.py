@@ -91,6 +91,17 @@ class QuoteShareTest(TestCase):
         self.assertContains(page, "Delivery in 2 weeks.")
         self.assertEqual(page["X-Robots-Tag"], "noindex, nofollow")
 
+    def test_cards_name_the_variant_sku(self):
+        self._share()
+        page = Client().get(self._public_url())
+        self.assertContains(page, "K12195.S18")
+        self.assertContains(page, "K12195.S16")
+
+    def test_a_quote_with_quantities_keeps_a_card_per_line(self):
+        self._share()
+        page = Client().get(self._public_url()).content.decode()
+        self.assertEqual(page.count('<article class="card">'), 2)
+
     def test_each_line_shows_its_variants_photo_else_the_products(self):
         self._share()
         page = Client().get(self._public_url()).content.decode()
@@ -104,7 +115,6 @@ class QuoteShareTest(TestCase):
         page = Client().get(self._public_url())
         self.assertNotContains(page, "Cost price, do not discount.")
         self.assertNotContains(page, "Laleli Fabric")
-        self.assertNotContains(page, "K12195.S18")
 
     def test_turkish_page_writes_turkish_numbers(self):
         self._share()
@@ -229,6 +239,29 @@ class PriceListTest(TestCase):
         self.assertContains(shared, "$4.50")
         self.assertNotContains(shared, 'class="amount"')
         self.assertNotContains(shared, 'class="sum"')
+
+    def test_variants_of_one_product_share_a_card(self):
+        other = Product.objects.create(title="K24115", sku="K24115")
+        ProductVariant.objects.create(product=other, variant_sku="K24115.S13")
+        ProductFile.objects.create(product=self.product, file_type="image",
+                                   file_url="https://cdn.example/k12195/whole.avif")
+        quote = self._save(items=[
+            {"sku": "K12195.S18", "quantity": "", "unit": "m", "price": "4.00"},
+            {"sku": "K24115.S13", "quantity": "", "unit": "m", "price": "5.50"},
+            {"sku": "K12195.S16", "quantity": "", "unit": "m", "price": "4.50"},
+        ])
+        self.client.post(reverse("marketing:quote_share", args=[quote.pk]))
+        quote.refresh_from_db()
+        page = Client().get(reverse("marketing:quote_shared", args=[quote.share_token]),
+                            {"lang": "en"}).content.decode()
+        # Two products, two cards; K12195's card lists both its variants.
+        self.assertEqual(page.count('<article class="card">'), 2)
+        self.assertEqual(page.count("https://cdn.example/k12195/whole.avif"), 2)  # data-full + src
+        first = page.index("K12195.S18")
+        self.assertLess(first, page.index("K12195.S16"))
+        self.assertLess(page.index("K12195.S16"), page.index("K24115.S13"))
+        for price in ("$4.00", "$4.50", "$5.50"):
+            self.assertIn(price, page)
 
     def test_a_price_list_cannot_become_an_order(self):
         quote = self._save()

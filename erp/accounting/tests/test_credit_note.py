@@ -84,6 +84,8 @@ class TheCreditNote(CreditNoteBase):
         self.assertContains(resp, "FRT2026000000090")
         self.assertContains(resp, "Defective goods")
         self.assertContains(resp, "441.50")
+        # One of the printed documents' family, not the invoice's sheet.
+        self.assertTemplateUsed(resp, "print/_document_header.html")
 
     def test_the_excel_states_the_same(self):
         from openpyxl import load_workbook

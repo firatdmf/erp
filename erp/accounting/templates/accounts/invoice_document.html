@@ -1,7 +1,6 @@
 {% load i18n %}{% load humanize %}{% load accounts_tags %}{% comment %}
   The invoice of a sales order or a purchase — a printout built live from
-  that record (accounting/invoice_doc.py). A credit note (doc.kind
-  "credit") is the same page for a credit on an account. There is nothing to issue, edit
+  that record (accounting/invoice_doc.py). There is nothing to issue, edit
   or cancel here: change the order or the purchase and this follows. It is
   print only, like the order's printout: a bare page that opens the print
   dialog, in the language the app is in.
@@ -10,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% if doc.kind == "credit" %}{% trans "Credit Note" %}{% else %}{% trans "Invoice" %}{% endif %} {{ doc.number }}</title>
+<title>{% trans "Invoice" %} {{ doc.number }}</title>
 <style>
 {% include "print/_document_fonts.html" %}
   :root {
@@ -446,13 +445,13 @@
     {% endwith %}
 
     <div class="doc-titlebar">
-      {% if doc.kind == "purchase" %}{% trans "PURCHASE INVOICE" %}{% elif doc.kind == "credit" %}{% trans "CREDIT NOTE" %}{% else %}{% trans "INVOICE" %}{% endif %}
+      {% if doc.kind == "purchase" %}{% trans "PURCHASE INVOICE" %}{% else %}{% trans "INVOICE" %}{% endif %}
     </div>
 
     {% with p=doc.party %}
     <div class="doc-consign">
       <div class="doc-consign-l">
-        <div class="hdr">{% if doc.kind == "purchase" %}{% trans "Supplier" %}{% elif doc.kind == "credit" %}{% trans "Customer" %}{% else %}{% trans "Consignee" %}{% endif %}</div>
+        <div class="hdr">{% if doc.kind == "purchase" %}{% trans "Supplier" %}{% else %}{% trans "Consignee" %}{% endif %}</div>
         <div class="body">
           <div class="name">
             {% if p.account_id %}<a href="{% url 'accounts:detail' p.account_id %}">{{ p.name }}</a>{% else %}{{ p.name|default:"—" }}{% endif %}
@@ -474,19 +473,13 @@
       <div class="doc-consign-r">
         <table class="doc-meta">
           <tr>
-            <th>{% if doc.kind == "credit" %}{% trans "Credit Note Number" %}{% else %}{% trans "Invoice Number" %}{% endif %}</th>
+            <th>{% trans "Invoice Number" %}</th>
             <td style="font-family:var(--font-mono); font-weight:700;">{{ doc.number }}</td>
           </tr>
           <tr>
-            <th>{% if doc.kind == "credit" %}{% trans "Credit Note Date" %}{% else %}{% trans "Invoice Date" %}{% endif %}</th>
+            <th>{% trans "Invoice Date" %}</th>
             <td>{{ doc.date|date:"F j, Y"|default:"—" }}</td>
           </tr>
-          {% if doc.against %}
-          <tr>
-            <th>{% trans "Against Invoice" %}</th>
-            <td style="font-family:var(--font-mono); font-weight:700;">{{ doc.against }}</td>
-          </tr>
-          {% endif %}
           <tr>
             <th>{% trans "Currency" %}</th>
             <td>{{ doc.currency_code|default:"—" }}</td>
@@ -496,34 +489,6 @@
     </div>
     {% endwith %}
 
-    {% if doc.kind == "credit" %}
-    {% comment %}A credit note credits an amount, not goods: what for and
-       how much, one row each.{% endcomment %}
-    <table class="doc-items">
-      <thead>
-        <tr>
-          <th style="width: 36px;">{% trans "Line" %}<span class="sub">{% trans "No" %}</span></th>
-          <th>{% trans "Description" %}</th>
-          <th class="num" style="width: 140px;">{% trans "Amount" %}<span class="sub">({{ doc.currency_symbol }}{{ doc.currency_code }})</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for it in doc.lines %}
-        <tr>
-          <td class="row-no">{{ forloop.counter }}</td>
-          <td class="desc-multi">{{ it.description }}</td>
-          <td class="num"><b>{{ doc.currency_symbol }}{{ it.total|money }}</b></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-      <tfoot>
-        <tr>
-          <td colspan="2" class="label">{% trans "Amount Credited" %} ({{ doc.currency_code }})</td>
-          <td class="value">{{ doc.currency_symbol }}{{ doc.total|money }}</td>
-        </tr>
-      </tfoot>
-    </table>
-    {% else %}
     <table class="doc-items">
       <thead>
         <tr>
@@ -585,7 +550,6 @@
         </tr>
       </tfoot>
     </table>
-    {% endif %}
 
     {% if doc.notes %}
     <div style="margin-top:18px; padding:10px 12px; border:1px solid var(--hair); border-left:3px solid var(--nejum-teal-700, #005354); background:#FAFBFD;">

@@ -93,8 +93,22 @@ def _credit(pk, mv_pk):
 
 @method_decorator(login_required, name="dispatch")
 class CreditNote(View):
+    """Printed in the family of the order sheet and the quote — their
+    header, cards and table — signed with the house's name and colour."""
+
     def get(self, request, pk, mv_pk):
-        return _render_doc(request, build_credit_note_doc(_credit(pk, mv_pk)))
+        from erp.nejum_credit import brand_color, credit_html
+        from erp.pdf_render import document_response
+        from .services_accounts import brand_name_for
+
+        mv = _credit(pk, mv_pk)
+        doc = build_credit_note_doc(mv)
+        return document_response(request, "accounts/credit_note_print.html", {
+            "doc": doc,
+            "brand_line": brand_name_for(mv.book),
+            "brand_color": brand_color(),
+            "nejum_credit_html": credit_html(mv.book),
+        }, f"{doc.filename}.pdf")
 
 
 @login_required

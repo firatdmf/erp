@@ -4,7 +4,8 @@ the page's language (views_quotes._shared_context), then its SKU.{% endcomment %
 <dl class="attrs">
   {% for label, value in it.attributes %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
   {% if it.sku %}<dt>{% trans "SKU" %}</dt><dd>{{ it.sku }}</dd>{% endif %}
-  {% if it.sku %}<dt>{% trans "Stock" %}</dt><dd>{% for name, qty in it.stock %}<span class="stock">{{ name }} <b>{{ qty|floatformat:"-2g" }} {{ it.unit_label }}</b></span>{% empty %}{% trans "Out of stock" %}{% endfor %}</dd>{% endif %}
+  {% comment %}The total; a click opens it warehouse by warehouse.{% endcomment %}
+  {% if it.sku %}<dt>{% trans "Stock" %}</dt><dd>{% if it.stock %}<details class="stock"><summary>{{ it.stock_total|floatformat:"-2g" }} {{ it.unit_label }}</summary>{% for name, qty in it.stock %}<span>{{ qty|floatformat:"-2g" }} {{ it.unit_label }} <i>({{ name }})</i></span>{% endfor %}</details>{% else %}{% trans "Out of stock" %}{% endif %}</dd>{% endif %}
 </dl>
 {% endif %}
 {% if it.note %}<p class="details">{{ it.note }}</p>{% endif %}

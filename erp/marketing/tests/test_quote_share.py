@@ -187,16 +187,19 @@ class QuoteShareTest(TestCase):
                                         quantity=Decimal("120"))
         self._share()
         page = Client().get(self._public_url(), {"lang": "en"}).content.decode()
-        self.assertIn("Laleli (Fabrika) <b>40.30 m</b>", page)
-        self.assertIn("Ergene Fabrika <b>120 m</b>", page)
+        self.assertIn("<summary>160.30 m</summary>", page)
+        self.assertIn("40.30 m <i>(Laleli (Fabrika))</i>", page)
+        self.assertIn("120 m <i>(Ergene Fabrika)</i>", page)
         self.assertIn("Out of stock", page)  # the white variant has none
         detail = self.client.get(reverse("marketing:quote_detail", args=[self.quote.pk]))
-        self.assertContains(detail, "Ergene Fabrika <b>120 m</b>", html=False)
+        self.assertContains(detail, "<b>120 m</b> (Ergene Fabrika)", html=False)
+        self.assertContains(detail, "<b>160.30 m</b></summary>", html=False)
         # Live: a sale shows at once.
         row.quantity = Decimal("10")
         row.save()
         page = Client().get(self._public_url(), {"lang": "en"}).content.decode()
-        self.assertIn("Laleli (Fabrika) <b>10 m</b>", page)
+        self.assertIn("10 m <i>(Laleli (Fabrika))</i>", page)
+        self.assertIn("<summary>130 m</summary>", page)
 
     def test_language_switch(self):
         self._share()

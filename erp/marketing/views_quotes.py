@@ -469,8 +469,8 @@ def _print_sections(book_groups):
 
 def _stock_by_warehouse(items):
     """Each line's stock now, warehouse by warehouse, in every book:
-    it.stock = [(warehouse name, quantity), ...], largest first; empty
-    when none of it is on any shelf. Read live, so a quote that sits for
+    it.stock = [(warehouse name, quantity), ...], largest first, empty
+    when none of it is on any shelf; it.stock_total = their sum. Read live, so a quote that sits for
     weeks never shows a number from the day it was written. One query
     for the whole quote."""
     from django.db.models import Sum
@@ -484,6 +484,7 @@ def _stock_by_warehouse(items):
         held.setdefault(vid, []).append((name, qty))
     for it in items:
         it.stock = sorted(held.get(it.product_variant_id, []), key=lambda row: -row[1])
+        it.stock_total = sum((qty for _name, qty in it.stock), Decimal("0"))
 
 
 def _quote_page_context(request, pk):

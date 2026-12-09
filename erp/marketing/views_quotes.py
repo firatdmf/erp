@@ -467,6 +467,25 @@ def _print_sections(book_groups):
     return sections
 
 
+def _stock_by_warehouse(items):
+    """Each line's stock now, warehouse by warehouse, in every book:
+    it.stock = [(warehouse name, quantity), ...], largest first; empty
+    when none of it is on any shelf. Read live, so a quote that sits for
+    weeks never shows a number from the day it was written. One query
+    for the whole quote."""
+    from django.db.models import Sum
+    from operating.models import WarehouseProduct
+    ids = {it.product_variant_id for it in items if it.product_variant_id}
+    held = {}
+    for vid, name, qty in (WarehouseProduct.objects
+                           .filter(catalog_variant_id__in=ids, quantity__gt=0)
+                           .values_list("catalog_variant_id", "warehouse__name")
+                           .annotate(q=Sum("quantity")).order_by()):
+        held.setdefault(vid, []).append((name, qty))
+    for it in items:
+        it.stock = sorted(held.get(it.product_variant_id, []), key=lambda row: -row[1])
+
+
 def _quote_page_context(request, pk):
     from accounting.services_accounts import brand_name_for
     quote = get_object_or_404(
@@ -496,6 +515,7 @@ def _quote_page_context(request, pk):
             pack = getattr(it.product, "pack_type", None) or units.DEFAULT_PACK
             packs[pack] = packs.get(pack, 0) + len(it.linked_rolls)
             it.pack_label = f"{len(it.linked_rolls)} {units.pack_noun(pack, len(it.linked_rolls))}"
+    _stock_by_warehouse(items)
     book_groups = _lines_by_book(quote, items)
     return {
         "quote": quote,
@@ -615,6 +635,7 @@ def _shared_context(quote, language="en"):
             if it.product_id:
                 by_product[it.product_id] = card
         card.rows.append(it)
+    _stock_by_warehouse(items)
     for card in cards:
         # A shared card shows the product's own photo, not one variant's.
         if len(card.rows) > 1:

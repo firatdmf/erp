@@ -176,6 +176,28 @@ class QuoteShareTest(TestCase):
         self.assertContains(english, "<dt>Color</dt><dd>dark cream</dd>", html=False)
         self.assertContains(english, "<dt>SKU</dt><dd>K12195.S18</dd>", html=False)
 
+    def test_each_variant_shows_its_stock_per_warehouse_live(self):
+        from operating.models import Warehouse, WarehouseProduct
+        shop = Warehouse.objects.create(name="Laleli (Fabrika)", accounting_book=self.book)
+        mill = Warehouse.objects.create(name="Ergene Fabrika",
+                                        accounting_book=Book.objects.create(name="Ergene"))
+        row = WarehouseProduct.objects.create(warehouse=shop, name="K12195", catalog_variant=self.cream,
+                                              quantity=Decimal("40.3"))
+        WarehouseProduct.objects.create(warehouse=mill, name="K12195", catalog_variant=self.cream,
+                                        quantity=Decimal("120"))
+        self._share()
+        page = Client().get(self._public_url(), {"lang": "en"}).content.decode()
+        self.assertIn("Laleli (Fabrika) <b>40.30 m</b>", page)
+        self.assertIn("Ergene Fabrika <b>120 m</b>", page)
+        self.assertIn("Out of stock", page)  # the white variant has none
+        detail = self.client.get(reverse("marketing:quote_detail", args=[self.quote.pk]))
+        self.assertContains(detail, "Ergene Fabrika <b>120 m</b>", html=False)
+        # Live: a sale shows at once.
+        row.quantity = Decimal("10")
+        row.save()
+        page = Client().get(self._public_url(), {"lang": "en"}).content.decode()
+        self.assertIn("Laleli (Fabrika) <b>10 m</b>", page)
+
     def test_language_switch(self):
         self._share()
         url = self._public_url()

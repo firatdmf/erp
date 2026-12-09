@@ -105,6 +105,7 @@
   .qd-stock span { display:block; padding-left:12px; }
   .qd-stock b { color:var(--gray-700); font-weight:600; white-space:nowrap; }
   .qd-stock .none { color:#B91C1C; }
+  .qd-stock i { font-style:normal; color:var(--gray-400); }
   .qd-prods .qd-variant-sku { display:inline-block; margin-top:2px; font-size:10.5px; color:var(--gray-400); }
   .qd-num-val { font:700 13px var(--font-sans); font-variant-numeric:tabular-nums; }
   .qd-empty { color:var(--gray-400); }
@@ -273,7 +274,8 @@
                 {% if it.product_variant_id %}
                   {% if part.variant_lines %}<div class="qd-variant-name">{% for line in part.variant_lines %}<span>{{ line }}</span>{% endfor %}</div>{% endif %}
                   <span class="mono{% if part.variant_lines %} qd-variant-sku{% endif %}">{{ it.product_variant.variant_sku }}</span>
-                  {% if it.stock %}<details class="qd-stock"><summary>{% trans "Stock" %} <b>{{ it.stock_total|floatformat:"-2g" }} {{ it.unit_label }}</b></summary>{% for name, qty in it.stock %}<span><b>{{ qty|floatformat:"-2g" }} {{ it.unit_label }}</b> ({{ name }})</span>{% endfor %}</details>
+                  {% if it.stock|length == 1 %}{% with row=it.stock.0 %}<div class="qd-stock">{% trans "Stock" %} <b>{{ row.1|floatformat:"-2g" }} {{ it.unit_label }}</b> <i>[{{ row.0 }}]</i></div>{% endwith %}
+                  {% elif it.stock %}<details class="qd-stock"><summary>{% trans "Stock" %} <b>{{ it.stock_total|floatformat:"-2g" }} {{ it.unit_label }}</b></summary>{% for name, qty in it.stock %}<span><b>{{ qty|floatformat:"-2g" }} {{ it.unit_label }}</b> <i>[{{ name }}]</i></span>{% endfor %}</details>
                   {% else %}<div class="qd-stock"><span class="none">{% trans "Out of stock" %}</span></div>{% endif %}
                 {% else %}<span class="qd-empty">—</span>{% endif %}
               </td>

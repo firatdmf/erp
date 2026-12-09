@@ -4,8 +4,9 @@ the page's language (views_quotes._shared_context), then its SKU.{% endcomment %
 <dl class="attrs">
   {% for label, value in it.attributes %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
   {% if it.sku %}<dt>{% trans "SKU" %}</dt><dd>{{ it.sku }}</dd>{% endif %}
-  {% comment %}The total; a click opens it warehouse by warehouse.{% endcomment %}
-  {% if it.sku %}<dt>{% trans "Stock" %}</dt><dd>{% if it.stock %}<details class="stock"><summary>{{ it.stock_total|floatformat:"-2g" }} {{ it.unit_label }}</summary>{% for name, qty in it.stock %}<span>{{ qty|floatformat:"-2g" }} {{ it.unit_label }} <i>({{ name }})</i></span>{% endfor %}</details>{% else %}{% trans "Out of stock" %}{% endif %}</dd>{% endif %}
+  {% comment %}In one warehouse: that line. In several: the total, and a
+  click opens it warehouse by warehouse.{% endcomment %}
+  {% if it.sku %}<dt>{% trans "Stock" %}</dt><dd>{% if it.stock|length == 1 %}{% with row=it.stock.0 %}<span class="stock one">{{ row.1|floatformat:"-2g" }} {{ it.unit_label }} <i>[{{ row.0 }}]</i></span>{% endwith %}{% elif it.stock %}<details class="stock"><summary>{{ it.stock_total|floatformat:"-2g" }} {{ it.unit_label }}</summary>{% for name, qty in it.stock %}<span>{{ qty|floatformat:"-2g" }} {{ it.unit_label }} <i>[{{ name }}]</i></span>{% endfor %}</details>{% else %}{% trans "Out of stock" %}{% endif %}</dd>{% endif %}
 </dl>
 {% endif %}
 {% if it.note %}<p class="details">{{ it.note }}</p>{% endif %}

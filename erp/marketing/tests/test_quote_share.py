@@ -188,18 +188,23 @@ class QuoteShareTest(TestCase):
         self._share()
         page = Client().get(self._public_url(), {"lang": "en"}).content.decode()
         self.assertIn("<summary>160.30 m</summary>", page)
-        self.assertIn("40.30 m <i>(Laleli (Fabrika))</i>", page)
-        self.assertIn("120 m <i>(Ergene Fabrika)</i>", page)
+        self.assertIn("40.30 m <i>[Laleli (Fabrika)]</i>", page)
+        self.assertIn("120 m <i>[Ergene Fabrika]</i>", page)
         self.assertIn("Out of stock", page)  # the white variant has none
         detail = self.client.get(reverse("marketing:quote_detail", args=[self.quote.pk]))
-        self.assertContains(detail, "<b>120 m</b> (Ergene Fabrika)", html=False)
+        self.assertContains(detail, "<b>120 m</b> <i>[Ergene Fabrika]</i>", html=False)
         self.assertContains(detail, "<b>160.30 m</b></summary>", html=False)
         # Live: a sale shows at once.
         row.quantity = Decimal("10")
         row.save()
         page = Client().get(self._public_url(), {"lang": "en"}).content.decode()
-        self.assertIn("10 m <i>(Laleli (Fabrika))</i>", page)
+        self.assertIn("10 m <i>[Laleli (Fabrika)]</i>", page)
         self.assertIn("<summary>130 m</summary>", page)
+        # In one warehouse only: the line itself, nothing to open.
+        WarehouseProduct.objects.filter(warehouse=mill).delete()
+        page = Client().get(self._public_url(), {"lang": "en"}).content.decode()
+        self.assertIn('<span class="stock one">10 m <i>[Laleli (Fabrika)]</i></span>', page)
+        self.assertNotIn('<details class="stock">', page)
 
     def test_language_switch(self):
         self._share()

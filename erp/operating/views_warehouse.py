@@ -3085,37 +3085,36 @@ def warehouse_product_search(request, pk):
     return JsonResponse({"results": results})
 
 
-@login_required
-def warehouse_roll_move_here(request, pk, roll_pk):
-    """Move ONE physical stock item (roll) that currently belongs to a DIFFERENT
-    warehouse into THIS one — reached from the barcode-lookup "found
-    elsewhere" result. Only the scanned roll moves; any other rolls of the
-    same product stay put in the source warehouse.
+class MoveRefused(Exception):
+    """A stock item that may not be moved where it was asked to go; the
+    message says why, in the reader's language."""
+    def __init__(self, message, cross_book=False):
+        super().__init__(message)
+        self.cross_book = cross_book
+
+
+def _move_roll_here(roll, target_warehouse, user):
+    """Move ONE physical stock item (roll) that currently belongs to a
+    DIFFERENT warehouse into `target_warehouse`. Only that roll moves; any
+    other rolls of the same product stay put in the source warehouse.
 
     Finds-or-creates a same-SKU WarehouseProduct in the target warehouse
     (mirroring the source's price/cost/catalog link when creating), re-points
     the roll at it, and logs a paired StockMovement(adjustment) on each side
-    so the transfer shows up in both warehouses' history. Recomputes
-    quantity + re-syncs the catalog for both the source and target product.
+    so the transfer shows up in both warehouses' history. A hold on the roll
+    goes with it (_move_roll).
+
+    Raises MoveRefused, having changed nothing, when the move is not
+    allowed. Returns (source_wp, target_wp, meters); the caller recounts
+    both products and runs inside its own transaction.
     """
-    from django.db import transaction
-
-    if request.method != "POST":
-        return JsonResponse({"success": False, "error": "POST required."}, status=405)
-
-    target_warehouse = get_object_or_404(Warehouse, pk=pk)
+    source_wp = roll.product
     if target_warehouse.is_combined:
         # Virtual warehouse — physical goods must land in a member.
-        return JsonResponse({"success": False,
-                             "error": _gettext("A combined warehouse is virtual — a stock item can only be moved to one of its member warehouses.")}, status=400)
-    roll = get_object_or_404(
-        WarehouseProductItem.objects.select_related("product", "product__warehouse"),
-        pk=roll_pk,
-    )
-    source_wp = roll.product
+        raise MoveRefused(_gettext("A combined warehouse is virtual — a stock item can only be moved to one of its member warehouses."))
 
     if source_wp.warehouse_id == target_warehouse.pk:
-        return JsonResponse({"success": False, "error": _gettext("This stock item is already in this warehouse.")}, status=400)
+        raise MoveRefused(_gettext("This stock item is already in this warehouse."))
 
     # A used-up stock item has no meters left to carry anywhere. Its row is the
     # record of where that stock went OUT from, so moving it would relocate
@@ -3123,9 +3122,7 @@ def warehouse_roll_move_here(request, pk, roll_pk):
     # The scanner already withholds the offer; this is the same rule where
     # it actually binds.
     if roll.status == "consumed":
-        return JsonResponse(
-            {"success": False,
-             "error": _gettext("This stock item is used up — there are no meters to move.")}, status=400)
+        raise MoveRefused(_gettext("This stock item is used up — there are no meters to move."))
 
     # Stock may not cross between BOOKS on a warehouse move. A book is a
     # business: a stocked Warehouse.accounting_book is required and PROTECTed because
@@ -3141,45 +3138,63 @@ def warehouse_roll_move_here(request, pk, roll_pk):
     # Handing goods between the two businesses is a real transaction and
     # belongs in a stock transfer (accounting.services_stock_transfer),
     # where it gets a price, a counterparty and an entry on both sides.
-    source_book_id = source_wp.warehouse.accounting_book_id
-    if source_book_id != target_warehouse.accounting_book_id:
-        return JsonResponse({
-            "success": False,
-            "error": (
-                _gettext("This stock item is in another book's warehouse (%(source)s → "
-                         "%(target)s). Goods pass between books through a stock "
-                         "transfer, made from the warehouse they are in — a move only "
-                         "works between warehouses of the same book.")
-                % {"source": source_wp.warehouse.name, "target": target_warehouse.name}
-            ),
-            "cross_book": True,
-        }, status=400)
+    if source_wp.warehouse.accounting_book_id != target_warehouse.accounting_book_id:
+        raise MoveRefused(
+            _gettext("This stock item is in another book's warehouse (%(source)s → "
+                     "%(target)s). Goods pass between books through a stock "
+                     "transfer, made from the warehouse they are in — a move only "
+                     "works between warehouses of the same book.")
+            % {"source": source_wp.warehouse.name, "target": target_warehouse.name},
+            cross_book=True)
 
-    user = request.user if request.user.is_authenticated else None
-
-    with transaction.atomic():
-        target_wp = WarehouseProduct.in_warehouse(target_warehouse, source_wp)
-        if target_wp is None:
-            target_wp = WarehouseProduct.objects.create(
-                warehouse=target_warehouse, name=source_wp.name, sku=source_wp.sku,
-                barcode=source_wp.barcode, quantity=Decimal("0"),
-                # Same variant, so the same product — and with it the same
-                # unit and pack; nothing to carry across.
-                purchase_price=source_wp.purchase_price,
-                purchase_currency=source_wp.purchase_currency,
-                cost_usd=source_wp.cost_usd, cost_try=source_wp.cost_try,
-                catalog_variant=source_wp.catalog_variant,
-            )
-
-        meters = _move_roll(
-            roll, target_wp, user=user,
-            reason_out=f"Transferred to {target_warehouse.name}",
-            reason_in=f"Transferred from {source_wp.warehouse.name}",
+    target_wp = WarehouseProduct.in_warehouse(target_warehouse, source_wp)
+    if target_wp is None:
+        target_wp = WarehouseProduct.objects.create(
+            warehouse=target_warehouse, name=source_wp.name, sku=source_wp.sku,
+            barcode=source_wp.barcode, quantity=Decimal("0"),
+            # Same variant, so the same product — and with it the same
+            # unit and pack; nothing to carry across.
+            purchase_price=source_wp.purchase_price,
+            purchase_currency=source_wp.purchase_currency,
+            cost_usd=source_wp.cost_usd, cost_try=source_wp.cost_try,
+            catalog_variant=source_wp.catalog_variant,
         )
 
-        for wp in (source_wp, target_wp):
-            _recount_wp(wp)
-            _resync_wp_catalog(wp)
+    meters = _move_roll(
+        roll, target_wp, user=user,
+        reason_out=f"Transferred to {target_warehouse.name}",
+        reason_in=f"Transferred from {source_wp.warehouse.name}",
+    )
+    return source_wp, target_wp, meters
+
+
+@login_required
+def warehouse_roll_move_here(request, pk, roll_pk):
+    """Move one roll into this warehouse — the barcode lookup's "found
+    elsewhere" result. See _move_roll_here."""
+    from django.db import transaction
+
+    if request.method != "POST":
+        return JsonResponse({"success": False, "error": "POST required."}, status=405)
+
+    target_warehouse = get_object_or_404(Warehouse, pk=pk)
+    roll = get_object_or_404(
+        WarehouseProductItem.objects.select_related("product", "product__warehouse"),
+        pk=roll_pk,
+    )
+    user = request.user if request.user.is_authenticated else None
+
+    try:
+        with transaction.atomic():
+            source_wp, target_wp, meters = _move_roll_here(roll, target_warehouse, user)
+            for wp in (source_wp, target_wp):
+                _recount_wp(wp)
+                _resync_wp_catalog(wp)
+    except MoveRefused as refused:
+        body = {"success": False, "error": str(refused)}
+        if refused.cross_book:
+            body["cross_book"] = True
+        return JsonResponse(body, status=400)
 
     return JsonResponse({
         "success": True,
@@ -3195,6 +3210,60 @@ def warehouse_roll_move_here(request, pk, roll_pk):
             "id": roll.pk, "barcode": roll.barcode, "quantity": float(meters),
         },
     })
+
+
+@login_required
+def warehouse_rolls_move_here(request, pk):
+    """Move every roll the barcode list found in other warehouses into this
+    one: POST {"rolls": [ids]}. All or nothing — if any one may not move
+    (used up meanwhile, another book's, gone), none moves, and the answer
+    names that roll. Each roll moves as warehouse_roll_move_here moves it,
+    its hold included."""
+    from django.db import transaction
+
+    if request.method != "POST":
+        return JsonResponse({"success": False, "error": "POST required."}, status=405)
+    target_warehouse = get_object_or_404(Warehouse, pk=pk)
+    try:
+        ids = json.loads(request.body or b"{}").get("rolls") or []
+        ids = list(dict.fromkeys(int(i) for i in ids))
+    except (ValueError, TypeError, AttributeError):
+        return JsonResponse({"success": False, "error": "Bad request"}, status=400)
+    if not ids:
+        return JsonResponse({"success": False, "error": _gettext("No stock items to move.")}, status=400)
+    if len(ids) > BARCODE_LIST_MAX:
+        return JsonResponse({"success": False, "error": _gettext("At most %(n)s barcodes at a time.")
+                             % {"n": BARCODE_LIST_MAX}}, status=400)
+    user = request.user if request.user.is_authenticated else None
+
+    try:
+        with transaction.atomic():
+            rolls = {r.pk: r for r in (WarehouseProductItem.objects
+                                       .select_for_update(of=("self",))
+                                       .select_related("product", "product__warehouse")
+                                       .filter(pk__in=ids))}
+            missing = [i for i in ids if i not in rolls]
+            if missing:
+                raise MoveRefused(_gettext("A stock item on the list no longer exists. Nothing was moved."))
+            touched = {}
+            for i in ids:
+                roll = rolls[i]
+                try:
+                    source_wp, target_wp, _ = _move_roll_here(roll, target_warehouse, user)
+                except MoveRefused as refused:
+                    raise MoveRefused(
+                        _gettext("%(barcode)s: %(reason)s Nothing was moved.")
+                        % {"barcode": roll.barcode or roll.pk, "reason": refused},
+                        cross_book=refused.cross_book)
+                touched[source_wp.pk] = source_wp
+                touched[target_wp.pk] = target_wp
+            for wp in touched.values():
+                _recount_wp(wp)
+                _resync_wp_catalog(wp)
+    except MoveRefused as refused:
+        return JsonResponse({"success": False, "error": str(refused)}, status=400)
+
+    return JsonResponse({"success": True, "moved": len(ids)})
 
 
 def _receivable_products():

@@ -77,6 +77,7 @@ urlpatterns = [
     path("warehouses/<int:pk>/barcode-lookup/list/", in_reach(views_warehouse.warehouse_barcode_lookup_list), name="warehouse_barcode_lookup_list"),
     path("warehouses/<int:pk>/product-search/", in_reach(views_warehouse.warehouse_product_search), name="warehouse_product_search"),
     path("warehouses/<int:pk>/rolls/<int:roll_pk>/move-here/", in_reach(views_warehouse.warehouse_roll_move_here), name="warehouse_roll_move_here"),
+    path("warehouses/<int:pk>/rolls/move-here/", in_reach(views_warehouse.warehouse_rolls_move_here), name="warehouse_rolls_move_here"),
     # Stock handed to another book's warehouse. Each view checks the books
     # itself: a transfer needs both, which no one warehouse's reach says.
     path("warehouses/<int:pk>/transfer/", views_transfer.StockTransferCreate.as_view(), name="stock_transfer_create"),

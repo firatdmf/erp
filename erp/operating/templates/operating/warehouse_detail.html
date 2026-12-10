@@ -1969,6 +1969,9 @@
   .bl-counts .bl-total { color: #CBD5E1; margin-right: 2px; }
   .bl-list-clear { padding: 5px 10px; border-radius: 8px; border: none; background: rgba(255,255,255,0.08); color: #CBD5E1; font: 600 12px var(--font-sans); cursor: pointer; }
   .bl-list-clear:hover { background: rgba(255,255,255,0.16); }
+  .bl-move-all { width: 100%; margin: 0 0 10px; padding: 11px 14px; border-radius: 12px; border: none; background: linear-gradient(135deg, #D97706, #B45309); color: #fff; font: 700 13px var(--font-sans); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 6px 18px rgba(217,119,6,0.30); }
+  .bl-move-all:hover { filter: brightness(1.08); }
+  .bl-move-all:disabled { opacity: 0.6; cursor: default; }
   .bl-list-rows { max-height: 30vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
   .bl-li { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.04); color: #fff; text-align: left; cursor: pointer; }
   .bl-li:hover { background: rgba(255,255,255,0.08); }
@@ -3653,6 +3656,8 @@
   //    this page keeps the lookup and its result card. ──
   const barcodeLookupUrl = "{% url 'operating:warehouse_barcode_lookup' warehouse.pk %}";
   const barcodeLookupListUrl = "{% url 'operating:warehouse_barcode_lookup_list' warehouse.pk %}";
+  const rollsMoveHereUrl = "{% url 'operating:warehouse_rolls_move_here' warehouse.pk %}";
+  const blWarehouseName = "{{ warehouse.name|escapejs }}";
   let blReader = null, blLastCode = '';
   // Codes looked up as a list, newest first: {code, d}, d null while the
   // answer is on its way. The camera adds each read; a pasted list adds all.
@@ -3792,7 +3797,8 @@
     if (d.found_elsewhere) {
       var er = d.roll || {};
       return { st: 'elsewhere', label: d.other_warehouse.name, p: d.product,
-               qty: fmtNum(Number(er.quantity_remaining != null ? er.quantity_remaining : (er.quantity || 0))) + ' m' };
+               qty: fmtNum(Number(er.quantity_remaining != null ? er.quantity_remaining : (er.quantity || 0))) + ' m',
+               note: blHeldBy(er) };
     }
     if (d.found && d.product) {
       var p = d.product, unit = p.unit_short || 'm', r = d.roll;
@@ -3801,12 +3807,16 @@
       if (r.consumed) return { st: 'used', label: '{% trans "Used roll" %}', p: p, qty: qty };
       if (r.away) return { st: 'away', label: '{% trans "Away for work" %}', p: p, qty: qty };
       if (r.reserved) {
-        var held = (r.reserved.entries || []).map(function (h) { return h.label; }).join(', ');
-        return { st: 'held', label: '{% trans "Reserved" %}', p: p, qty: qty, note: held };
+        return { st: 'held', label: '{% trans "Reserved" %}', p: p, qty: qty, note: blHeldBy(r) };
       }
       return { st: 'here', label: '{% trans "In stock" %}', p: p, qty: qty };
     }
     return { st: 'notfound', label: '{% trans "Not found" %}' };
+  }
+  // The orders a roll is held for, by name; '' when it is free.
+  function blHeldBy(roll) {
+    var r = roll && roll.reserved;
+    return r ? (r.entries || []).map(function (h) { return h.label; }).join(', ') : '';
   }
   function blRenderList() {
     var box = document.getElementById('blList');
@@ -3825,10 +3835,16 @@
       order.map(function (k) {
         return '<span class="bl-st st-' + counts[k].st + '">' + counts[k].n + ' · ' + blEsc(k) + '</span>';
       }).join('');
+    var movable = blMovable();
     box.innerHTML =
       '<div class="bl-list-head"><div class="bl-counts">' + head + '</div>' +
         '<button type="button" class="bl-list-clear" onclick="blClearList()"><i class="fa fa-xmark"></i> {% trans "Clear" %}</button>' +
       '</div>' +
+      (movable.length
+        ? '<button type="button" class="bl-move-all" id="blMoveAll" onclick="blMoveAllHere(this)">' +
+            '<i class="fa fa-truck-fast"></i> ' + blEsc('{% filter escapejs %}{% trans "Move %(n)s here" %}{% endfilter %}'.replace('%(n)s', movable.length)) +
+          '</button>'
+        : '') +
       '<div class="bl-list-rows">' + blList.map(function (e, i) {
         var info = infos[i], p = info.p;
         var what = p ? blEsc(p.name || '—') + (p.sku ? ' · ' + blEsc(p.sku) : '') : '';
@@ -3845,6 +3861,76 @@
             '</div>' +
           '</button>';
       }).join('') + '</div>';
+  }
+  // Listed rolls that can come here: in another warehouse of this book,
+  // not used up (the lookup gives those a move_url, the single card's
+  // "Move to this warehouse" button).
+  function blMovable() {
+    return blList.filter(function (e) { return e.d && e.d.found_elsewhere && e.d.move_url; });
+  }
+  // Every movable roll on the list, in one go — all or none: the server
+  // moves nothing if any one of them may not move. A hold goes with its roll.
+  function blMoveAllHere(btn) {
+    var movable = blMovable();
+    if (!movable.length) return;
+    var from = {}, order = [], held = [];
+    movable.forEach(function (e) {
+      var w = e.d.other_warehouse.name;
+      if (!from[w]) { from[w] = 0; order.push(w); }
+      from[w]++;
+      var r = e.d.roll && e.d.roll.reserved;
+      (r && r.entries || []).forEach(function (h) { if (held.indexOf(h.label) < 0) held.push(h.label); });
+    });
+    var crossBook = blList.filter(function (e) { return e.d && e.d.found_elsewhere && e.d.cross_book; }).length;
+    var lines = ['{% filter escapejs %}{% trans "Move %(n)s stock items to %(warehouse)s?" %}{% endfilter %}'
+                   .replace('%(n)s', movable.length).replace('%(warehouse)s', blWarehouseName), ''];
+    order.forEach(function (w) {
+      lines.push('• ' + '{% filter escapejs %}{% trans "%(n)s from %(warehouse)s" %}{% endfilter %}'.replace('%(n)s', from[w]).replace('%(warehouse)s', w));
+    });
+    if (held.length) {
+      lines.push('', '{% filter escapejs %}{% trans "Reserved for an order, moving with their hold: %(orders)s" %}{% endfilter %}'.replace('%(orders)s', held.join(', ')));
+    }
+    if (crossBook) {
+      lines.push('', '{% filter escapejs %}{% trans "%(n)s in another book's warehouse stay where they are: goods pass between books through a stock transfer." %}{% endfilter %}'.replace('%(n)s', crossBook));
+    }
+    if (!confirm(lines.join('\n'))) return;
+    var orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> {% trans "Moving…" %}';
+    fetch(rollsMoveHereUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken, 'X-Requested-With': 'XMLHttpRequest' },
+      body: JSON.stringify({ rolls: movable.map(function (e) { return e.d.roll.id; }) }),
+    }).then(function (resp) { return resp.json(); })
+      .then(function (d) {
+        if (!d || !d.success) {
+          if (window.NejumCamera) window.NejumCamera.sound('error');
+          alert((d && d.error) || '{% trans "Could not move." %}');
+          btn.disabled = false; btn.innerHTML = orig;
+          return;
+        }
+        if (window.NejumCamera) window.NejumCamera.sound('ok');
+        // The moved rows read again, now as here.
+        movable.forEach(function (e) { e.d = null; });
+        blRenderList();
+        return fetch(barcodeLookupListUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken, 'X-Requested-With': 'XMLHttpRequest' },
+          body: JSON.stringify({ barcodes: movable.map(function (e) { return e.code; }) }),
+        }).then(function (resp) { return resp.json(); })
+          .then(function (data) {
+            movable.forEach(function (e, i) { e.d = (data && data.results && data.results[i]) || { found: false, barcode: e.code }; });
+            blRenderList();
+          });
+      })
+      .catch(function () {
+        // The move went through but the rows could not be read again: ask
+        // for each one by itself.
+        var after = movable.filter(function (e) { return !e.d; });
+        if (after.length) { after.forEach(function (e) { e.d = { found: false, barcode: e.code }; blRelookup(e.code); }); return; }
+        alert('{% trans "Network error" %}');
+        btn.disabled = false; btn.innerHTML = orig;
+      });
   }
   function blClearList() {
     blList = [];

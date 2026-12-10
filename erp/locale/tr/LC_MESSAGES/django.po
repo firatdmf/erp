@@ -17597,3 +17597,41 @@ msgstr "Bir seferde en fazla %(n)s barkod."
 #: operating/views_warehouse.py
 msgid "No barcode"
 msgstr "Barkod yok"
+
+#: operating/templates/operating/warehouse_detail.html
+#, python-format
+msgid "Move %(n)s here"
+msgstr "%(n)s tanesini buraya taşı"
+
+#: operating/templates/operating/warehouse_detail.html
+#, python-format
+msgid "Move %(n)s stock items to %(warehouse)s?"
+msgstr "%(n)s stok kalemi %(warehouse)s deposuna taşınsın mı?"
+
+#: operating/templates/operating/warehouse_detail.html
+#, python-format
+msgid "%(n)s from %(warehouse)s"
+msgstr "%(warehouse)s deposundan %(n)s"
+
+#: operating/templates/operating/warehouse_detail.html
+#, python-format
+msgid "Reserved for an order, moving with their hold: %(orders)s"
+msgstr "Siparişe ayrılmış, ayırmasıyla birlikte taşınacak: %(orders)s"
+
+#: operating/templates/operating/warehouse_detail.html
+#, python-format
+msgid "%(n)s in another book's warehouse stay where they are: goods pass between books through a stock transfer."
+msgstr "%(n)s tanesi başka bir defterin deposunda, yerinde kalır: mallar defterler arasında stok transferiyle geçer."
+
+#: operating/views_warehouse.py
+msgid "No stock items to move."
+msgstr "Taşınacak stok kalemi yok."
+
+#: operating/views_warehouse.py
+msgid "A stock item on the list no longer exists. Nothing was moved."
+msgstr "Listedeki bir stok kalemi artık yok. Hiçbir şey taşınmadı."
+
+#: operating/views_warehouse.py
+#, python-format
+msgid "%(barcode)s: %(reason)s Nothing was moved."
+msgstr "%(barcode)s: %(reason)s Hiçbir şey taşınmadı."

@@ -32,6 +32,26 @@ def client_filename(client, name: str) -> str:
     return f"{who} - {name}" if who else name
 
 
+def dated_filename(name: str, day=None) -> str:
+    """`name` with the day it was made before its extension:
+    "Zümrüt - statement_ACC-060 2026-12-10.pdf".
+
+    A document's figures are true on the day it is printed. Saved under a
+    name it shares with every earlier copy, an old file opens in its place
+    — a phone keeps the first download and shows it again (Zümrüt's
+    3 November statement passed for December's). The date tells them
+    apart, in Downloads and in a chat alike. `day` defaults to today,
+    local time.
+    """
+    from django.utils import timezone
+
+    day = day or timezone.localdate()
+    stem, dot, ext = name.rpartition(".")
+    if not dot:
+        return f"{name} {day:%Y-%m-%d}"
+    return f"{stem} {day:%Y-%m-%d}.{ext}"
+
+
 def disposition(filename: str, attachment: bool = False) -> str:
     """The Content-Disposition value for `filename`: opened in a tab, or
     saved when `attachment`."""

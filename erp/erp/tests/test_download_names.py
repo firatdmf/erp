@@ -1,7 +1,9 @@
 """A downloaded document's file name starts with who it is for."""
+import datetime
+
 from django.test import SimpleTestCase
 
-from erp.download_names import client_filename, disposition
+from erp.download_names import client_filename, dated_filename, disposition
 
 
 class ClientFilename(SimpleTestCase):
@@ -30,3 +32,14 @@ class Disposition(SimpleTestCase):
 
     def test_ascii_stays_plain_and_inline_by_default(self):
         self.assertEqual(disposition("Ada - x.pdf"), 'inline; filename="Ada - x.pdf"')
+
+
+class DatedFilename(SimpleTestCase):
+    """A saved copy says the day it was made, so an old one never opens
+    in place of today's."""
+    def test_the_day_goes_before_the_extension(self):
+        self.assertEqual(dated_filename("Zümrüt - statement_ACC-060.pdf", datetime.date(2026, 12, 10)),
+                         "Zümrüt - statement_ACC-060 2026-12-10.pdf")
+
+    def test_a_name_without_an_extension_ends_on_the_day(self):
+        self.assertEqual(dated_filename("statement", datetime.date(2026, 1, 2)), "statement 2026-01-02")

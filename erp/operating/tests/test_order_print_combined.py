@@ -20,6 +20,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from accounting.models import Book, CurrencyCategory
 from accounting.models_accounts import CurrentAccount
@@ -535,8 +536,16 @@ class OrderPrintIsAPdf(TestCase):
         from there — the Excel export is the one you download. The
         customer first, so a saved copy says whose it is."""
         resp = self.client.get(self.url)
+        today = timezone.localdate().isoformat()
         self.assertEqual(resp["Content-Disposition"],
-                         'inline; filename="OLEG - order_DK-284.pdf"')
+                         f'inline; filename="OLEG - order_DK-284 {today}.pdf"')
+
+    def test_no_browser_keeps_a_copy(self):
+        """A phone that kept an earlier copy showed its figures instead
+        of today's; the PDF and the page alike are never cached."""
+        for params in ({}, {"html": "1"}):
+            resp = self.client.get(self.url, params)
+            self.assertIn("no-store", resp["Cache-Control"])
 
     def test_the_page_itself_is_still_reachable(self):
         """?html=1 — how the design is worked on, and the way back if a

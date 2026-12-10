@@ -160,12 +160,22 @@ def document_response(request, template, context, filename, download=False,
     """
     from django.http import HttpResponse
     from django.template.loader import render_to_string
+    from django.utils.cache import add_never_cache_headers
+
+    from erp.download_names import dated_filename
+
+    # Never kept by the browser, and named with the day it was made: a
+    # document's figures are that day's, and a phone that kept an earlier
+    # copy under the same name showed it instead of today's.
+    filename = dated_filename(filename)
 
     def html_fallback():
         # is_pdf False: the template opens the browser's print dialog.
         page = render_to_string(template, {**context, "is_pdf": False},
                                 request=request)
-        return HttpResponse(page)
+        response = HttpResponse(page)
+        add_never_cache_headers(response)
+        return response
 
     if request.GET.get("html"):
         return html_fallback()
@@ -185,6 +195,7 @@ def document_response(request, template, context, filename, download=False,
 
     response = HttpResponse(pdf, content_type="application/pdf")
     response["Content-Disposition"] = disposition(filename, attachment=download)
+    add_never_cache_headers(response)
     return response
 
 

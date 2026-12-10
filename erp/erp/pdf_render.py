@@ -27,6 +27,7 @@ document here and now shares it rather than keeping its own copy.
 """
 from __future__ import annotations
 
+import time
 import logging
 import os
 
@@ -140,6 +141,11 @@ def render_pdf(html: str, base=None, image_hook=None) -> bytes:
     ).write_pdf()
 
 
+# How long a print link's `at` stamp is taken as fresh: long enough for the
+# redirect that adds it, short enough that a reused link fetches anew.
+PRINT_LINK_FRESH_FOR = 60
+
+
 def document_response(request, template, context, filename, download=False,
                       image_hook=None):
     """Serve a printable template as a PDF, or as HTML if we cannot.
@@ -164,9 +170,27 @@ def document_response(request, template, context, filename, download=False,
 
     from erp.download_names import dated_filename
 
-    # Never kept by the browser, and named with the day it was made: a
-    # document's figures are that day's, and a phone that kept an earlier
-    # copy under the same name showed it instead of today's.
+    # Every print at an address of its own. A phone's browser recognises
+    # a link it downloaded before and opens that file again rather than
+    # fetching the document — Zümrüt's 3 November statement kept coming
+    # back in December. So a link without a fresh `at` (none, or older
+    # than a minute: a bookmark, a shared link) is sent on to the same
+    # address stamped with now, which no browser has seen. ?html=1 is a
+    # page, never a download, and keeps its address.
+    if request.method == "GET" and not request.GET.get("html"):
+        now = int(time.time())
+        at = request.GET.get("at") or ""
+        if not (at.isdigit() and 0 <= now - int(at) <= PRINT_LINK_FRESH_FOR):
+            from django.http import HttpResponseRedirect
+            query = request.GET.copy()
+            query["at"] = str(now)
+            response = HttpResponseRedirect(f"{request.path}?{query.urlencode()}")
+            add_never_cache_headers(response)
+            return response
+
+    # Never kept by the browser, and named with when it was made: a
+    # document's figures are that moment's, and a phone that kept an
+    # earlier copy under the same name showed it instead of today's.
     filename = dated_filename(filename)
 
     def html_fallback():

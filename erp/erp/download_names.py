@@ -32,24 +32,27 @@ def client_filename(client, name: str) -> str:
     return f"{who} - {name}" if who else name
 
 
-def dated_filename(name: str, day=None) -> str:
-    """`name` with the day it was made before its extension:
-    "Zümrüt - statement_ACC-060 2026-12-10.pdf".
+def dated_filename(name: str, when=None) -> str:
+    """`name` with the moment it was made before its extension:
+    "Zümrüt - statement_ACC-060 2026-12-10 11.48 AM.pdf".
 
-    A document's figures are true on the day it is printed. Saved under a
-    name it shares with every earlier copy, an old file opens in its place
-    — a phone keeps the first download and shows it again (Zümrüt's
-    3 November statement passed for December's). The date tells them
-    apart, in Downloads and in a chat alike. `day` defaults to today,
-    local time.
+    A document's figures are true when it is printed. Saved under a name
+    it shares with every earlier copy, an old file opens in its place — a
+    phone kept the first download and showed it again (Zümrüt's
+    3 November statement passed for December's). The date and time tell
+    copies apart, in Downloads and in a chat alike. The time is written
+    with a dot, since a file name may not hold a colon. `when` defaults
+    to now, local time.
     """
     from django.utils import timezone
 
-    day = day or timezone.localdate()
+    when = when or timezone.localtime()
+    hour = when.hour % 12 or 12
+    stamp = f"{when:%Y-%m-%d} {hour}.{when:%M} {'AM' if when.hour < 12 else 'PM'}"
     stem, dot, ext = name.rpartition(".")
     if not dot:
-        return f"{name} {day:%Y-%m-%d}"
-    return f"{stem} {day:%Y-%m-%d}.{ext}"
+        return f"{name} {stamp}"
+    return f"{stem} {stamp}.{ext}"
 
 
 def disposition(filename: str, attachment: bool = False) -> str:

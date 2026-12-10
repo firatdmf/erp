@@ -26,3 +26,13 @@ class TransactionTestCase(DjangoTransactionTestCase):
             contents = getattr(connection, "_test_serialized_contents", None)
             if contents:
                 connection.creation.deserialize_db_from_string(contents)
+
+
+def follow_print_stamp(client, response):
+    """A printed document's link first sends the browser on to itself
+    stamped with the time (erp.pdf_render.document_response). Follow that
+    one redirect, never a sign-in one: a test that follows every redirect
+    would read the sign-in page's 200 as the document."""
+    if response.status_code == 302 and "at=" in response["Location"]:
+        return client.get(response["Location"])
+    return response

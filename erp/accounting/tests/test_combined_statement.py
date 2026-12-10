@@ -123,8 +123,12 @@ class WhatMayBePicked(CombinedStatementBase):
     enforced in only one of them is not a rule."""
 
     def _print(self, ids):
-        return self.client.get(reverse("accounts:statement_print_combined"),
-                               {"ids": ids})
+        r = self.client.get(reverse("accounts:statement_print_combined"), {"ids": ids})
+        # A print link stamps itself with the time first; follow that one
+        # redirect, not a sign-in one.
+        if r.status_code == 302 and "at=" in r["Location"]:
+            r = self.client.get(r["Location"])
+        return r
 
     def _excel(self, ids):
         return self.client.get(reverse("accounts:statement_excel_combined"),

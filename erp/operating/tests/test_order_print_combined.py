@@ -79,7 +79,12 @@ class OlegOrders:
 
     def _get(self, *orders):
         ids = ",".join(str(o.pk) for o in orders)
-        return self.client.get(self.url, {"ids": ids})
+        resp = self.client.get(self.url, {"ids": ids})
+        # A print link stamps itself with the time first; follow that one
+        # redirect, not a sign-in one.
+        if resp.status_code == 302 and "at=" in resp["Location"]:
+            resp = self.client.get(resp["Location"])
+        return resp
 
     def _html(self, *orders):
         """The sheet as the PAGE it is rendered from.
@@ -526,7 +531,7 @@ class OrderPrintIsAPdf(TestCase):
         self.url = reverse("operating:order_print", kwargs={"pk": self.order.pk})
 
     def test_the_print_address_serves_a_pdf(self):
-        resp = self.client.get(self.url)
+        resp = self.client.get(self.url, follow=True)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp["Content-Type"], "application/pdf")
         self.assertTrue(resp.content.startswith(b"%PDF-"))
@@ -535,16 +540,34 @@ class OrderPrintIsAPdf(TestCase):
         """Inline, not an attachment: a document to read, and to hand on
         from there — the Excel export is the one you download. The
         customer first, so a saved copy says whose it is."""
-        resp = self.client.get(self.url)
+        resp = self.client.get(self.url, follow=True)
         today = timezone.localdate().isoformat()
-        self.assertEqual(resp["Content-Disposition"],
-                         f'inline; filename="OLEG - order_DK-284 {today}.pdf"')
+        self.assertRegex(resp["Content-Disposition"],
+                         rf'^inline; filename="OLEG - order_DK-284 {today} ([1-9]|1[0-2])\.[0-5]\d [AP]M\.pdf"$')
+
+    def test_each_print_gets_an_address_of_its_own(self):
+        """A phone reopened the file it had downloaded from the same link
+        weeks before. The link is sent on to itself stamped with now; a
+        stamp older than a minute is renewed; the page (?html=1) keeps
+        its address."""
+        import time
+        from urllib.parse import parse_qs, urlparse
+        first = self.client.get(self.url)
+        self.assertEqual(first.status_code, 302)
+        self.assertIn("no-store", first["Cache-Control"])
+        at = parse_qs(urlparse(first["Location"]).query)["at"][0]
+        self.assertLessEqual(abs(int(at) - time.time()), 5)
+        self.assertEqual(self.client.get(first["Location"])["Content-Type"], "application/pdf")
+        stale = self.client.get(self.url, {"at": str(int(time.time()) - 3600)})
+        self.assertEqual(stale.status_code, 302)
+        self.assertNotIn(f"at={int(time.time()) - 3600}", stale["Location"])
+        self.assertEqual(self.client.get(self.url, {"html": "1"}).status_code, 200)
 
     def test_no_browser_keeps_a_copy(self):
         """A phone that kept an earlier copy showed its figures instead
         of today's; the PDF and the page alike are never cached."""
         for params in ({}, {"html": "1"}):
-            resp = self.client.get(self.url, params)
+            resp = self.client.get(self.url, params, follow=True)
             self.assertIn("no-store", resp["Cache-Control"])
 
     def test_the_page_itself_is_still_reachable(self):
@@ -560,7 +583,7 @@ class OrderPrintIsAPdf(TestCase):
         dialog — the old behaviour — rather than a 500 on the document
         they are trying to hand to a customer."""
         with patch("erp.pdf_render.render_pdf", side_effect=OSError("no pango")):
-            resp = self.client.get(self.url)
+            resp = self.client.get(self.url, follow=True)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp["Content-Type"], "text/html; charset=utf-8")
         # The auto-print script is what makes the fallback usable.

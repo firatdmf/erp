@@ -272,7 +272,7 @@
   <table class="foot" cellspacing="0" cellpadding="0">
     <tr>
       <td>{% if not white_label %}{{ brand_line|default:"Nejum ERP" }} · {% endif %}{% if combined %}{% trans "Orders" %}{% else %}{% trans "Order" %}{% endif %}</td>
-      <td class="right">{% now "d M Y · H:i" %}</td>
+      <td class="right">{% now "d M Y · g:i A" %}</td>
     </tr>
   </table>
   {% if not is_pdf and NEJUM_CREDIT_HTML and not white_label %}<div class="nejum">{{ NEJUM_CREDIT_HTML }}</div>{% endif %}

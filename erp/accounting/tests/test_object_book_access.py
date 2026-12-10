@@ -13,6 +13,7 @@ something an unassigned member should learn from a status code.
 """
 from decimal import Decimal
 
+from erp.testing import follow_print_stamp
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -94,4 +95,4 @@ class ObjectPagesAreRefusedAcrossBooks(TestCase):
         self.client.force_login(self.boss)
         for label, url in self._urls().items():
             with self.subTest(page=label):
-                self.assertEqual(self.client.get(url).status_code, 200)
+                self.assertEqual(follow_print_stamp(self.client, self.client.get(url)).status_code, 200)

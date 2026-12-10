@@ -35,11 +35,21 @@ class Disposition(SimpleTestCase):
 
 
 class DatedFilename(SimpleTestCase):
-    """A saved copy says the day it was made, so an old one never opens
-    in place of today's."""
-    def test_the_day_goes_before_the_extension(self):
-        self.assertEqual(dated_filename("Zümrüt - statement_ACC-060.pdf", datetime.date(2026, 12, 10)),
-                         "Zümrüt - statement_ACC-060 2026-12-10.pdf")
+    """A saved copy says when it was made, so an old one never opens in
+    place of today's."""
+    def test_the_moment_goes_before_the_extension(self):
+        self.assertEqual(
+            dated_filename("Zümrüt - statement_ACC-060.pdf", datetime.datetime(2026, 12, 10, 11, 48)),
+            "Zümrüt - statement_ACC-060 2026-12-10 11.48 AM.pdf")
 
-    def test_a_name_without_an_extension_ends_on_the_day(self):
-        self.assertEqual(dated_filename("statement", datetime.date(2026, 1, 2)), "statement 2026-01-02")
+    def test_the_afternoon_reads_pm_and_midnight_twelve(self):
+        self.assertEqual(dated_filename("x.pdf", datetime.datetime(2026, 12, 10, 15, 5)),
+                         "x 2026-12-10 3.05 PM.pdf")
+        self.assertEqual(dated_filename("x.pdf", datetime.datetime(2026, 12, 10, 0, 7)),
+                         "x 2026-12-10 12.07 AM.pdf")
+        self.assertEqual(dated_filename("x.pdf", datetime.datetime(2026, 12, 10, 12, 0)),
+                         "x 2026-12-10 12.00 PM.pdf")
+
+    def test_a_name_without_an_extension_ends_on_the_moment(self):
+        self.assertEqual(dated_filename("statement", datetime.datetime(2026, 1, 2, 9, 30)),
+                         "statement 2026-01-02 9.30 AM")

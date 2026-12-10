@@ -8,6 +8,7 @@ or by typing an id — and the others must not find theirs.
 from contextlib import contextmanager
 from datetime import date
 
+from erp.testing import follow_print_stamp
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
@@ -350,7 +351,7 @@ class WhatNamesACustomerKeepsTheWallToo(TwoBusinesses):
         self.client.force_login(self.cuma)
         for route in ("operating:order_customer_card", "operating:order_print",
                       "operating:order_changes"):
-            response = self.client.get(reverse(route, args=[self.order.pk]))
+            response = follow_print_stamp(self.client, self.client.get(reverse(route, args=[self.order.pk])))
             self.assertEqual(response.status_code, 200, route)
 
     def test_an_order_naming_nobody_is_nobodys_secret(self):
@@ -444,8 +445,8 @@ class ACustomerOfBoth(TwoBusinesses):
                          [self.almaty])
         self.assertEqual(self.client.get(
             reverse("operating:order_print", args=[their_order.pk])).status_code, 404)
-        self.assertEqual(self.client.get(
-            reverse("operating:order_print", args=[our_order.pk])).status_code, 200)
+        self.assertEqual(follow_print_stamp(self.client, self.client.get(
+            reverse("operating:order_print", args=[our_order.pk]))).status_code, 200)
 
         # The factory and the shop are one business: each sees the other's.
         self.client.force_login(self.mustafa)

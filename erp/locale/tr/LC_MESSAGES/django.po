@@ -17580,3 +17580,20 @@ msgstr "Fiyatı olan en az bir satır ekleyin."
 #: accounting/templates/accounts/credit_note_print.html
 msgid "Against Order"
 msgstr "İlgili Sipariş"
+
+#: operating/templates/operating/warehouse_detail.html
+msgid "Enter or paste barcodes…"
+msgstr "Barkodları yazın veya yapıştırın…"
+
+#: operating/templates/operating/warehouse_detail.html
+msgid "Back to list"
+msgstr "Listeye dön"
+
+#: operating/views_warehouse.py
+#, python-format
+msgid "At most %(n)s barcodes at a time."
+msgstr "Bir seferde en fazla %(n)s barkod."
+
+#: operating/views_warehouse.py
+msgid "No barcode"
+msgstr "Barkod yok"

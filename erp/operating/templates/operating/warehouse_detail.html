@@ -1958,6 +1958,36 @@
   .bl-manual-input:focus { border-color: #2DD4BF; box-shadow: 0 0 0 3px rgba(45,212,191,0.22); }
   .bl-manual-btn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; padding: 12px 16px; border-radius: 12px; border: none; background: linear-gradient(135deg, #0D9488, #0F766E); color: #fff; font: 700 13px var(--font-sans); cursor: pointer; white-space: nowrap; box-shadow: 0 6px 18px rgba(13,148,136,0.30); }
   .bl-manual-btn:hover { filter: brightness(1.08); }
+  textarea.bl-manual-input { resize: none; line-height: 1.4; max-height: 120px; overflow-y: auto; }
+  .bl-manual-row { align-items: flex-start; }
+  /* The list of codes read or pasted. The camera shrinks to make room. */
+  #blScan { overflow-y: auto; min-height: 0; }
+  .bl-shell.has-list .bl-cam { max-height: 34vh; }
+  .bl-list { padding: 12px 16px 0; color: #fff; }
+  .bl-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .bl-counts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font: 700 11.5px var(--font-sans); }
+  .bl-counts .bl-total { color: #CBD5E1; margin-right: 2px; }
+  .bl-list-clear { padding: 5px 10px; border-radius: 8px; border: none; background: rgba(255,255,255,0.08); color: #CBD5E1; font: 600 12px var(--font-sans); cursor: pointer; }
+  .bl-list-clear:hover { background: rgba(255,255,255,0.16); }
+  .bl-list-rows { max-height: 30vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .bl-li { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.04); color: #fff; text-align: left; cursor: pointer; }
+  .bl-li:hover { background: rgba(255,255,255,0.08); }
+  .bl-li:disabled { cursor: default; }
+  .bl-li.flash { animation: blFlash 0.8s ease-out; }
+  @keyframes blFlash { from { background: rgba(45,212,191,0.35); } }
+  .bl-li-main { flex: 1; min-width: 0; }
+  .bl-li-code { font: 700 13px ui-monospace, monospace; color: #5EEAD4; overflow-wrap: anywhere; }
+  .bl-li-name { margin-top: 2px; font: 500 12px/1.35 var(--font-sans); color: #94A3B8; overflow-wrap: anywhere; }
+  .bl-li-side { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+  .bl-li-qty { font: 800 13px var(--font-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bl-st { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; font: 700 10.5px var(--font-sans); white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+  .bl-st.st-here { background: rgba(16,185,129,0.14); color: #34D399; border-color: rgba(52,211,153,0.35); }
+  .bl-st.st-held { background: rgba(59,130,246,0.16); color: #93C5FD; border-color: rgba(147,197,253,0.35); }
+  .bl-st.st-away { background: rgba(139,92,246,0.16); color: #C4B5FD; border-color: rgba(196,181,253,0.35); }
+  .bl-st.st-used { background: rgba(148,163,184,0.14); color: #CBD5E1; border-color: rgba(203,213,225,0.30); }
+  .bl-st.st-elsewhere { background: rgba(245,158,11,0.14); color: #FBBF24; border-color: rgba(251,191,36,0.35); }
+  .bl-st.st-notfound { background: rgba(244,63,94,0.14); color: #FB7185; border-color: rgba(251,113,133,0.35); }
+  .bl-st.st-pending { background: rgba(255,255,255,0.06); color: #94A3B8; }
 </style>
 <div class="bl-overlay" id="blOverlay">
   <div class="bl-shell">
@@ -1977,13 +2007,16 @@
         </div>
         <div class="rs-diag" id="blDiag"></div>
       </div>
+      {# Every code read or pasted so far: one row each, a tap opens its card. #}
+      <div class="bl-list" id="blList" hidden></div>
       {% get_current_language as LANGUAGE_CODE %}
       <div class="bl-manual">
         <div class="bl-or"><span>{% trans "or" %}</span></div>
         <div class="bl-manual-row">
-          <input type="text" id="blManualInput" class="bl-manual-input" autocomplete="off"
-                 inputmode="text" enterkeyhint="search"
-                 placeholder="{% trans "Enter barcode manually…" %}">
+          {# A textarea so a pasted column of codes keeps its line breaks. #}
+          <textarea id="blManualInput" class="bl-manual-input" autocomplete="off" rows="1"
+                    inputmode="text" enterkeyhint="search" spellcheck="false"
+                    placeholder="{% trans "Enter or paste barcodes…" %}"></textarea>
           <button type="button" id="blManualBtn" class="bl-manual-btn" onclick="lookupManualBarcode()">
             <i class="fa fa-magnifying-glass"></i> {% trans "Look up" %}
           </button>
@@ -3619,9 +3652,15 @@
   // ── Barcode LOOKUP scanner — the shared reader (erp/js/barcode_camera.js);
   //    this page keeps the lookup and its result card. ──
   const barcodeLookupUrl = "{% url 'operating:warehouse_barcode_lookup' warehouse.pk %}";
+  const barcodeLookupListUrl = "{% url 'operating:warehouse_barcode_lookup_list' warehouse.pk %}";
   let blReader = null, blLastCode = '';
+  // Codes looked up as a list, newest first: {code, d}, d null while the
+  // answer is on its way. The camera adds each read; a pasted list adds all.
+  let blList = [];
 
   function openBarcodeLookup() {
+    blList = [];
+    blRenderList();
     document.getElementById('blOverlay').classList.add('show');
     document.body.style.overflow = 'hidden';
     blShowScan();
@@ -3639,7 +3678,8 @@
   function blShowScan() {
     document.getElementById('blScan').style.display = '';
     var r = document.getElementById('blResult'); r.hidden = true; r.innerHTML = '';
-    var mi = document.getElementById('blManualInput'); if (mi) mi.value = '';
+    var mi = document.getElementById('blManualInput'); if (mi) { mi.value = ''; blGrowInput(); }
+    blRenderList();
   }
   function startLookupCamera() {
     if (!window.NejumCamera) { alert('{% trans "Camera not supported" %}'); return; }
@@ -3653,21 +3693,174 @@
     blLastCode = '';
     blReader.resume().catch(function (err) { alert('{% trans "Camera:" %} ' + ((err && err.message) || err)); });
   }
-  // A read: stop reading and look it up. The reader has already beeped.
+  // A read goes on the list and the camera keeps reading, so a shelf can be
+  // swept label after label. The same label read again (the reader sees it
+  // many times a second) only lights its row up.
   function onLookupBarcode(code) {
     code = (code || '').toString().trim();
-    if (!code || code === blLastCode) return;
-    blLastCode = code;
-    if (blReader) blReader.pause();
-    doBarcodeLookup(code);
+    if (!code) return;
+    var known = blFind(code);
+    if (known) { blFlashRow(known); return; }
+    var e = { code: code, d: null };
+    blList.unshift(e);
+    blRenderList();
+    fetch(barcodeLookupUrl + '?barcode=' + encodeURIComponent(code), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (resp) { return resp.json(); })
+      .then(function (d) {
+        e.d = d;
+        if (window.NejumCamera) window.NejumCamera.sound((d.found || d.found_elsewhere) ? 'ok' : 'error');
+        blRenderList();
+      })
+      .catch(function () { blDropEntries([e]); blNetworkError(); });
   }
+  // The box takes one code or a pasted list (lines, spaces, commas or
+  // semicolons between them). One code with nothing listed yet opens its
+  // card, as a single lookup always has; anything more goes on the list.
   function lookupManualBarcode() {
     var inp = document.getElementById('blManualInput');
-    var code = (inp && inp.value || '').toString().trim();
-    if (!code) { if (inp) inp.focus(); return; }   // ignore empty
-    blLastCode = code;
-    if (blReader) blReader.pause();                 // stop reading meanwhile
-    doBarcodeLookup(code);                          // SAME path as the camera scan
+    var codes = blSplitCodes(inp && inp.value);
+    if (!codes.length) { if (inp) inp.focus(); return; }   // ignore empty
+    if (codes.length === 1 && !blList.length) {
+      blLastCode = codes[0];
+      if (blReader) blReader.pause();               // stop reading meanwhile
+      doBarcodeLookup(codes[0]);                    // SAME path as a single read
+      return;
+    }
+    inp.value = ''; blGrowInput();
+    var fresh = [];
+    codes.forEach(function (c) {
+      var known = blFind(c);
+      if (known) blFlashRow(known); else fresh.push({ code: c, d: null });
+    });
+    if (!fresh.length) return;
+    blList = fresh.concat(blList);
+    blRenderList();
+    fetch(barcodeLookupListUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken, 'X-Requested-With': 'XMLHttpRequest' },
+      body: JSON.stringify({ barcodes: fresh.map(function (e) { return e.code; }) }),
+    }).then(function (resp) { return resp.json(); })
+      .then(function (data) {
+        if (!data || !data.results) {
+          blDropEntries(fresh);
+          alert((data && data.error) || '{% trans "Network error" %}');
+          return;
+        }
+        // One answer per code, in the order sent (the codes are already distinct).
+        fresh.forEach(function (e, i) { e.d = data.results[i] || { found: false, barcode: e.code }; });
+        var missing = fresh.some(function (e) { return !(e.d.found || e.d.found_elsewhere); });
+        if (window.NejumCamera) window.NejumCamera.sound(missing ? 'error' : 'ok');
+        blRenderList();
+      })
+      .catch(function () { blDropEntries(fresh); blNetworkError(); });
+  }
+  function blSplitCodes(text) {
+    var seen = {}, out = [];
+    (text || '').toString().split(/[\s,;]+/).forEach(function (c) {
+      var k = c.toLowerCase();
+      if (c && !seen[k]) { seen[k] = 1; out.push(c); }
+    });
+    return out;
+  }
+  function blFind(code) {
+    var k = code.toLowerCase();
+    for (var i = 0; i < blList.length; i++) if (blList[i].code.toLowerCase() === k) return blList[i];
+    return null;
+  }
+  function blDropEntries(entries) {
+    blList = blList.filter(function (e) { return entries.indexOf(e) < 0; });
+    blRenderList();
+  }
+  function blNetworkError() {
+    if (window.NejumCamera) window.NejumCamera.sound('error');
+    alert('{% trans "Network error" %}');
+  }
+  function blFlashRow(e) {
+    var el = document.querySelector('#blList [data-i="' + blList.indexOf(e) + '"]');
+    if (!el) return;
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  }
+  function blGrowInput() {
+    var mi = document.getElementById('blManualInput');
+    if (!mi) return;
+    mi.style.height = 'auto';
+    mi.style.height = Math.min(mi.scrollHeight + 2, 120) + 'px';
+  }
+  // What one answer says, for its row: the status chip, what it is, how much.
+  function blRowInfo(d) {
+    if (!d) return { st: 'pending', label: '{% trans "Looking up" %}' };
+    if (d.found_elsewhere) {
+      var er = d.roll || {};
+      return { st: 'elsewhere', label: d.other_warehouse.name, p: d.product,
+               qty: fmtNum(Number(er.quantity_remaining != null ? er.quantity_remaining : (er.quantity || 0))) + ' m' };
+    }
+    if (d.found && d.product) {
+      var p = d.product, unit = p.unit_short || 'm', r = d.roll;
+      if (!r) return { st: 'here', label: '{% trans "In stock" %}', p: p, qty: fmtNum(p.quantity || 0) + ' ' + unit };
+      var qty = fmtNum(Number(r.quantity_remaining != null ? r.quantity_remaining : (r.quantity || 0))) + ' ' + unit;
+      if (r.consumed) return { st: 'used', label: '{% trans "Used roll" %}', p: p, qty: qty };
+      if (r.away) return { st: 'away', label: '{% trans "Away for work" %}', p: p, qty: qty };
+      if (r.reserved) {
+        var held = (r.reserved.entries || []).map(function (h) { return h.label; }).join(', ');
+        return { st: 'held', label: '{% trans "Reserved" %}', p: p, qty: qty, note: held };
+      }
+      return { st: 'here', label: '{% trans "In stock" %}', p: p, qty: qty };
+    }
+    return { st: 'notfound', label: '{% trans "Not found" %}' };
+  }
+  function blRenderList() {
+    var box = document.getElementById('blList');
+    var shell = document.querySelector('#blOverlay .bl-shell');
+    if (!box) return;
+    shell.classList.toggle('has-list', blList.length > 0);
+    box.hidden = !blList.length;
+    if (!blList.length) { box.innerHTML = ''; return; }
+    var counts = {}, order = [], infos = blList.map(function (e) {
+      var info = blRowInfo(e.d), key = info.label;
+      if (!counts[key]) { counts[key] = { n: 0, st: info.st }; order.push(key); }
+      counts[key].n++;
+      return info;
+    });
+    var head = '<span class="bl-total">' + blList.length + ' {% trans "barcodes" %}</span>' +
+      order.map(function (k) {
+        return '<span class="bl-st st-' + counts[k].st + '">' + counts[k].n + ' · ' + blEsc(k) + '</span>';
+      }).join('');
+    box.innerHTML =
+      '<div class="bl-list-head"><div class="bl-counts">' + head + '</div>' +
+        '<button type="button" class="bl-list-clear" onclick="blClearList()"><i class="fa fa-xmark"></i> {% trans "Clear" %}</button>' +
+      '</div>' +
+      '<div class="bl-list-rows">' + blList.map(function (e, i) {
+        var info = infos[i], p = info.p;
+        var what = p ? blEsc(p.name || '—') + (p.sku ? ' · ' + blEsc(p.sku) : '') : '';
+        return '<button type="button" class="bl-li" data-i="' + i + '"' + (e.d ? ' onclick="blOpenRow(' + i + ')"' : ' disabled') + '>' +
+            '<div class="bl-li-main">' +
+              '<div class="bl-li-code">' + blEsc(e.code) + '</div>' +
+              (what ? '<div class="bl-li-name">' + what + '</div>' : '') +
+              (info.note ? '<div class="bl-li-name" style="color:#93C5FD;">→ ' + blEsc(info.note) + '</div>' : '') +
+            '</div>' +
+            '<div class="bl-li-side">' +
+              (info.qty ? '<span class="bl-li-qty">' + info.qty + '</span>' : '') +
+              '<span class="bl-st st-' + info.st + '" title="' + blEsc(info.label) + '">' +
+                (info.st === 'pending' ? '<i class="fa fa-spinner fa-spin"></i> ' : '') + blEsc(info.label) + '</span>' +
+            '</div>' +
+          '</button>';
+      }).join('') + '</div>';
+  }
+  function blClearList() {
+    blList = [];
+    blRenderList();
+  }
+  // A row's full card — the same one a single lookup shows — with the way
+  // back to the list. The camera rests meanwhile.
+  function blOpenRow(i) {
+    var e = blList[i];
+    if (!e || !e.d) return;
+    blLastCode = e.code;
+    if (blReader) blReader.pause();
+    document.getElementById('blScan').style.display = 'none';
+    var r = document.getElementById('blResult');
+    r.hidden = false;
+    renderLookup(e.d, e.code, true);
   }
   function doBarcodeLookup(code) {
     var r = document.getElementById('blResult');
@@ -3771,10 +3964,10 @@
            '</div>';
   }
 
-  function renderLookup(d, code) {
+  function renderLookup(d, code, quiet) {
     var r = document.getElementById('blResult');
     // Found — here or in another warehouse — or not, by ear.
-    if (window.NejumCamera) window.NejumCamera.sound((d && (d.found || d.found_elsewhere)) ? 'ok' : 'error');
+    if (window.NejumCamera && !quiet) window.NejumCamera.sound((d && (d.found || d.found_elsewhere)) ? 'ok' : 'error');
     if (d && d.found && d.product) {
       var p = d.product;
       var tiles = '';
@@ -3819,7 +4012,7 @@
           blUsedBanner(d.roll) +
           '<div class="bl-tiles">' + tiles + '</div>' +
           '<div class="bl-actions">' +
-            '<button type="button" class="bl-btn ghost" onclick="lookupScanAgain()"><i class="fa fa-rotate-right"></i> {% trans "Scan again" %}</button>' +
+            blAgainButton() +
             '<a class="bl-btn primary" href="' + p.detail_url + '"><i class="fa fa-pen-to-square"></i> {% trans "Open / edit" %}</a>' +
           '</div>' +
         '</div>';
@@ -3847,7 +4040,7 @@
             '</div>' +
           '</div>' +
           '<div class="bl-actions">' +
-            '<button type="button" class="bl-btn ghost" onclick="lookupScanAgain()"><i class="fa fa-rotate-right"></i> {% trans "Scan again" %}</button>' +
+            blAgainButton() +
             // No move offer for a used-up stock item: there are no meters to carry,
             // and its row records where the stock went out from. The server
             // refuses it too, so a stale screen can't sneak one through.
@@ -3887,7 +4080,7 @@
               '{% filter escapejs %}{% trans "Bought from a supplier? Receive it on a goods receipt instead, so what is owed for it is recorded." %}{% endfilter %}</div>' +
           '</div>' +
           '<div class="bl-actions">' +
-            '<button type="button" class="bl-btn ghost" onclick="lookupScanAgain()"><i class="fa fa-rotate-right"></i> {% trans "Scan again" %}</button>' +
+            blAgainButton() +
           '</div>' +
         '</div>';
     }
@@ -3911,6 +4104,7 @@
     }).then(function (r) { return r.json(); })
       .then(function (d) {
         if (d && d.success) {
+          blRelookup(blLastCode);
           var r = document.getElementById('blResult');
           r.innerHTML =
             '<div class="bl-rc found">' +
@@ -3918,7 +4112,7 @@
               '<div class="bl-prod-name">' + blEsc(d.product.name || '—') + '</div>' +
               (d.product.sku ? '<span class="bl-sku-pill">' + blEsc(d.product.sku) + '</span>' : '') +
               '<div class="bl-actions">' +
-                '<button type="button" class="bl-btn ghost" onclick="lookupScanAgain()"><i class="fa fa-rotate-right"></i> {% trans "Scan again" %}</button>' +
+                blAgainButton() +
                 '<a class="bl-btn primary" href="' + d.product.detail_url + '"><i class="fa fa-pen-to-square"></i> {% trans "Open / edit" %}</a>' +
               '</div>' +
             '</div>';
@@ -3931,13 +4125,27 @@
         btn.disabled = false; btn.innerHTML = orig;
       });
   }
+  // A listed code whose stock just changed (moved here) is asked again.
+  function blRelookup(code) {
+    var e = code && blFind(code);
+    if (!e) return;
+    fetch(barcodeLookupUrl + '?barcode=' + encodeURIComponent(code), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (resp) { return resp.json(); })
+      .then(function (d) { e.d = d; blRenderList(); })
+      .catch(function () {});
+  }
   function lookupScanAgain() {
     blLastCode = '';
     blShowScan();
     startLookupCamera();                            // back to reading, on the open camera
   }
   function blRow(k, v) { return '<div class="bl-row"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>'; }
-  function blAgainBtn() { return '<div class="bl-actions"><button type="button" class="bl-btn ghost" onclick="lookupScanAgain()"><i class="fa fa-rotate-right"></i> {% trans "Scan again" %}</button></div>'; }
+  function blAgainBtn() { return '<div class="bl-actions">' + blAgainButton() + '</div>'; }
+  function blAgainButton() {
+    return blList.length
+      ? '<button type="button" class="bl-btn ghost" onclick="lookupScanAgain()"><i class="fa fa-list"></i> {% trans "Back to list" %}</button>'
+      : '<button type="button" class="bl-btn ghost" onclick="lookupScanAgain()"><i class="fa fa-rotate-right"></i> {% trans "Scan again" %}</button>';
+  }
   function blEsc(s) { return (s || '').toString().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
   document.addEventListener('keydown', function (e) {
@@ -3946,8 +4154,9 @@
   (function () {
     var mi = document.getElementById('blManualInput');
     if (mi) mi.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); lookupManualBarcode(); }
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); lookupManualBarcode(); }
     });
+    if (mi) mi.addEventListener('input', blGrowInput);
   })();
 </script>
 {% include "components/_label_print_menu.html" %}

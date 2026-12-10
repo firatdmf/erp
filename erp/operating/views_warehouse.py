@@ -2814,16 +2814,55 @@ def warehouse_barcode_lookup(request, pk):
       2. roll with this barcode in ANOTHER warehouse → found_elsewhere + move
       3. product in THIS warehouse by product barcode / SKU → found
       4. nothing → not found"""
-    from django.db.models import Q
     warehouse = get_object_or_404(Warehouse, pk=pk)
     code = (request.GET.get("barcode") or "").strip()
     if not code:
         return JsonResponse({"found": False, "error": "No barcode"}, status=400)
-
     # A combined (ortak) warehouse counts a roll as "here" when it sits in
     # ANY of its member warehouses.
-    scope_ids = warehouse.scope_ids()
+    return JsonResponse(_barcode_lookup_result(warehouse, warehouse.scope_ids(), code))
 
+
+# The most codes one list lookup answers. A pasted list longer than this is
+# refused whole rather than half-answered.
+BARCODE_LIST_MAX = 300
+
+
+@login_required
+def warehouse_barcode_lookup_list(request, pk):
+    """The same lookup for a list of codes at once — a pasted column of
+    barcodes, or a shelf swept with the camera. POST {"barcodes": [...]};
+    answers {"results": [...]}, one per distinct code in the order given,
+    each exactly what the single lookup answers for that code."""
+    if request.method != "POST":
+        return JsonResponse({"error": "POST only"}, status=405)
+    warehouse = get_object_or_404(Warehouse, pk=pk)
+    try:
+        raw = json.loads(request.body or b"{}").get("barcodes") or []
+    except (ValueError, AttributeError):
+        return JsonResponse({"error": "Bad request"}, status=400)
+    if not isinstance(raw, list):
+        return JsonResponse({"error": "Bad request"}, status=400)
+    codes, seen = [], set()
+    for c in raw:
+        c = str(c or "").strip()
+        if c and c.lower() not in seen:
+            seen.add(c.lower())
+            codes.append(c)
+    if not codes:
+        return JsonResponse({"error": _gettext("No barcode")}, status=400)
+    if len(codes) > BARCODE_LIST_MAX:
+        return JsonResponse({"error": _gettext("At most %(n)s barcodes at a time.")
+                             % {"n": BARCODE_LIST_MAX}}, status=400)
+    scope_ids = warehouse.scope_ids()
+    return JsonResponse({"results": [_barcode_lookup_result(warehouse, scope_ids, c)
+                                     for c in codes]})
+
+
+def _barcode_lookup_result(warehouse, scope_ids, code):
+    """What the lookup answers for one code, as a dict (see
+    warehouse_barcode_lookup for the order matches are tried in)."""
+    from django.db.models import Q
     matched = None
     product = None
     roll = (WarehouseProductItem.objects
@@ -2846,7 +2885,7 @@ def warehouse_barcode_lookup(request, pk):
                       .first())
         if other_roll and warehouse.is_combined:
             op = other_roll.product
-            return JsonResponse({
+            return {
                 "found": False,
                 "found_elsewhere": True,
                 "barcode": code,
@@ -2867,10 +2906,10 @@ def warehouse_barcode_lookup(request, pk):
                     "reserved": _roll_reservation_info(other_roll),
                     "away": _roll_away_info(other_roll),
                 },
-            })
+            }
         if other_roll:
             op = other_roll.product
-            return JsonResponse({
+            return {
                 "found": False,
                 "found_elsewhere": True,
                 "barcode": code,
@@ -2907,7 +2946,7 @@ def warehouse_barcode_lookup(request, pk):
                                      args=[warehouse.pk, other_roll.pk])),
                 "cross_book": (op.warehouse.accounting_book_id
                                != warehouse.accounting_book_id),
-            })
+            }
         # No roll anywhere — fall back to a product-level barcode/SKU
         # match within THIS warehouse (members, for a combined view).
         product = (WarehouseProduct.objects
@@ -2919,10 +2958,10 @@ def warehouse_barcode_lookup(request, pk):
                    else "product") if product else None
 
     if not product:
-        return JsonResponse({"found": False, "barcode": code})
+        return {"found": False, "barcode": code}
 
     main = product.catalog_variant.product if product.catalog_variant_id else None
-    return JsonResponse({
+    return {
         "found": True,
         "matched": matched,
         "barcode": code,
@@ -2961,7 +3000,7 @@ def warehouse_barcode_lookup(request, pk):
             "reserved": _roll_reservation_info(roll),
             "away": _roll_away_info(roll),
         } if roll else None),
-    })
+    }
 
 
 @login_required

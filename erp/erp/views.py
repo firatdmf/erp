@@ -541,20 +541,24 @@ class GlobalSearch(View):
             last_seen=Greatest(Subquery(last_order), Subquery(last_entry)),
         ).order_by('name_rank', F('last_seen').desc(nulls_last=True), 'name', 'pk')
 
+    # The kinds the All tab cuts short, and the search that holds each.
+    KIND_TABS = {'Contact': 'contacts', 'Company': 'contacts',
+                 'Product': 'products', 'Order': 'orders'}
+
     def _show_all(self, results, totals):
-        """For the All tab: each kind cut short, how many there are and
-        the tab that lists them — only for kinds the viewer still sees."""
+        """For the All tab: each kind cut short and how many there are —
+        only for kinds the viewer still sees."""
         from django.utils.translation import ngettext
 
         labels = {
-            'Contact': ('contacts', lambda n: ngettext(
-                "Show all %(count)s contact", "Show all %(count)s contacts", n)),
-            'Company': ('contacts', lambda n: ngettext(
-                "Show all %(count)s company", "Show all %(count)s companies", n)),
-            'Product': ('products', lambda n: ngettext(
-                "Show all %(count)s product", "Show all %(count)s products", n)),
-            'Order': ('orders', lambda n: ngettext(
-                "Show all %(count)s order", "Show all %(count)s orders", n)),
+            'Contact': lambda n: ngettext(
+                "Show all %(count)s contact", "Show all %(count)s contacts", n),
+            'Company': lambda n: ngettext(
+                "Show all %(count)s company", "Show all %(count)s companies", n),
+            'Product': lambda n: ngettext(
+                "Show all %(count)s product", "Show all %(count)s products", n),
+            'Order': lambda n: ngettext(
+                "Show all %(count)s order", "Show all %(count)s orders", n),
         }
         shown = {}
         for r in results:
@@ -562,9 +566,8 @@ class GlobalSearch(View):
         more = {}
         for kind, total in totals.items():
             if shown.get(kind) and total > shown[kind]:
-                tab, label = labels[kind]
-                more[kind] = {'count': total, 'tab': tab,
-                              'label': label(total) % {'count': total}}
+                more[kind] = {'count': total,
+                              'label': labels[kind](total) % {'count': total}}
         return more
 
     def get(self, request, *args, **kwargs):
@@ -572,6 +575,13 @@ class GlobalSearch(View):
 
         query = request.GET.get('q', '').strip()
         search_type = request.GET.get('type', 'all')
+        # "Show all 13 contacts" on the All tab: that one kind, in full,
+        # for this search alone — the tab that holds it does the search.
+        kind = request.GET.get('kind')
+        if kind in self.KIND_TABS:
+            search_type = self.KIND_TABS[kind]
+        else:
+            kind = None
         # Whether this viewer's reach is narrower than the search's.
         restricted = (is_sales_rep(request.user) or is_operations_manager(request.user)
                       or not sees_accounts(request.user))
@@ -742,6 +752,8 @@ class GlobalSearch(View):
                     'icon': 'fa-shopping-cart'
                 })
 
+        if kind:
+            results = [r for r in results if r['type'] == kind]
         results = self._visible(results, restricted)
         return JsonResponse({'results': results, 'more': self._show_all(results, totals)})
 

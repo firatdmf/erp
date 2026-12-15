@@ -1,7 +1,7 @@
 """The top-bar search ranks contacts and companies — the name typed, then
 names that start with it, then whoever we last dealt with — and the All
-tab, which shows five of a kind, says how many there are and which tab
-lists them all.
+tab, which shows five of a kind, says how many there are and loads the
+rest of that one kind on request.
 
 Run with:
     python manage.py test erp.tests.test_global_search_ranking
@@ -58,11 +58,12 @@ class SearchRanking(TestCase):
     def test_the_all_tab_offers_the_rest(self):
         data = self._search("irina")
         self.assertEqual(data["more"]["Contact"]["count"], 6)
-        self.assertEqual(data["more"]["Contact"]["tab"], "contacts")
         self.assertEqual(data["more"]["Contact"]["label"], "Show all 6 contacts")
-        # The Contacts tab lists them all and offers nothing more.
-        data = self._search("irina", "contacts")
+        # The line loads that one kind in full, and nothing else.
+        Company.objects.create(name="Irina Tekstil", directory=self.dir)
+        data = self.client.get(reverse("global_search"), {"q": "irina", "kind": "Contact"}).json()
         self.assertEqual(len(self._names(data)), 6)
+        self.assertEqual({r["type"] for r in data["results"]}, {"Contact"})
         self.assertEqual(data["more"], {})
 
     def test_nothing_offered_when_everything_fits(self):

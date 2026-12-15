@@ -500,6 +500,73 @@ class GlobalSearch(View):
         return Order.objects.filter(
             current_account__book__in=member_books(getattr(user, "member", None)))
 
+    def _ranked(self, model, query):
+        """Contacts or companies matching `query`, best first.
+
+        A name that IS the query comes first, then names that start with
+        it, then the rest; inside each, whoever we last dealt with — their
+        newest order or account entry — comes first. A short list cut at
+        five showed the oldest records otherwise, so a customer typed by
+        name was hidden behind namesakes we no longer trade with.
+        """
+        from django.db.models import Case, F, IntegerField, OuterRef, Subquery, TextField, When
+        from django.db.models.functions import Cast, Greatest
+        from accounting.models_accounts import CurrentAccountMovement
+        from operating.models import Order
+        from .search_utils import fold_search_term
+
+        matches = model.objects.here().annotate(
+            email_text=Cast('email', TextField()),
+            phone_text=Cast('phone', TextField()),
+        ).filter(
+            # Notes too: a cargo code or city taken out of a legacy
+            # name went into the record's note (CR21).
+            unaccent_icontains(query, 'name', 'notes__content') |
+            Q(email_text__icontains=query) |
+            Q(phone_text__icontains=query)
+        )
+        owner = 'contact' if model is Contact else 'company'
+        last_order = (Order.objects.filter(**{owner: OuterRef('pk')})
+                      .order_by('-created_at').values('created_at')[:1])
+        last_entry = (CurrentAccountMovement.objects
+                      .filter(**{f'current_account__{owner}': OuterRef('pk')})
+                      .order_by('-created_at').values('created_at')[:1])
+        folded = fold_search_term(query).strip()
+        return model.objects.filter(pk__in=matches.values('pk')).annotate(
+            name_rank=Case(
+                When(name__unaccent__iexact=folded, then=0),
+                When(name__unaccent__istartswith=folded, then=1),
+                default=2, output_field=IntegerField()),
+            # Postgres GREATEST skips NULLs: one side is enough.
+            last_seen=Greatest(Subquery(last_order), Subquery(last_entry)),
+        ).order_by('name_rank', F('last_seen').desc(nulls_last=True), 'name', 'pk')
+
+    def _show_all(self, results, totals):
+        """For the All tab: each kind cut short, how many there are and
+        the tab that lists them — only for kinds the viewer still sees."""
+        from django.utils.translation import ngettext
+
+        labels = {
+            'Contact': ('contacts', lambda n: ngettext(
+                "Show all %(count)s contact", "Show all %(count)s contacts", n)),
+            'Company': ('contacts', lambda n: ngettext(
+                "Show all %(count)s company", "Show all %(count)s companies", n)),
+            'Product': ('products', lambda n: ngettext(
+                "Show all %(count)s product", "Show all %(count)s products", n)),
+            'Order': ('orders', lambda n: ngettext(
+                "Show all %(count)s order", "Show all %(count)s orders", n)),
+        }
+        shown = {}
+        for r in results:
+            shown[r['type']] = shown.get(r['type'], 0) + 1
+        more = {}
+        for kind, total in totals.items():
+            if shown.get(kind) and total > shown[kind]:
+                tab, label = labels[kind]
+                more[kind] = {'count': total, 'tab': tab,
+                              'label': label(total) % {'count': total}}
+        return more
+
     def get(self, request, *args, **kwargs):
         from erp.roles import is_operations_manager, is_sales_rep, sees_accounts
 
@@ -560,24 +627,19 @@ class GlobalSearch(View):
             return JsonResponse({'results': []})
 
         limit = 50 if search_type != 'all' else 5
+        # The All tab shows a few of each kind; how many there are in all
+        # lets it offer the tab that lists the rest.
+        totals = {}
+        count_all = search_type == 'all'
 
         # 1. Contacts (email and phone are ArrayFields, so we need special handling)
         # The second line is the country, in the reader's language.
         from operating.countries import country_name
         if search_type in ['all', 'contacts']:
-            # For ArrayFields, cast to text and use ILIKE for partial matching
-            from django.db.models.functions import Cast
-            from django.db.models import TextField
-            contacts = Contact.objects.here().annotate(
-                email_text=Cast('email', TextField()),
-                phone_text=Cast('phone', TextField())
-            ).filter(
-                # Notes too: a cargo code or city taken out of a legacy
-                # name went into the record's note (CR21).
-                unaccent_icontains(query, 'name', 'notes__content') |
-                Q(email_text__icontains=query) |
-                Q(phone_text__icontains=query)
-            ).distinct()[:limit]
+            ranked = self._ranked(Contact, query)
+            contacts = ranked[:limit]
+            if count_all:
+                totals['Contact'] = ranked.count()
             for c in contacts:
                 try:
                     url = reverse('crm:contact_detail', args=[c.id])
@@ -593,18 +655,10 @@ class GlobalSearch(View):
 
         # 2. Companies (email and phone are also ArrayFields)
         if search_type in ['all', 'contacts']:
-            from django.db.models.functions import Cast
-            from django.db.models import TextField
-            companies = Company.objects.here().annotate(
-                email_text=Cast('email', TextField()),
-                phone_text=Cast('phone', TextField())
-            ).filter(
-                # Notes too: a cargo code or city taken out of a legacy
-                # name went into the record's note (CR21).
-                unaccent_icontains(query, 'name', 'notes__content') |
-                Q(email_text__icontains=query) |
-                Q(phone_text__icontains=query)
-            ).distinct()[:limit]
+            ranked = self._ranked(Company, query)
+            companies = ranked[:limit]
+            if count_all:
+                totals['Company'] = ranked.count()
             for c in companies:
                 try:
                     url = reverse('crm:company_detail', args=[c.id])
@@ -621,11 +675,10 @@ class GlobalSearch(View):
         # 3. Products
         if search_type in ['all', 'products']:
             from marketing.models import Product
-            products = (
-                Product.objects
-                .filter(unaccent_icontains(query, 'title', 'sku'))
-                .select_related('primary_image')[:limit]
-            )
+            matching = Product.objects.filter(unaccent_icontains(query, 'title', 'sku'))
+            products = matching.select_related('primary_image')[:limit]
+            if count_all:
+                totals['Product'] = matching.count()
             for p in products:
                 url = self._product_url(p, restricted)
                 # Prefer the small thumbnail; fall back to full file_url.
@@ -672,7 +725,10 @@ class GlobalSearch(View):
             # Only add id filter if query is numeric
             if query.isdigit():
                 order_filter |= Q(id=int(query))
-            orders = self._orders().filter(order_filter)[:limit]
+            matching = self._orders().filter(order_filter)
+            orders = matching[:limit]
+            if count_all:
+                totals['Order'] = matching.count()
             for o in orders:
                  try:
                     url = reverse('operating:order_detail', args=[o.id])
@@ -686,5 +742,6 @@ class GlobalSearch(View):
                     'icon': 'fa-shopping-cart'
                 })
 
-        return JsonResponse({'results': self._visible(results, restricted)})
+        results = self._visible(results, restricted)
+        return JsonResponse({'results': results, 'more': self._show_all(results, totals)})
 

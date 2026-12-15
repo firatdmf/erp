@@ -301,21 +301,25 @@ async function performCmdSearch(query) {
 
     // API search — skip when on pure navigation tab (DB types don't include 'menu')
     let dbResults = [];
+    let more = {};
     if (searchType !== 'menu') {
         try {
             const res = await fetch(`/search/?q=${encodeURIComponent(query)}&type=${searchType}`);
             const data = await res.json();
             dbResults = data.results || [];
+            more = data.more || {};
         } catch (e) {
             console.error('Search error:', e);
         }
     }
 
-    renderCmdResults(menuResults, dbResults);
+    renderCmdResults(menuResults, dbResults, more);
     addToCmdRecentSearches(query);
 }
 
-function renderCmdResults(menuResults, dbResults) {
+// `more`: kinds the All tab cut short — {count, tab, label} each, from
+// the server; the line opens the tab that lists them all.
+function renderCmdResults(menuResults, dbResults, more = {}) {
     const container = document.getElementById('cmdResultsContainer');
     const emptyState = document.getElementById('cmdEmptyState');
     if (!container) return;
@@ -381,6 +385,10 @@ function renderCmdResults(menuResults, dbResults) {
                     </a>
                     `;
                 }).join('')}
+                ${more[type] ? `
+                    <button type="button" class="result-more" onclick="setCmdTab('${more[type].tab}')">
+                        ${more[type].label} <i class="fas fa-arrow-right"></i>
+                    </button>` : ''}
             </div>
         `;
     }

@@ -633,6 +633,33 @@ main {
     gap: 0.5rem;
 }
 
+/* "Show all 13 contacts" under a group the All tab cut short. A
+   <button>, so base.css's padding is reset here. */
+.result-more {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    width: 100%;
+    margin: 0.15rem 0 0;
+    padding: 0.4rem 0.75rem;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--nejum-teal-700, #005354);
+    font-size: 0.85rem;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+}
+
+.result-more:hover {
+    background: rgba(0, 0, 0, 0.04);
+}
+
+.result-more i {
+    font-size: 0.7rem;
+}
+
 .result-item {
     display: flex;
     color: inherit;

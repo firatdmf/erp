@@ -17635,3 +17635,31 @@ msgstr "Listedeki bir stok kalemi artık yok. Hiçbir şey taşınmadı."
 #, python-format
 msgid "%(barcode)s: %(reason)s Nothing was moved."
 msgstr "%(barcode)s: %(reason)s Hiçbir şey taşınmadı."
+
+#: erp/views.py
+#, python-format
+msgid "Show all %(count)s contact"
+msgid_plural "Show all %(count)s contacts"
+msgstr[0] "%(count)s kişinin tümünü göster"
+msgstr[1] "%(count)s kişinin tümünü göster"
+
+#: erp/views.py
+#, python-format
+msgid "Show all %(count)s company"
+msgid_plural "Show all %(count)s companies"
+msgstr[0] "%(count)s şirketin tümünü göster"
+msgstr[1] "%(count)s şirketin tümünü göster"
+
+#: erp/views.py
+#, python-format
+msgid "Show all %(count)s product"
+msgid_plural "Show all %(count)s products"
+msgstr[0] "%(count)s ürünün tümünü göster"
+msgstr[1] "%(count)s ürünün tümünü göster"
+
+#: erp/views.py
+#, python-format
+msgid "Show all %(count)s order"
+msgid_plural "Show all %(count)s orders"
+msgstr[0] "%(count)s siparişin tümünü göster"
+msgstr[1] "%(count)s siparişin tümünü göster"

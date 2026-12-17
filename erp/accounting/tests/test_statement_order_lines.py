@@ -70,7 +70,7 @@ class StatementOrderLines(TestCase):
     def test_print_opens_the_statement_pdf(self):
         resp = self._page()
         self.assertContains(
-            resp, f'href="{reverse("accounts:statement_print_combined")}?ids={self.account.pk}"')
+            resp, f'href="{reverse("accounts:statement_print")}?ids={self.account.pk}"')
         self.assertNotContains(resp, "window.print();")
 
     def test_the_chevron_fetches_the_lines(self):
@@ -91,7 +91,7 @@ class StatementOrderLines(TestCase):
         self.assertEqual(resp.status_code, 404)
 
     def test_the_printed_statement_carries_the_lines_and_the_chip(self):
-        resp = self.client.get(reverse("accounts:statement_print_combined"),
+        resp = self.client.get(reverse("accounts:statement_print"),
                                {"ids": str(self.account.pk), "html": "1"})
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'class="kind">STATEMENT<')
@@ -103,7 +103,7 @@ class StatementOrderLines(TestCase):
         self.assertNotContains(resp, f"Order #{self.order.pk}")
 
     def test_the_printed_statement_is_signed_like_the_order_sheet(self):
-        resp = self.client.get(reverse("accounts:statement_print_combined"),
+        resp = self.client.get(reverse("accounts:statement_print"),
                                {"ids": str(self.account.pk), "html": "1"})
         self.assertContains(resp, 'class="nejum"')
         self.assertContains(resp, "Nejum")

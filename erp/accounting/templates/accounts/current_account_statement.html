@@ -363,7 +363,7 @@
     {% comment %}The printed statement — the same PDF the CRM pages print,
     with each order's lines under it.{% endcomment %}
     <a class="st-btn ghost no-print" target="_blank" rel="noopener"
-       href="{% url 'accounts:statement_print_combined' %}?ids={{ current_account.pk }}">
+       href="{% url 'accounts:statement_print' %}?ids={{ current_account.pk }}">
       <i data-lucide="printer"></i> {% trans "Print" %}
     </a>
   </div>

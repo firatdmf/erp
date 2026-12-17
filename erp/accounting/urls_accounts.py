@@ -33,7 +33,7 @@ order because ``int`` never matches a word, but they are listed first
 anyway so the intent is obvious.
 """
 from django.urls import path
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView, TemplateView
 
 from erp.roles import label_printers_only
 
@@ -113,12 +113,21 @@ urlpatterns = [
     # not `owned`, because there is no single row whose FK could answer.
     # It guards itself instead, per account — see
     # views_accounts.select_combined_accounts.
-    path("accounts/statement/combined/",
+    # One account or several: ?ids=139 or ?ids=139,1125.
+    path("accounts/statement/print/",
          views.CurrentAccountStatementPrintCombined.as_view(),
-         name="statement_print_combined"),
-    path("accounts/statement/combined/excel/",
+         name="statement_print"),
+    path("accounts/statement/excel/",
          statement_excel.combined_statement_excel,
-         name="statement_excel_combined"),
+         name="statement_excel"),
+    # The old addresses, from when the page was named for the several-
+    # account case. Links already sent keep working, query string and all.
+    path("accounts/statement/combined/",
+         RedirectView.as_view(pattern_name="accounts:statement_print",
+                              query_string=True, permanent=True)),
+    path("accounts/statement/combined/excel/",
+         RedirectView.as_view(pattern_name="accounts:statement_excel",
+                              query_string=True, permanent=True)),
 
     # ------------------------------------------------------------------
     # Objects — the row names its own book, so the path does not.

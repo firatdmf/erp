@@ -69,7 +69,7 @@ class StatementPurchaseLines(TestCase):
         self.assertEqual(self.client.get(self._lines_url(other)).status_code, 404)
 
     def test_the_printed_statement_carries_the_lines(self):
-        resp = self.client.get(reverse("accounts:statement_print_combined"),
+        resp = self.client.get(reverse("accounts:statement_print"),
                                {"ids": str(self.supplier.pk), "html": "1"})
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'class="lines"')

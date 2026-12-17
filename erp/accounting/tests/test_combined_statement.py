@@ -123,7 +123,7 @@ class WhatMayBePicked(CombinedStatementBase):
     enforced in only one of them is not a rule."""
 
     def _print(self, ids):
-        r = self.client.get(reverse("accounts:statement_print_combined"), {"ids": ids})
+        r = self.client.get(reverse("accounts:statement_print"), {"ids": ids})
         # A print link stamps itself with the time first; follow that one
         # redirect, not a sign-in one.
         if r.status_code == 302 and "at=" in r["Location"]:
@@ -131,12 +131,22 @@ class WhatMayBePicked(CombinedStatementBase):
         return r
 
     def _excel(self, ids):
-        return self.client.get(reverse("accounts:statement_excel_combined"),
+        return self.client.get(reverse("accounts:statement_excel"),
                                {"ids": ids})
 
     def test_nothing_picked_is_refused(self):
         for r in (self._print(""), self._excel("")):
             self.assertEqual(r.status_code, 400)
+
+    def test_old_combined_addresses_still_lead_to_the_statement(self):
+        """Links sent before the rename keep working, query string and all."""
+        for old, new in (("/accounting/accounts/statement/combined/?ids=7&at=1",
+                          reverse("accounts:statement_print") + "?ids=7&at=1"),
+                         ("/accounting/accounts/statement/combined/excel/?ids=7",
+                          reverse("accounts:statement_excel") + "?ids=7")):
+            r = self.client.get(old)
+            self.assertEqual(r.status_code, 301)
+            self.assertEqual(r["Location"], new)
 
     def test_an_id_matching_no_account_is_not_quietly_dropped(self):
         """Footing two accounts onto a sheet that was asked for three would
@@ -190,7 +200,7 @@ class ThePrintedSheet(CombinedStatementBase):
     def _print(self, *accounts):
         # ?html=1: the address serves a PDF, and what follows reads the
         # document's markup.
-        r = self.client.get(reverse("accounts:statement_print_combined"),
+        r = self.client.get(reverse("accounts:statement_print"),
                             {"ids": self._ids(*accounts), "html": "1"})
         self.assertEqual(r.status_code, 200)
         return r
@@ -245,7 +255,7 @@ class ThePrintedSheet(CombinedStatementBase):
 
 class TheExcel(CombinedStatementBase):
     def _excel(self, *accounts):
-        return self.client.get(reverse("accounts:statement_excel_combined"),
+        return self.client.get(reverse("accounts:statement_excel"),
                                {"ids": self._ids(*accounts)})
 
     def test_it_comes_back_as_a_spreadsheet_attachment(self):
@@ -318,8 +328,8 @@ class TheCardOnTheCrmPage(CombinedStatementBase):
         self.assertContains(r, "od-account-check")
         self.assertContains(r, f'value="{self.laleli_account.pk}"')
         self.assertContains(r, f'value="{self.ergene_account.pk}"')
-        self.assertContains(r, reverse("accounts:statement_print_combined"))
-        self.assertContains(r, reverse("accounts:statement_excel_combined"))
+        self.assertContains(r, reverse("accounts:statement_print"))
+        self.assertContains(r, reverse("accounts:statement_excel"))
 
     def test_the_card_totals_every_book(self):
         self._both()

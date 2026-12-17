@@ -99,7 +99,7 @@ class CombinedStatementInEuros(EuroAccountBase):
     def test_the_printed_sheet_says_euros(self):
         self.the_three_orders()
         response = self.client.get(
-            reverse("accounts:statement_print_combined") + f"?ids={self.account.pk}&html=1")
+            reverse("accounts:statement_print") + f"?ids={self.account.pk}&html=1")
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
         self.assertIn("€1,104.81", body)

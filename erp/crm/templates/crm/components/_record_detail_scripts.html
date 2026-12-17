@@ -27,8 +27,8 @@
       emails: "{{ emails_url|default:'' }}",
       sharedFiles: "{{ shared_files_url|default:'' }}",
       compose: "{% url 'marketing:compose_email' %}",
-      statementPrint: "{% url 'accounts:statement_print_combined' %}",
-      statementExcel: "{% url 'accounts:statement_excel_combined' %}"
+      statementPrint: "{% url 'accounts:statement_print' %}",
+      statementExcel: "{% url 'accounts:statement_excel' %}"
     },
     {# escapejs on every string: a translation may carry an apostrophe or a quote. #}
     i18n: {

@@ -71,6 +71,40 @@
     }, 300);
   }
 
+  // Delete from the edit panel: the same confirm (and series question)
+  // as everywhere else, then close the panel and drop the task's card.
+  function deleteTaskFromEditForm(button, taskId) {
+    window.confirmTaskDelete(button, '{% trans "Delete this task?" %}').then(function (answer) {
+      if (!answer) return;
+      const form = button.closest('form');
+      button.disabled = true;
+      fetch(`/todo/tasks/${taskId}/delete_task`, {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': form.querySelector('[name=csrfmiddlewaretoken]').value,
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: answer.keepSeries ? new URLSearchParams({ keep_series: '1' }) : null
+      }).then(function (response) {
+        if (!response.ok) throw new Error(response.status);
+        closeTaskEditSidebar();
+        // On the task's own page there is nothing left to show.
+        if (window.location.pathname.indexOf(`/tasks/${taskId}/`) !== -1) {
+          window.location.href = '{% url "todo:tasks_list" %}';
+          return;
+        }
+        document.querySelectorAll(`[data-task-id="${taskId}"], #task-${taskId}`).forEach(function (el) { el.remove(); });
+        if (typeof window.refreshDashboardTaskList === 'function') {
+          window.refreshDashboardTaskList({ optimistic: true, mode: 'delete', task: { id: taskId } });
+        }
+        if (typeof showToast === 'function') showToast('{% trans "Task deleted" %}', 'success');
+      }).catch(function () {
+        button.disabled = false;
+        alert('{% trans "Could not delete the task. Please try again." %}');
+      });
+    });
+  }
+
   // Close on outside click
   document.addEventListener('click', function (e) {
     const sidebar = document.getElementById('taskEditSidebar');

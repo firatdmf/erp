@@ -415,6 +415,7 @@ def get_task_edit_form(request, task_id):
     html = render_to_string('todo/components/task_edit_form.html', {
         'task': task,
         'form': form,
+        'can_delete': task.can_be_deleted_by(request.user),
     }, request=request)
     
     return HttpResponse(html)

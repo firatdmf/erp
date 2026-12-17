@@ -17663,3 +17663,15 @@ msgid "Show all %(count)s order"
 msgid_plural "Show all %(count)s orders"
 msgstr[0] "%(count)s siparişin tümünü göster"
 msgstr[1] "%(count)s siparişin tümünü göster"
+
+#: todo/templates/todo/components/task_edit_modal.html
+msgid "Delete this task?"
+msgstr "Bu görev silinsin mi?"
+
+#: todo/templates/todo/components/task_edit_modal.html
+msgid "Task deleted"
+msgstr "Görev silindi"
+
+#: todo/templates/todo/components/task_edit_modal.html
+msgid "Could not delete the task. Please try again."
+msgstr "Görev silinemedi. Lütfen tekrar deneyin."

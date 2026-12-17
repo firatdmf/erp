@@ -291,6 +291,13 @@
 
   <!-- Footer Buttons -->
   <div class="sidebar-footer" style="margin: 1.5rem -1.5rem -1.5rem; padding: 1.25rem 1.5rem;">
+    {% if can_delete %}
+    <button type="button" class="btn" style="flex: 0 0 auto; background: white; color: #dc2626; border: 1px solid #fecaca;"
+      {% if task.carries_series %}data-repeat="{{ task.repeat_label }}"{% endif %}
+      onclick="deleteTaskFromEditForm(this, {{ task.id }})">
+      <i class="fa fa-trash"></i> {% trans "Delete" %}
+    </button>
+    {% endif %}
     <button type="button" class="btn btn-secondary" onclick="closeTaskEditSidebar()" style="flex: 1;">
       Cancel
     </button>

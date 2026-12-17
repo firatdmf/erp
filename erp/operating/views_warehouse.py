@@ -908,11 +908,14 @@ def _account_choices(book=None, include=None, suppliers_only=False):
             wanted |= Q(pk=include)
         rows = (CurrentAccount.objects
                 .filter(wanted)
-                .select_related("default_currency")
+                .select_related("default_currency", "contact", "company")
                 .order_by("name"))
         base = getattr(_dj_settings, "BASE_CURRENCY_CODE", "USD")
+        from .countries import country_line
         return [{"id": c.id, "name": c.name,
                  "type": c.get_type_display(),
+                 # Flag + country, shown under the name in the picker.
+                 "country_line": country_line(c.country),
                  # What the alım is denominated in: what we actually owe
                  # THEM. A line priced in anything else is converted into
                  # it at intake, at a rate the receipt shows and lets the

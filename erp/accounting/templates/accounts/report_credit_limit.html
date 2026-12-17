@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% load humanize %}
-{% load accounts_tags %}
+{% load accounts_tags operating_tags %}
 {% block title %}{% trans "Credit Limit Report" %} | Nejum ERP{% endblock %}
 
 {% block css %}
@@ -150,6 +150,7 @@
                 <a class="cl-name" href="{% url 'accounts:detail' r.current_account.pk %}">{{ r.current_account.name }}</a>
                 {% if r.is_over %}<span class="cl-badge over">{% trans "Limit Exceeded" %}</span>{% elif r.is_near %}<span class="cl-badge near">{% trans "Near Limit" %}</span>{% endif %}
               </div>
+              {{ r.current_account.country|country_line }}
               <div class="cl-meta"><span class="code">{{ r.current_account.code }}</span> · {{ r.current_account.book.name }}</div>
             </div>
           </td>

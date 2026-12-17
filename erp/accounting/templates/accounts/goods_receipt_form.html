@@ -743,7 +743,7 @@ site's menus and the page's own way back are left out.{% endcomment %}
           <select id="npSupplier" style="display:none;" onchange="npUpdatePrefix(); npGateUpdate();">
             <option value="">{% trans "Select account…" %}</option>
             {% for s in accounts %}
-              <option value="{{ s.id }}" data-prefix="{{ s.prefix }}" data-type="{{ s.type }}" data-currency="{{ s.currency }}">{{ s.name }}</option>
+              <option value="{{ s.id }}" data-prefix="{{ s.prefix }}" data-type="{{ s.type }}" data-currency="{{ s.currency }}" data-country-line="{{ s.country_line|force_escape }}">{{ s.name }}</option>
             {% endfor %}
           </select>
 
@@ -1953,8 +1953,11 @@ site's menus and the page's own way back are left out.{% endcomment %}
       // type so a same-named customer account isn't picked by mistake.
       const t = o.getAttribute('data-type') || '';
       return '<div class="np-sup-opt" data-id="' + o.value + '" data-i="' + i + '">' +
-             '<span>' + npEsc(o.textContent) +
+             '<span class="rec-label"><span>' + npEsc(o.textContent) +
              (t ? ' <span style="color:var(--gray-500);font-size:11px;">· ' + npEsc(t) + '</span>' : '') +
+             '</span>' +
+             // Server-made HTML (country_line), escaped there.
+             (o.getAttribute('data-country-line') || '') +
              '</span>' +
              '<span class="pfx">' + npEsc(o.getAttribute('data-prefix') || 'GEN') + '</span></div>';
     }).join('');
@@ -3301,6 +3304,13 @@ site's menus and the page's own way back are left out.{% endcomment %}
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
     });
   }
+  // A customer search row's name with its country line under it, as the
+  // server drew it (operating.countries.name_with_country).
+  function npRecLabel(li) {
+    const line = li.querySelector('.rec-country');
+    return '<span class="rec-label">' + npEsc(li.getAttribute('data-name')) +
+           (line ? line.outerHTML : '') + '</span>';
+  }
 
   // Clicking an "existing variants" chip fills a variant row directly —
   // the row's own name/SKU inputs are still editable afterwards, this is
@@ -4616,7 +4626,7 @@ site's menus and the page's own way back are left out.{% endcomment %}
             return '<div class="np-sup-opt" data-type="' + npEsc(li.getAttribute('data-type')) +
                    '" data-pk="' + npEsc(li.getAttribute('data-pk')) +
                    '" data-name="' + npEsc(li.getAttribute('data-name')) + '">' +
-                   '<span><i class="fa ' + icon + '"></i> ' + npEsc(li.getAttribute('data-name')) + '</span></div>';
+                   '<span><i class="fa ' + icon + '"></i> ' + npRecLabel(li) + '</span></div>';
           });
           box.innerHTML = rows.join('') ||
             '<div class="np-sup-empty">{% filter escapejs %}{% trans "No customer matches — add them in CRM first." %}{% endfilter %}</div>';

@@ -137,6 +137,14 @@ def country_name(value):
     return name(value)
 
 
+@register.filter
+def country_line(value):
+    """Flag + country name, the faded line under a CRM record's name in
+    every list. See operating/countries.py."""
+    from operating.countries import country_line as line
+    return line(value)
+
+
 @register.simple_tag
 def country_choices():
     """(code, name) for every country, for a country <select>."""

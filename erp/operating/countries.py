@@ -38,3 +38,33 @@ def country_choices():
     translate = _translate(_language())
     return sorted(((c.alpha_2, translate(c.name)) for c in pycountry.countries),
                   key=lambda choice: choice[1].casefold())
+
+
+
+def country_line(code):
+    """The line a list shows under a CRM record's name: the country's flag,
+    then its name, faded (.rec-country in base.css). "" for no country; a
+    value saved before codes shows as it is, without a flag."""
+    from django.templatetags.static import static
+    from django.utils.html import format_html
+
+    name = country_name(code)
+    if not name:
+        return ""
+    value = (code or "").strip().upper()
+    flag = ""
+    if len(value) == 2 and pycountry.countries.get(alpha_2=value):
+        try:
+            flag = format_html('<img class="rec-flag" src="{}" alt="" width="16" height="12">',
+                               static(f"erp/flags/{value}.svg"))
+        except ValueError:  # not in the static manifest
+            flag = ""
+    return format_html('<span class="rec-country">{}{}</span>', flag, name)
+
+
+def name_with_country(name, code):
+    """`name` with its country line right under it, as every list of CRM
+    records shows them (.rec-label in base.css)."""
+    from django.utils.html import format_html
+
+    return format_html('<span class="rec-label">{}{}</span>', name, country_line(code))

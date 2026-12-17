@@ -122,6 +122,7 @@
                               data-currency-code="{{ c.currency_code }}"
                               data-type="{{ c.type }}"
                               data-label="{{ c.code }} — {{ c.name }}"
+                              data-country-line="{{ c.country_line|force_escape }}"
                               {% if form.paid_by_current_account.value|stringformat:'s' == c.id|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>
                     {% endfor %}
                   </select>
@@ -419,8 +420,11 @@
       // customer account isn't picked by mistake.
       var t = o.getAttribute('data-type') || '';
       return '<div class="np-sup-opt" data-id="' + esc(o.value) + '" data-i="' + i + '">' +
-             '<span>' + esc(labelOf(o)) +
+             '<span class="rec-label"><span>' + esc(labelOf(o)) +
              (t ? ' <span style="color:var(--gray-500);font-size:11px;">· ' + esc(t) + '</span>' : '') +
+             '</span>' +
+             // Server-made HTML (country_line), escaped there.
+             (o.getAttribute('data-country-line') || '') +
              '</span>' +
              '<span class="pfx">' + esc(o.getAttribute('data-currency-code') || '') + '</span></div>';
     }).join('');

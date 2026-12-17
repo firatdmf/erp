@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% load humanize %}
-{% load accounts_tags %}
+{% load accounts_tags operating_tags %}
 {% block title %}{% trans "Trial Balance" %} | Nejum ERP{% endblock %}
 
 {% block css %}
@@ -175,7 +175,7 @@
         {% for r in rows %}
         <tr>
           <td><span class="tb-code">{{ r.current_account.code }}</span></td>
-          <td><a class="tb-name" href="{% url 'accounts:detail' r.current_account.pk %}">{{ r.current_account.name }}</a></td>
+          <td><a class="tb-name" href="{% url 'accounts:detail' r.current_account.pk %}">{{ r.current_account.name }}</a>{{ r.current_account.country|country_line }}</td>
           <td><span class="tb-book">{{ r.current_account.book.name }}</span></td>
           <td class="num {% if r.opening > 0 %}pos{% elif r.opening < 0 %}neg{% else %}muted{% endif %}">{{ r.opening|money }}</td>
           <td class="num {% if r.debits %}pos{% else %}muted{% endif %}">{% if r.debits %}{{ r.debits|money }}{% else %}—{% endif %}</td>

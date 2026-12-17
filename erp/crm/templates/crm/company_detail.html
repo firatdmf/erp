@@ -179,6 +179,7 @@ follow-up email campaign while it is still a prospect.
                       <div class="od-contact-avatar">{{ contact.name|slice:":2"|upper }}</div>
                       <div class="od-contact-body">
                         <span class="od-contact-name">{{ contact.name|capfirst }}</span>
+                        {{ contact.country|country_line }}
                         <span class="od-contact-sub">
                           {% if contact.job_title %}{{ contact.job_title }}{% endif %}
                           {% if contact.job_title and contact.email %} · {% endif %}

@@ -1134,6 +1134,8 @@ def search_contact(request):
 
 
 def search_contacts_only(request):
+    from operating.countries import country_line, name_with_country
+
     csrf_token = get_token(request)
     search_text = request.POST.get("searchInput") or request.GET.get("search_term")  # support both POST and GET
     company_id = request.POST.get("company_id")
@@ -1179,6 +1181,7 @@ def search_contacts_only(request):
                         f'<div class="contact-avatar">{initial}</div>'
                         f'<div class="contact-info">'
                         f'<div class="contact-name">{item.name}</div>'
+                        f'{country_line(item.country)}'
                         f'<div class="contact-details">{email_str}{company_str}</div>'
                         f'</div>'
                         f'</div>'
@@ -1191,7 +1194,7 @@ def search_contacts_only(request):
             for item in resultsContact:
                 response.write(
                     f"<li onclick=\"selectContact('{item.name}', '{item.pk}')\" style='cursor: pointer;'>"
-                    f"<i class='fa fa-user'></i> {item.name}"
+                    f"<i class='fa fa-user'></i> {name_with_country(item.name, item.country)}"
                     f"</li>"
                 )
             response.write("</ul>")
@@ -1203,6 +1206,8 @@ def search_contacts_only(request):
 class add_contact_to_company(View):
 
     def post(self, request, company_pk, contact_pk):
+        from operating.countries import country_line
+
         contact = get_object_or_404(Contact, pk=contact_pk)
         company = get_object_or_404(Company, pk=company_pk)
         contact.company = company
@@ -1224,6 +1229,7 @@ class add_contact_to_company(View):
                     f'<i class="fa fa-user contact-icon"></i>'
                     f'<div>'
                     f'<a href="{url}" class="contact-name">{contact_item.name}</a>'
+                    f'{country_line(contact_item.country)}'
                     f'{job_title_html}'
                     f'</div>'
                     f'</div>'
@@ -1254,6 +1260,8 @@ class delete_company_from_contact(View):
 
 
 def company_search(request):
+    from operating.countries import name_with_country
+
     q = request.GET.get("company_name", "")
     companies = Company.objects.here().filter(unaccent_icontains(q, "name")) if q else []
     if companies:
@@ -1261,7 +1269,7 @@ def company_search(request):
         for company in companies:
             # Handle both contact form and task form
             html += f"""<li onclick="selectCompany('{company.name}', '{company.pk}')" style="cursor: pointer;">
-                <i class="fa fa-building"></i> {company.name}
+                <i class="fa fa-building"></i> {name_with_country(company.name, company.country)}
             </li>"""
         html += "</ul>"
     else:
@@ -1285,6 +1293,8 @@ def task_attach_search(request):
     """
     from django.utils.html import escape
 
+    from operating.countries import name_with_country
+
     query = (request.GET.get("q") or "").strip()
     if not query:
         return HttpResponse("")
@@ -1305,7 +1315,7 @@ def task_attach_search(request):
             "<li class='attach-result' data-type='company' "
             f"data-pk='{company.pk}' data-name=\"{escape(company.name)}\" "
             "style='cursor:pointer;'>"
-            f"<i class='fa fa-building'></i> {escape(company.name)}"
+            f"<i class='fa fa-building'></i> {name_with_country(company.name, company.country)}"
             "<span class='attach-result-kind'>Company</span>"
             "</li>"
         )
@@ -1322,7 +1332,7 @@ def task_attach_search(request):
             "<li class='attach-result' data-type='contact' "
             f"data-pk='{contact.pk}' data-name=\"{escape(contact.name)}\" "
             "style='cursor:pointer;'>"
-            f"<i class='fa fa-user'></i> {escape(contact.name)}{subtitle}"
+            f"<i class='fa fa-user'></i> {name_with_country(contact.name, contact.country)}{subtitle}"
             "<span class='attach-result-kind'>Contact</span>"
             "</li>"
         )
@@ -1351,6 +1361,7 @@ def customer_autocomplete(request):
 
     from accounting.services_accounts import member_books
     from erp.roles import sees_accounts
+    from operating.countries import name_with_country
 
     query = request.GET.get("customer", "")
     if query == "":
@@ -1377,7 +1388,7 @@ def customer_autocomplete(request):
             f"data-type='contact' data-pk='{contact.pk}' "
             f"data-name=\"{escape(contact.name)}\" "
             "style='cursor:pointer;'>"
-            f"<i class='fa fa-user'></i> {escape(contact.name)}"
+            f"<i class='fa fa-user'></i> {name_with_country(contact.name, contact.country)}"
             "</li>"
         )
     for company in companies:
@@ -1386,7 +1397,7 @@ def customer_autocomplete(request):
             f"data-type='company' data-pk='{company.pk}' "
             f"data-name=\"{escape(company.name)}\" "
             "style='cursor:pointer;'>"
-            f"<i class='fa fa-briefcase'></i> {escape(company.name)}"
+            f"<i class='fa fa-briefcase'></i> {name_with_country(company.name, company.country)}"
             "</li>"
         )
     if not contacts and not companies:

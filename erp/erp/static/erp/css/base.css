@@ -1873,3 +1873,16 @@ select.form-input {
     min-width: auto;
   }
 }
+/* A CRM record's country, on its own line right under the record's name
+   in every list that shows contacts, companies or accounts. Markup:
+   <span class="rec-label">Name<span class="rec-country"><img class="rec-flag"> Türkiye</span></span>
+   — drawn by operating.countries.country_line (template filter country_line). */
+.rec-label { display: inline-flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.rec-country {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 400; color: #8A94A3;
+}
+.rec-flag {
+  flex-shrink: 0; width: 16px; height: 12px; object-fit: cover;
+  border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+}

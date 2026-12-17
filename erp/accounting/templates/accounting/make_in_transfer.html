@@ -571,7 +571,10 @@
       var shown = matches.slice(0, PICKER_LIMIT);
       var html = shown.map(function (o, i) {
         return '<div class="tf-pick-opt" data-value="' + esc(o.value) + '" data-i="' + i + '">' +
-               '<span class="nm">' + esc(o.textContent.trim()) + '</span>' +
+               // The country line is server-made HTML (country_line), escaped there.
+               '<span class="nm rec-label">' + esc(o.textContent.trim()) +
+               (o.getAttribute('data-country-line') || '') +
+               '</span>' +
                '<span class="bal">' + esc(balanceOf(o)) + '</span></div>';
       }).join('');
       if (!matches.length) {

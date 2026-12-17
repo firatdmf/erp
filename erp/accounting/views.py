@@ -21,6 +21,7 @@ from django.contrib import messages
 from django.utils.translation import gettext as _g
 from django.utils.translation import gettext_lazy as _l
 from .templatetags.accounting_tags import format_money, format_rate
+from operating.countries import country_line
 
 
 from django.http import JsonResponse
@@ -1820,6 +1821,7 @@ class DividendFormPage:
                     "type": c.get_type_display(),
                     "currency_id": c.default_currency_id,
                     "currency_code": c.default_currency.code,
+                    "country_line": country_line(c.country),
                 }
                 for c in form.fields["paid_by_current_account"].queryset
             ]
@@ -1985,6 +1987,7 @@ class EquityExpensePage:
                     "type": c.get_type_display(),
                     "currency_id": c.default_currency_id,
                     "currency_code": c.default_currency.code,
+                    "country_line": country_line(c.country),
                 }
                 for c in form.fields["paid_by_current_account"].queryset
             ]

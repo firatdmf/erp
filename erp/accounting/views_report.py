@@ -61,7 +61,7 @@ class TrialBalance(View):
             date_from = today.replace(month=1, day=1).isoformat()
 
         # Get all current accounts (filtered by book if specified)
-        current_account_qs = CurrentAccount.objects.select_related("book", "default_currency").filter(is_active=True)
+        current_account_qs = CurrentAccount.objects.select_related("book", "default_currency", "contact", "company").filter(is_active=True)
         if book_id.isdigit():
             current_account_qs = current_account_qs.filter(book_id=int(book_id))
 
@@ -156,7 +156,7 @@ class CreditLimitReport(View):
         view = request.GET.get("view") or "over"  # over | near | all
 
         qs = (CurrentAccount.objects
-              .select_related("book", "default_currency")
+              .select_related("book", "default_currency", "contact", "company")
               .filter(is_active=True, credit_limit__gt=0))
 
         if book_id.isdigit():

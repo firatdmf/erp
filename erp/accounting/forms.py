@@ -499,7 +499,7 @@ class EquityExpenseForm(ExchangeRateFormMixin, forms.ModelForm):
             # book, so the account that funded it has to be that book's.
             self.fields["paid_by_current_account"].queryset = CurrentAccount.objects.filter(
                 book=book, is_active=True
-            ).select_related("default_currency").order_by("name")
+            ).select_related("default_currency", "contact", "company").order_by("name")
             # self.fields["book"].queryset = Book.objects.filter(book=book)
 
         self._setup_exchange_rate(book)
@@ -567,7 +567,7 @@ class EquityDividentForm(ExchangeRateFormMixin, forms.ModelForm):
             ).select_related("currency", "book").order_by("name")
             self.fields["paid_by_current_account"].queryset = CurrentAccount.objects.filter(
                 book=book, is_active=True
-            ).select_related("default_currency").order_by("name")
+            ).select_related("default_currency", "contact", "company").order_by("name")
             # The values_list method in Django's QuerySet API is used to create a list (or tuple) of values from the specified fields of the model.
             # The flat=True argument ensures that the result is a flat list rather than a list of tuples.
             members = StakeholderBook.objects.filter(book=book).values_list(
@@ -655,6 +655,16 @@ class BalanceSelect(forms.Select):
             if symbol is None:
                 symbol = getattr(instance, "display_currency_symbol", "")
             option["attrs"]["data-symbol"] = symbol or ""
+            # A current account's country line (flag + name), shown
+            # under its name by the page's picker.
+            country = getattr(instance, "country", "")
+            if country:
+                from django.utils.html import escape
+
+                from operating.countries import country_line
+                # Escaped once for the attribute: the line is HTML marked
+                # safe, which the widget would otherwise print raw.
+                option["attrs"]["data-country-line"] = escape(country_line(country))
         return option
 
 
@@ -724,6 +734,7 @@ class CurrentAccountTransferForm(forms.ModelForm):
             # onto an archived account hides the balance it just moved.
             accounts = (CurrentAccount.objects
                         .filter(book=book, is_active=True)
+                        .select_related("contact", "company")
                         .order_by("code"))
             self.fields["from_current_account"].queryset = accounts
             self.fields["to_current_account"].queryset = accounts

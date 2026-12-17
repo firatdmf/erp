@@ -296,6 +296,14 @@ class CurrentAccount(models.Model):
         field = self.crm_link_field
         return getattr(self, field) if field else None
 
+    @property
+    def country(self):
+        """The country code lists show under this account's name: its CRM
+        record's, else the billing one. Load contact and company with
+        select_related, or each row costs a query."""
+        link = self.crm_link
+        return (link.country if link else "") or self.billing_country
+
     # ── One name per party ────────────────────────────────────────────
     # A linked account is called what its CRM record is called. The two
     # used to be typed separately and drifted ("OLEG" beside "OLEG

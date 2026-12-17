@@ -40,7 +40,6 @@
     table.lines col.l-amount { width: 17%; }
     table.lines td { padding: 1.5pt 4pt; border-bottom: 0.5pt solid #EEF2F6; vertical-align: top; }
     table.lines tr:last-child td { border-bottom: none; }
-    /* Under table.items' own td.num rule, which is bold. */
     /* The equals signs in a column of their own: one straight line,
        whatever the amount's width. Narrow, and the cells either side
        give up their inner padding, so it sits a space from each side
@@ -49,7 +48,13 @@
     table.lines td.eq { text-align: center; padding-left: 0; padding-right: 0; }
     table.items table.lines td.qty { padding-right: 3pt; }
     table.items table.lines td.eq + td.num { padding-left: 2pt; padding-right: 0; }
-    table.items table.lines td.num { text-align: right; white-space: nowrap; font-weight: normal; }
+    table.items table.lines td.num { text-align: right; white-space: nowrap; }
+    /* Debit, Credit and Balance in regular weight: the shared print rule
+       makes td.num bold for an invoice's few line totals, but down a
+       statement's every row three bold columns drown out the one figure
+       that matters, the closing balance (tr.grand, still bold). Covers an
+       order's lines underneath too. */
+    table.items tbody td.num { font-weight: normal; }
     /* And should a quantity and price still not fit, they take two lines,
        broken before the "×" — never printed over the "=". */
     table.items table.lines td.num.qty { white-space: normal; }

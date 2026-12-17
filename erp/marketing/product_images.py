@@ -214,7 +214,7 @@ def _repoint(old_url, new_url):
 
 # ── Shrinking photos stored before the optimizer ────────────────────────
 #
-# Uploads go through erp/image_optimizer.py (WEB: AVIF, 1500 px, 300 KB).
+# Uploads go through erp/image_optimizer.py (WEB: AVIF, 2000 px, 350 KB).
 # Photos brought in before it — the March 2026 import, the older optimizer's
 # — were stored as they came, some as multi-megabyte PNGs and JPEGs. These
 # put such a photo through the same profile and store the result under a

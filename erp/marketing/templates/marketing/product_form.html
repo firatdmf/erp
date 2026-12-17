@@ -391,7 +391,7 @@
         <div id="variants_summary">
         <div class="form-row">
           <div class="form-group">
-            <label>{% trans "Price" %}</label>
+            <label>{% trans "List price" %}</label>
             <div style="padding:8px 0; font-weight:600; font-variant-numeric:tabular-nums;">
               {% if form.variants_price_low is None %}<span style="color:#9AA5B1;">—</span>
               {% elif form.variants_price_low == form.variants_price_high %}${{ form.variants_price_low|floatformat:"2g" }}
@@ -406,14 +406,14 @@
           </div>
         </div>
         <div style="margin:-4px 0 10px; font-size:12px; color:#5B6470;">
-          {% trans "Cost is kept on each variant; price is the cost times the multiplier below, rounded up to 0.05." %}
+          {% trans "Cost is kept on each variant; the list price is the cost times the multiplier below, rounded up to 0.05." %}
           {% if form.variants_cost_is_stored %}{% trans "Nothing in stock: shown is the average of the variants' stored costs." %}{% elif form.variants_cost is not None %}{% trans "Shown is their stock's weighted-average cost, as the balance sheet values it." %}{% endif %}
         </div>
         </div>
         <div class="form-row">
           <div class="form-group" style="flex: 1;">
             <label for="id_price_multiplier">
-              {% trans "Price = cost ×" %}
+              {% trans "List price = cost ×" %}
               {% if product.category.price_multiplier %}
                 <span style="margin-left:6px;font-size:11px;color:#9ca3af;font-weight:400;">{% trans "group" %}: × {{ product.category.price_multiplier }}</span>
               {% endif %}
@@ -1846,6 +1846,7 @@
 
 <!-- File Manager Modal -->
 {% include "marketing/partials/_price_multiplier_assets.html" %}
+<script src="{% static 'marketing/js/square_crop.js' %}"></script>
 <script src="{% static 'marketing/js/file_manager_modal.js' %}"></script>
 <script src="{% static 'marketing/js/instant_file_manager.js' %}"></script>
 
@@ -2000,7 +2001,7 @@
         </div>
 
         <div class="form-group">
-          <label for="modal_variant_price">{% trans "Price" %}</label>
+          <label for="modal_variant_price">{% trans "List price" %}</label>
           <div class="input-with-icon">
             <span class="currency-symbol">$</span>
             {# Worked out from the cost (marketing/pricing.py): shown, not typed. #}

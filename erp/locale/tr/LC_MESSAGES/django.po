@@ -15116,6 +15116,15 @@ msgstr "Çuvalın tartıdaki ağırlığı, ambalaj dahil"
 msgid "Enter the weight in kg, e.g. 42.5"
 msgstr "Ağırlığı kg olarak girin, ör. 42,5"
 
+msgid "White label"
+msgstr "Beyaz etiket"
+
+msgid "Custom brand name"
+msgstr "Özel marka adı"
+
+msgid "More label options"
+msgstr "Diğer etiket seçenekleri"
+
 msgid "SKU changes from {old} to {new}"
 msgstr "SKU {old} yerine {new} olacak"
 
@@ -15404,15 +15413,6 @@ msgstr ""
 "Kendinizi süper yöneticilikten çıkaramazsınız ve son süper yönetici yerinde "
 "kalır."
 
-msgid "White label"
-msgstr "Beyaz etiket"
-
-msgid "Custom brand name"
-msgstr "Özel marka adı"
-
-msgid "More label options"
-msgstr "Diğer etiket seçenekleri"
-
 msgid "Print with…"
 msgstr "Şununla yazdır…"
 
@@ -15551,6 +15551,9 @@ msgstr "Alınan satırları göster"
 
 msgid "Open the purchase"
 msgstr "Alımı aç"
+
+msgid "Order updated, but %(number)s's current account could not be updated: %(error)s"
+msgstr "Sipariş güncellendi, ancak %(number)s siparişinin cari hesabı güncellenemedi: %(error)s"
 
 # Etsy integration (integrations/)
 
@@ -15895,6 +15898,9 @@ msgstr "Eşitlendi: %(recorded)s kaydedildi, %(waiting)s bir kişiyi bekliyor."
 msgid "Marked as handled."
 msgstr "Halledildi olarak işaretlendi."
 
+msgid "What the warehouses hold. Stock changes in the warehouse, not here."
+msgstr "Depolardaki miktar. Stok burada değil, depoda değişir."
+
 # Every variant has at least one attribute value
 msgid "%(sku)s has no attribute value — say what it is (color, width…)."
 msgstr "%(sku)s için özellik değeri yok — ne olduğunu belirtin (renk, en…)."
@@ -16006,9 +16012,6 @@ msgstr "Öner"
 msgid "No suggestion this time"
 msgstr "Bu sefer öneri yok"
 
-msgid "What the warehouses hold. Stock changes in the warehouse, not here."
-msgstr "Depolardaki miktar. Stok burada değil, depoda değişir."
-
 msgid "Attach a purchase"
 msgstr "Alım ekle"
 
@@ -16050,6 +16053,20 @@ msgstr "%(skus)s satış fiyatı siparişinki — %(number)s siparişinde deği�
 
 msgid "The order’s price — change it on the order"
 msgstr "Siparişin fiyatı — siparişte değiştirin"
+
+msgid "No cost set on this product"
+msgstr "Bu ürün için maliyet girilmemiş"
+
+msgid "Purchase for this order"
+msgstr "Bu sipariş için alım"
+
+msgid "Close the purchase without saving it?"
+msgstr "Alım kaydedilmeden kapatılsın mı?"
+
+msgid "Buy from a supplier"
+msgstr "Tedarikçiden al"
+msgid "Purchase saved — the order lines are updated."
+msgstr "Alım kaydedildi — sipariş satırları güncellendi."
 
 #: accounting/templates/accounts/goods_receipt_form.html
 msgid "no stock yet"
@@ -16197,21 +16214,6 @@ msgstr "Gönderime dön"
 msgid "Uploaded when you press Ship:"
 msgstr "Gönder'e bastığınızda yüklenir:"
 
-msgid "No cost set on this product"
-msgstr "Bu ürün için maliyet girilmemiş"
-
-msgid "Purchase for this order"
-msgstr "Bu sipariş için alım"
-
-msgid "Close the purchase without saving it?"
-msgstr "Alım kaydedilmeden kapatılsın mı?"
-
-msgid "Buy from a supplier"
-msgstr "Tedarikçiden al"
-
-msgid "Purchase saved — the order lines are updated."
-msgstr "Alım kaydedildi — sipariş satırları güncellendi."
-
 msgid "Coming"
 msgstr "Yolda"
 
@@ -16329,74 +16331,20 @@ msgstr ""
 msgid "Empty: we make one to print"
 msgstr "Boşsa yazdırmak için biz oluştururuz"
 
-#: todo/repeat.py
-msgid "Every week"
-msgid_plural "Every %(n)d weeks"
-msgstr[0] "Her hafta"
-msgstr[1] "%(n)d haftada bir"
+msgid "Bought items"
+msgstr "Satın aldıkları"
 
-#: todo/repeat.py
-msgid "Every month"
-msgid_plural "Every %(n)d months"
-msgstr[0] "Her ay"
-msgstr[1] "%(n)d ayda bir"
+msgid "Find by name or SKU"
+msgstr "Ad veya SKU ile bul"
 
-#: todo/repeat.py
-msgid "Every year"
-msgid_plural "Every %(n)d years"
-msgstr[0] "Her yıl"
-msgstr[1] "%(n)d yılda bir"
+msgid "Nothing bought yet."
+msgstr "Henüz bir şey satın almadı."
 
-#: todo/templates/todo/components/_repeat_fields.html
-#: team/templates/team/components/task_edit_form.html
-msgid "Repeat"
-msgstr "Tekrarla"
-
-#: todo/templates/todo/components/_repeat_fields.html
-msgid "every"
-msgstr "her"
-
-#: todo/templates/todo/components/_repeat_fields.html
-msgid "Repeat every"
-msgstr "Tekrar sıklığı"
-
-#: todo/templates/todo/components/_repeat_fields.html
-msgid "Doesn't repeat"
-msgstr "Tekrarlanmaz"
-
-#: todo/templates/todo/components/_repeat_fields.html
-msgid "week(s)"
-msgstr "hafta"
-
-#: todo/templates/todo/components/_repeat_fields.html
-msgid "month(s)"
-msgstr "ay"
-
-#: todo/templates/todo/components/_repeat_fields.html
-msgid "year(s)"
-msgstr "yıl"
-
-#: todo/templates/todo/task_detail_page.html
-#: team/templates/team_task_detail.html
 #, python-format
-msgid "Repeats: %(schedule)s"
-msgstr "Tekrar: %(schedule)s"
-
-#: erp/templates/base.html
-msgid "Delete a repeating task"
-msgstr "Tekrarlanan görevi sil"
-
-#: erp/templates/base.html
-msgid "Deleting it stops the series, unless you only skip this one."
-msgstr "Silerseniz tekrar durur; isterseniz yalnızca bu seferkini atlayın."
-
-#: erp/templates/base.html
-msgid "Skip just this one"
-msgstr "Yalnızca bunu atla"
-
-#: erp/templates/base.html
-msgid "Delete and stop repeating"
-msgstr "Sil ve tekrarı durdur"
+msgid "%(counter)s order"
+msgid_plural "%(counter)s orders"
+msgstr[0] "%(counter)s sipariş"
+msgstr[1] "%(counter)s sipariş"
 
 msgid "Shipping between countries"
 msgstr "Ülkeler arası gönderim"
@@ -16475,23 +16423,87 @@ msgstr "Kaydedildi. Web sitesi stoğu bundan sonra bu kurallara göre sunar."
 msgid "Which countries it may be sent to"
 msgstr "Hangi ülkelere gönderilebilir"
 
-msgid "Bought items"
-msgstr "Satın aldıkları"
-
-msgid "Find by name or SKU"
-msgstr "Ad veya SKU ile bul"
-
-msgid "Nothing bought yet."
-msgstr "Henüz bir şey satın almadı."
-
-#, python-format
-msgid "%(counter)s order"
-msgid_plural "%(counter)s orders"
-msgstr[0] "%(counter)s sipariş"
-msgstr[1] "%(counter)s sipariş"
-
 msgid "Show the items"
 msgstr "Ürünleri göster"
+
+#: todo/repeat.py
+msgid "Every week"
+msgid_plural "Every %(n)d weeks"
+msgstr[0] "Her hafta"
+msgstr[1] "%(n)d haftada bir"
+
+#: todo/repeat.py
+msgid "Every month"
+msgid_plural "Every %(n)d months"
+msgstr[0] "Her ay"
+msgstr[1] "%(n)d ayda bir"
+
+#: todo/repeat.py
+msgid "Every year"
+msgid_plural "Every %(n)d years"
+msgstr[0] "Her yıl"
+msgstr[1] "%(n)d yılda bir"
+
+#: todo/templates/todo/components/_repeat_fields.html
+#: team/templates/team/components/task_edit_form.html
+msgid "Repeat"
+msgstr "Tekrarla"
+
+#: todo/templates/todo/components/_repeat_fields.html
+msgid "every"
+msgstr "her"
+
+#: todo/templates/todo/components/_repeat_fields.html
+msgid "Repeat every"
+msgstr "Tekrar sıklığı"
+
+#: todo/templates/todo/components/_repeat_fields.html
+msgid "Doesn't repeat"
+msgstr "Tekrarlanmaz"
+
+#: todo/templates/todo/components/_repeat_fields.html
+msgid "week(s)"
+msgstr "hafta"
+
+#: todo/templates/todo/components/_repeat_fields.html
+msgid "month(s)"
+msgstr "ay"
+
+#: todo/templates/todo/components/_repeat_fields.html
+msgid "year(s)"
+msgstr "yıl"
+
+#: todo/templates/todo/task_detail_page.html
+#: team/templates/team_task_detail.html
+#, python-format
+msgid "Repeats: %(schedule)s"
+msgstr "Tekrar: %(schedule)s"
+
+#: erp/templates/base.html
+msgid "Delete a repeating task"
+msgstr "Tekrarlanan görevi sil"
+
+#: erp/templates/base.html
+msgid "Deleting it stops the series, unless you only skip this one."
+msgstr "Silerseniz tekrar durur; isterseniz yalnızca bu seferkini atlayın."
+
+#: erp/templates/base.html
+msgid "Skip just this one"
+msgstr "Yalnızca bunu atla"
+
+#: erp/templates/base.html
+msgid "Delete and stop repeating"
+msgstr "Sil ve tekrarı durdur"
+
+msgid "Last paid"
+msgstr "Son ödediği"
+
+#, python-format
+msgid "Another variant, %(sku)s, was bought at %(price)s"
+msgstr "Başka bir varyant, %(sku)s, %(price)s fiyatından alındı"
+
+msgid "list price"
+msgstr "liste fiyatı"
 
 msgid "Every country"
 msgstr "Her ülke"
@@ -16514,18 +16526,21 @@ msgstr "En iyi gönderdiği ülkeler"
 msgid "Optional. Buyers in these countries are offered this warehouse first, before nearer ones — for a customs union or a cheap route."
 msgstr "İsteğe bağlı. Bu ülkelerdeki alıcılara bu depo, daha yakın olanlardan önce sunulur — gümrük birliği ya da ucuz bir güzergâh için."
 
-msgid "Last paid"
-msgstr "Son ödediği"
+msgid "List price"
+msgstr "Liste fiyatı"
 
-#, python-format
-msgid "Another variant, %(sku)s, was bought at %(price)s"
-msgstr "Başka bir varyant, %(sku)s, %(price)s fiyatından alındı"
+msgid "LIST PRICE"
+msgstr "LİSTE FİYATI"
 
-msgid "list price"
-msgstr "liste fiyatı"
+msgid "List price = cost ×"
+msgstr "Liste fiyatı = maliyet ×"
 
-msgid "Order updated, but %(number)s's current account could not be updated: %(error)s"
-msgstr "Sipariş güncellendi, ancak %(number)s siparişinin cari hesabı güncellenemedi: %(error)s"
+msgid "Cost is kept on each variant; the list price is the cost times the multiplier below, rounded up to 0.05."
+msgstr "Maliyet her varyantta tutulur; liste fiyatı, maliyetin aşağıdaki çarpanla çarpımıdır ve 0,05'e yukarı yuvarlanır."
+
+msgctxt "warehouse sheet"
+msgid "List price"
+msgstr "Liste fiyatı"
 
 msgid "Delivers to"
 msgstr "Teslimat yeri"
@@ -16609,12 +16624,6 @@ msgstr "Sipariş iptal edildi — ürünleri stoğa geri döndü ve satışı ca
 
 msgid "Order marked returned — its goods went back into stock and its sale was taken back from the account."
 msgstr "Sipariş iade edildi olarak işaretlendi — ürünleri stoğa geri döndü ve satışı cari hesaptan geri alındı."
-
-msgid "Taking from"
-msgstr "Alınanlar"
-
-msgid "Put back"
-msgstr "Geri koy"
 
 #: goods sent out for work (accounting.processing), its form, pages and camera
 #, python-format
@@ -16893,41 +16902,16 @@ msgstr "Fasonda hiçbir şey yok."
 msgid "Sent today"
 msgstr "Bugün gönderildi"
 
+msgid "Taking from"
+msgstr "Alınanlar"
+
+msgid "Put back"
+msgstr "Geri koy"
+
 #: operating/warehouse_excel.py
 msgctxt "warehouse sheet"
 msgid "Away for work (m)"
 msgstr "Fasonda (m)"
-
-#: a purchase's documents (accounting.views_purchase_documents)
-msgid "Add files"
-msgstr "Dosya ekle"
-
-msgid "The supplier's invoice, delivery notes, photos of the goods. Or drop files here."
-msgstr "Tedarikçinin faturası, irsaliyeler, malların fotoğrafları. Ya da dosyaları buraya bırakın."
-
-msgid "The supplier's invoice, delivery notes, photos of the goods. They are uploaded when the purchase is saved."
-msgstr "Tedarikçinin faturası, irsaliyeler, malların fotoğrafları. Alım kaydedilince yüklenir."
-
-msgid "The upload failed. Please try again."
-msgstr "Yükleme başarısız oldu. Lütfen tekrar deneyin."
-
-msgid "The purchase was saved, but its documents were not uploaded. Add them on the purchase page."
-msgstr "Alım kaydedildi, ancak belgeleri yüklenemedi. Onları alım sayfasından ekleyin."
-
-msgid "Delete {name}?"
-msgstr "{name} silinsin mi?"
-
-msgid "uploaded when saved"
-msgstr "kaydedilince yüklenecek"
-
-msgid "No documents yet."
-msgstr "Henüz belge yok."
-
-#, python-format
-msgid "%(n)s document"
-msgid_plural "%(n)s documents"
-msgstr[0] "%(n)s belge"
-msgstr[1] "%(n)s belge"
 
 #: detaching a purchase from its order
 msgid "Detach"
@@ -16971,6 +16955,37 @@ msgstr "%(purchase)s artık %(number)s siparişinde değil."
 
 msgid "Roll(s) %(codes)s are back on the shelf."
 msgstr "%(codes)s topları rafa geri döndü."
+
+#: a purchase's documents (accounting.views_purchase_documents)
+msgid "Add files"
+msgstr "Dosya ekle"
+
+msgid "The supplier's invoice, delivery notes, photos of the goods. Or drop files here."
+msgstr "Tedarikçinin faturası, irsaliyeler, malların fotoğrafları. Ya da dosyaları buraya bırakın."
+
+msgid "The supplier's invoice, delivery notes, photos of the goods. They are uploaded when the purchase is saved."
+msgstr "Tedarikçinin faturası, irsaliyeler, malların fotoğrafları. Alım kaydedilince yüklenir."
+
+msgid "The upload failed. Please try again."
+msgstr "Yükleme başarısız oldu. Lütfen tekrar deneyin."
+
+msgid "The purchase was saved, but its documents were not uploaded. Add them on the purchase page."
+msgstr "Alım kaydedildi, ancak belgeleri yüklenemedi. Onları alım sayfasından ekleyin."
+
+msgid "Delete {name}?"
+msgstr "{name} silinsin mi?"
+
+msgid "uploaded when saved"
+msgstr "kaydedilince yüklenecek"
+
+msgid "No documents yet."
+msgstr "Henüz belge yok."
+
+#, python-format
+msgid "%(n)s document"
+msgid_plural "%(n)s documents"
+msgstr[0] "%(n)s belge"
+msgstr[1] "%(n)s belge"
 
 # Sell-down goals (operating.sell_down).
 msgid "Sell-down goal"
@@ -17277,21 +17292,32 @@ msgstr ""
 msgid "With delivery: %(symbol)s%(cost)s / %(unit)s (+%(symbol)s%(extra)s)"
 msgstr "Nakliye dahil: %(symbol)s%(cost)s / %(unit)s (+%(symbol)s%(extra)s)"
 
-#: accounting/views.py
-#, python-format
-msgid "Issued %(n)s shares to %(who)s."
-msgstr "%(who)s adına %(n)s hisse çıkarıldı."
+msgid "This customer already has an order that has not shipped yet:"
+msgstr "Bu müşterinin henüz gönderilmemiş bir siparişi var:"
 
-#: accounting/services_shares.py
-#, python-format
-msgid ""
-"Saving issues shares to the contributor at %(price)s %(code)s a share (the "
-"price of the issue of %(date)s): the contribution's value divided by that, "
-"rounded to a whole share."
-msgstr ""
-"Kaydedince katkıyı yapana hisse başına %(price)s %(code)s fiyatla "
-"(%(date)s tarihli ihracın fiyatı) hisse çıkarılır: katkının değeri bu "
-"fiyata bölünür, tam hisseye yuvarlanır."
+msgid "This customer already has orders that have not shipped yet:"
+msgstr "Bu müşterinin henüz gönderilmemiş siparişleri var:"
+
+msgid "line(s)"
+msgstr "kalem"
+
+msgid "Add to this order"
+msgstr "Bu siparişe ekle"
+
+msgid "Start a new order"
+msgstr "Yeni sipariş başlat"
+
+msgid "The products picked here are not carried over — add them again on that order. Open it?"
+msgstr "Burada seçilen ürünler aktarılmaz — onları o siparişe yeniden ekleyin. Açılsın mı?"
+
+msgid "Saving adds these items to order {number}; receiving reserves them for it. Every item needs the price the customer is charged."
+msgstr "Kaydetmek bu kalemleri {number} siparişine ekler; mal kabul onları bu siparişe ayırır. Her kalemin müşteriye uygulanan fiyatı olmalı."
+
+msgid "Buy for this order"
+msgstr "Bu sipariş için al"
+
+msgid "Buying for this order"
+msgstr "Bu sipariş için alınıyor"
 
 #: erp/templates/components/attachment_folders.html
 msgid "Folder name"
@@ -17365,6 +17391,22 @@ msgstr "{n} seçili"
 #: erp/templates/components/attachment_folders.html
 msgid "Select the files in this folder"
 msgstr "Bu klasördeki dosyaları seç"
+
+#: accounting/views.py
+#, python-format
+msgid "Issued %(n)s shares to %(who)s."
+msgstr "%(who)s adına %(n)s hisse çıkarıldı."
+
+#: accounting/services_shares.py
+#, python-format
+msgid ""
+"Saving issues shares to the contributor at %(price)s %(code)s a share (the "
+"price of the issue of %(date)s): the contribution's value divided by that, "
+"rounded to a whole share."
+msgstr ""
+"Kaydedince katkıyı yapana hisse başına %(price)s %(code)s fiyatla "
+"(%(date)s tarihli ihracın fiyatı) hisse çıkarılır: katkının değeri bu "
+"fiyata bölünür, tam hisseye yuvarlanır."
 
 #: erp/templates/components/attachment_folders.html
 msgid "{n} files"
@@ -17663,6 +17705,12 @@ msgid "Show all %(count)s order"
 msgid_plural "Show all %(count)s orders"
 msgstr[0] "%(count)s siparişin tümünü göster"
 msgstr[1] "%(count)s siparişin tümünü göster"
+
+msgid "Last from this supplier:"
+msgstr "Bu tedarikçiden son alış:"
+
+msgid "Last sold to this customer:"
+msgstr "Bu müşteriye son satış:"
 
 #: todo/templates/todo/components/task_edit_modal.html
 msgid "Delete this task?"

@@ -2,7 +2,7 @@
 every product photo a tidy name.
 
 Every upload is made light on the way in (erp/image_optimizer.py, WEB:
-AVIF, 1500 px, 300 KB). Photos brought in before that — the March 2026
+AVIF, 2000 px, 350 KB). Photos brought in before that — the March 2026
 import — were stored as they came, PNGs and camera JPEGs of several MB
 among them. This shrinks them the same way. A photo that is light already
 but badly named ("Generated Image (1).png", "dh6rrtykbtcszpogsmme.avif") is

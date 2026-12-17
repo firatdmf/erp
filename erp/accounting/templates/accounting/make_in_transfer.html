@@ -151,7 +151,7 @@
   }
   .tf-pick-empty, .tf-pick-more { padding: 9px 10px; font: 500 12.5px var(--font-sans); color: var(--gray-500); }
   .tf-pick-chip {
-    display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px 0 12px;
+    display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 3px 8px 3px 12px;
     border: 1px solid #BFE0DB; background: #EFF6F5; border-radius: 8px;
     font: 700 13px var(--font-sans); color: #0B5F60;
   }
@@ -543,7 +543,7 @@
     var chip = document.createElement('div');
     chip.className = 'tf-pick-chip';
     chip.hidden = true;
-    chip.innerHTML = '<span class="nm"></span>' +
+    chip.innerHTML = '<span class="nm rec-label"></span>' +
                      '<button type="button" class="tf-pick-clear" title="' +
                      esc("{% trans 'Change' %}") + '"></button>';
 
@@ -610,7 +610,9 @@
       input.hidden = picked;
       results.hidden = true;
       if (picked) {
-        chip.querySelector('.nm').textContent = opt.textContent.trim();
+        // The name, and under it the country line the server made.
+        chip.querySelector('.nm').innerHTML =
+          esc(opt.textContent.trim()) + (opt.getAttribute('data-country-line') || '');
       } else {
         input.value = '';
       }

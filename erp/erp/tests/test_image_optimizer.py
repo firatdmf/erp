@@ -15,7 +15,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
 from PIL import Image
 
-from erp.image_optimizer import DOCUMENT, PRINT, WEB, OptimizedImage, optimize_image
+from erp.image_optimizer import DOCUMENT, PRINT, WEB, OptimizedImage, optimize_image, parse_crop
 
 
 def _image_file(name, fmt, size=(3000, 4000), content_type="image/png", exif=None, mode="RGB"):
@@ -29,6 +29,15 @@ def _image_file(name, fmt, size=(3000, 4000), content_type="image/png", exif=Non
 def _noise_jpeg(name, size):
     buf = io.BytesIO()
     Image.effect_noise(size, 64).convert("RGB").save(buf, format="JPEG", quality=98)
+    return SimpleUploadedFile(name, buf.getvalue(), content_type="image/jpeg")
+
+
+def _photo_jpeg(name, size):
+    """Like a photo: texture softened, not noise from pixel to pixel."""
+    from PIL import ImageFilter
+    buf = io.BytesIO()
+    Image.effect_noise(size, 64).filter(ImageFilter.GaussianBlur(3)).convert("RGB").save(
+        buf, format="JPEG", quality=98)
     return SimpleUploadedFile(name, buf.getvalue(), content_type="image/jpeg")
 
 
@@ -101,11 +110,89 @@ class DocumentPhotosBecomeJpegs(SimpleTestCase):
         self.assertIsNone(optimize_image(gif, DOCUMENT))
 
 
+def _words_read(as_it_stands, turned_90, turned_180, turned_270):
+    """Tesseract's read at each turn (the three turns are read at once, so
+    in no fixed order)."""
+    words = {0: as_it_stands, 90: turned_90, 180: turned_180, 270: turned_270}
+    return patch("erp.image_optimizer._words_after_turn",
+                 side_effect=lambda sample, turn: words[turn])
+
+
+class DocumentPhotosAreTurnedByTheirText(SimpleTestCase):
+    """A slip photographed sideways with no EXIF tag (lost on the way, or
+    the phone held one way and saving another) is turned to read upright.
+    Tesseract is mocked: what is tested is the choice of turn."""
+
+    def _light_jpeg(self, size=(900, 1600)):
+        # Within the long edge and light: would otherwise be kept as it came.
+        return _image_file("slip.jpg", "JPEG", size=size, content_type="image/jpeg")
+
+    def test_a_sideways_slip_is_turned(self):
+        slip = self._light_jpeg()
+        with _words_read(4, 30, 0, 4):
+            out = optimize_image(slip, DOCUMENT)
+        self.assertIsInstance(out, OptimizedImage)
+        self.assertEqual(_open(out).size, (1600, 900))
+
+    def test_the_turn_is_the_one_that_reads(self):
+        # Turned 90° counter-clockwise: the white corner pixel moves to
+        # where the turn puts it.
+        img = Image.new("RGB", (200, 100), "black")
+        img.putpixel((0, 0), (255, 255, 255))
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=100)
+        with _words_read(0, 40, 0, 0):
+            out = _open(optimize_image(buf.getvalue(), DOCUMENT))
+        self.assertEqual(out.size, (100, 200))
+        self.assertGreater(out.convert("L").getpixel((0, 199)), 128)
+
+    def test_an_upright_slip_is_kept_as_it_came(self):
+        slip = self._light_jpeg()
+        with _words_read(15, 0, 4, 0):
+            self.assertIs(optimize_image(slip, DOCUMENT), slip)
+
+    def test_a_slip_that_reads_clearly_is_read_once(self):
+        slip = self._light_jpeg()
+        with _words_read(75, 0, 11, 0) as read:
+            self.assertIs(optimize_image(slip, DOCUMENT), slip)
+        self.assertEqual([c.args[1] for c in read.call_args_list], [0])
+
+    def test_too_little_text_to_tell_leaves_it_as_it_came(self):
+        slip = self._light_jpeg()
+        with _words_read(0, 5, 0, 0):
+            self.assertIs(optimize_image(slip, DOCUMENT), slip)
+
+    def test_a_close_call_leaves_it_as_it_came(self):
+        slip = self._light_jpeg()
+        with _words_read(10, 18, 0, 0):
+            self.assertIs(optimize_image(slip, DOCUMENT), slip)
+
+    def test_without_tesseract_nothing_is_turned(self):
+        slip = self._light_jpeg()
+        with patch("shutil.which", return_value=None):
+            self.assertIs(optimize_image(slip, DOCUMENT), slip)
+
+    def test_text_is_read_off_the_exif_upright_photo(self):
+        photo = _image_file("side.jpg", "JPEG", size=(1200, 900),
+                            content_type="image/jpeg", exif=_sideways_exif())
+        with _words_read(30, 0, 0, 0):
+            self.assertEqual(_open(optimize_image(photo, DOCUMENT)).size, (900, 1200))
+
+    def test_web_and_print_photos_are_not_read(self):
+        with patch("erp.image_optimizer._words_after_turn") as read:
+            optimize_image(self._light_jpeg(), WEB)
+            optimize_image(self._light_jpeg(), PRINT)
+        read.assert_not_called()
+
+
 class WebPhotosBecomeLightAvifs(SimpleTestCase):
-    def test_a_phone_photo_becomes_an_avif_within_the_edge_and_target(self):
+    def test_a_phone_photo_becomes_an_avif_within_the_edge(self):
         avif = optimize_image(_noise_jpeg("sofa.jpg", (4000, 3000)), WEB)
         self.assertEqual((avif.name, avif.content_type), ("sofa.avif", "image/avif"))
-        self.assertEqual(_open(avif).size, (1500, 1125))
+        self.assertEqual(_open(avif).size, (2000, 1500))
+
+    def test_a_photo_fits_the_target(self):
+        avif = optimize_image(_photo_jpeg("sofa.jpg", (4000, 3000)), WEB)
         self.assertLessEqual(avif.size, WEB.target_kb * 1024)
 
     def test_transparency_is_kept(self):
@@ -127,3 +214,45 @@ class PrintPhotosForTheCatalog(SimpleTestCase):
         out = optimize_image(raw, PRINT)
         self.assertEqual(out.content_type, "image/png")
         self.assertEqual(_open(out).mode, "RGBA")
+
+
+class CroppingToASquare(SimpleTestCase):
+    """The square a person picked on the product page (square_crop.js)."""
+
+    def _halves(self):
+        # Left half red, right half blue, 400 x 200.
+        img = Image.new("RGB", (400, 200), "red")
+        img.paste(Image.new("RGB", (200, 200), "blue"), (200, 0))
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        return SimpleUploadedFile("curtain.png", buf.getvalue(), content_type="image/png")
+
+    def test_the_picked_square_is_what_is_kept(self):
+        avif = optimize_image(self._halves(), WEB, crop=(0.5, 0.0, 0.5, 1.0))
+        out = _open(avif).convert("RGB")
+        self.assertEqual(out.size, (200, 200))
+        r, g, b = out.getpixel((100, 100))
+        self.assertGreater(b, 200)
+        self.assertLess(r, 60)
+
+    def test_it_is_cut_from_the_upright_photo(self):
+        # Stored 200 x 400 on its side; upright it is 400 x 200.
+        img = Image.new("RGB", (200, 400), "green")
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", exif=_sideways_exif())
+        photo = SimpleUploadedFile("phone.jpg", buf.getvalue(), content_type="image/jpeg")
+        avif = optimize_image(photo, WEB, crop=(0.25, 0.0, 0.5, 1.0))
+        self.assertEqual(_open(avif).size, (200, 200))
+
+    def test_a_light_avif_is_still_cut(self):
+        light = optimize_image(self._halves(), WEB)
+        light.name = "curtain.avif"
+        cut = optimize_image(light, WEB, crop=(0.0, 0.0, 0.5, 1.0))
+        self.assertIsInstance(cut, OptimizedImage)
+        self.assertEqual(_open(cut).size, (200, 200))
+
+    def test_reading_what_the_page_sends(self):
+        self.assertEqual(parse_crop("0.25,0,0.5,1"), (0.25, 0.0, 0.5, 1.0))
+        self.assertEqual(parse_crop("0,0,1.0000001,1"), (0.0, 0.0, 1.0, 1.0))  # rounding
+        for nonsense in (None, "", "a,b,c,d", "0,0,1", "0.6,0,0.5,1", "0,0,0,1", "-0.1,0,0.5,1"):
+            self.assertIsNone(parse_crop(nonsense), nonsense)

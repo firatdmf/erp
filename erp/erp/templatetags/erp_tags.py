@@ -540,11 +540,12 @@ def _readable_sections(sections):
 
 
 @register.filter
-def sales_rep_price(cost):
-    """`{{ cost|sales_rep_price }}` — what a sales rep sees in place of a
-    cost. Derived on every render; see erp.roles.sales_rep_price."""
+def sales_rep_price(cost, product):
+    """`{{ cost|sales_rep_price:product }}` — what a sales rep sees in place
+    of a cost: its list price under that catalog product's multiplier.
+    Derived on every render; see erp.roles.sales_rep_price."""
     from erp.roles import sales_rep_price as _price
     try:
-        return _price(cost)
+        return _price(cost, product)
     except Exception:
         return None

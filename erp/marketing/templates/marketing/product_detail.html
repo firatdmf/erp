@@ -120,7 +120,7 @@
           {% if product.variants.all|length == 1 %}
           {# A single item: its one variant's price. Several are listed below. #}
           <div class="info-item">
-            <span class="label">{% trans "Price" %}</span>
+            <span class="label">{% trans "List price" %}</span>
             <span class="value price">${{ product.from_price|default:"0.00" }}</span>
           </div>
           {% endif %}
@@ -314,7 +314,7 @@
             <th>{% trans "Image" %}</th>
             <th>{% trans "SKU" %}</th>
             <th>{% trans "Attributes" %}</th>
-            <th>{% trans "Price" %}</th>
+            <th>{% trans "List price" %}</th>
             <th>{% trans "In stock" %}</th>
             <th>{% trans "Barcode" %}</th>
             <th>{% trans "Status" %}</th>

@@ -199,6 +199,23 @@ class CombinedWarehouseSaysWhichShelf(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn('colspan="7"', resp.content.decode())
 
+    def test_the_movements_page_lists_the_members_movements(self):
+        """The combined warehouse owns no products, so its ledger is its
+        members' — each linked under its own warehouse and named by it."""
+        from operating.models import StockMovement
+        wp = self._stock(self.factory, "A")
+        roll = wp.stock_items.get()
+        StockMovement.objects.create(product=wp, stock_item=roll, movement_type="in",
+                                     quantity=Decimal("50"), reason="Received")
+        html = self.client.get(reverse(
+            "operating:warehouse_movements", args=[self.combined.pk])).content.decode()
+        self.assertIn(reverse("operating:warehouse_product_detail",
+                              args=[self.factory.pk, wp.pk]), html)
+        self.assertIn("Laleli Fabrika</span>", html)
+        self.assertIn(f'<option value="{wp.pk}"', html)
+        # The stock item is named in the reader's language, not as "top".
+        self.assertIn(f">roll #{roll.pk} · BC-A<", html)
+
 
 class TheListDoesNotJoinTheStockItems(TestCase):
     """The stock-item COUNT on each row must not be a join.

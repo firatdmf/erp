@@ -159,6 +159,11 @@
     font: 500 11.5px var(--font-mono); color: var(--gray-500);
     display: block; margin-top: 2px;
   }
+  /* Combined warehouse: the member the movement happened in. */
+  .prod-wh {
+    font: 600 11px var(--font-sans); color: #5B21B6;
+    display: block; margin-top: 2px;
+  }
 
   .reason-cell {
     color: var(--gray-700); font: 500 12.5px var(--font-sans);
@@ -490,14 +495,18 @@
             </span>
           </td>
           <td class="prod-cell">
-            <a class="prod-name" href="{% url 'operating:warehouse_product_detail' warehouse.pk m.product.pk %}">
+            {% comment %}The product's OWN warehouse in the link: on a combined
+            warehouse the rows come from its members, and the combined pk
+            would 404.{% endcomment %}
+            <a class="prod-name" href="{% url 'operating:warehouse_product_detail' m.product.warehouse_id m.product.pk %}">
               {{ m.product.name }}
             </a>
             {% if m.product.sku %}<span class="prod-sku">{{ m.product.sku }}</span>{% endif %}
+            {% if warehouse.is_combined %}<span class="prod-wh"><i class="fa fa-warehouse"></i> {{ m.product.warehouse.name }}</span>{% endif %}
           </td>
           <td class="reason-cell">
             {{ m.reason_display|default:"—" }}
-            {% if m.stock_item %}<span class="roll-tag">top #{{ m.stock_item.pk }}{% if m.stock_item.barcode %} · {{ m.stock_item.barcode }}{% endif %}</span>{% endif %}
+            {% if m.stock_item %}<span class="roll-tag">{{ m.product.item_noun }} #{{ m.stock_item.pk }}{% if m.stock_item.barcode %} · {{ m.stock_item.barcode }}{% endif %}</span>{% endif %}
             {% if m.reference %}
               {% if m.order_pk %}
                 <a class="ref" href="{% url 'operating:order_detail' m.order_pk %}" title="{% trans 'Open order' %}">

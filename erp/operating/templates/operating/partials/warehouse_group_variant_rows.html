@@ -61,13 +61,15 @@ variant's rolls, the SKU pill opens the product.{% endcomment %}
   {% comment %}Weighted average of the stock on the floor, matching the flat
   list — not the SKU's last-purchase price.{% endcomment %}
   {% if is_sales_rep %}
-  {# A sales rep sees the price derived from the cost, and no Total. #}
-  <td class="num" data-label="{% trans 'Price' %}">
-    {% if p.avg_cost %}
-      <span class="mono">{{ p.warehouse|book_sign }}{{ p.avg_cost|sales_rep_price|floatformat:"2g" }}</span>
-    {% elif p.last_cost %}
-      <span class="mono" style="color:#9AA5B1;" title="{% trans "Last cost — none in stock" %}">{{ p.warehouse|book_sign }}{{ p.last_cost|sales_rep_price|floatformat:"2g" }}</span>
+  {# A sales rep sees the list price worked out from the cost, and no Total. #}
+  <td class="num" data-label="{% trans 'List price' %}">
+    {% with avg=p.avg_cost|sales_rep_price:p.catalog_product last=p.last_cost|sales_rep_price:p.catalog_product %}
+    {% if p.avg_cost and avg is not None %}
+      <span class="mono">{{ p.warehouse|book_sign }}{{ avg|floatformat:"2g" }}</span>
+    {% elif not p.avg_cost and last is not None %}
+      <span class="mono" style="color:#9AA5B1;" title="{% trans "Last cost — none in stock" %}">{{ p.warehouse|book_sign }}{{ last|floatformat:"2g" }}</span>
     {% else %}<span style="color:#C5CCD3;">—</span>{% endif %}
+    {% endwith %}
   </td>
   {% else %}
   <td class="num" data-label="{% trans 'Unit cost' %}"

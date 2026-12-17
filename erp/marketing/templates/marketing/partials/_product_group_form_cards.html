@@ -47,7 +47,7 @@ attribute a preset can pick from).
 <div class="pgd-card">
   <div class="pgd-card-title"><i data-lucide="percent"></i>{% trans "Pricing" %}</div>
   <div class="pgd-field">
-    <label for="pgdMultiplier">{% trans "Price = cost ×" %}</label>
+    <label for="pgdMultiplier">{% trans "List price = cost ×" %}</label>
     {# Required: the group's multiplier is where every price in it comes from. #}
     <input class="pgd-input" name="price_multiplier" id="pgdMultiplier" type="text" maxlength="40"
            value="{{ group.price_multiplier|default:'' }}" placeholder="4/3" autocomplete="off" required

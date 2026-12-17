@@ -2225,6 +2225,18 @@ async function handleImageUpload(event) {
 
     // Process each file
     for (const file of validFiles) {
+        // A photo that isn't square is framed by a person first (square_crop.js).
+        let crop = null;
+        if (window.askSquareCrop) {
+            const answer = await window.askSquareCrop(file);
+            if (answer.skip) {
+                doneCount++;
+                if (typeof window.updateTrackerProgress === 'function') window.updateTrackerProgress(doneCount, validFiles.length);
+                continue;
+            }
+            crop = answer.crop || null;
+        }
+
         // Add row to floating tracker
         let trackerRow = null;
         if (typeof window.addTrackerRow === 'function') {
@@ -2246,6 +2258,7 @@ async function handleImageUpload(event) {
         try {
             const formData = new FormData();
             formData.append('file', file);
+            if (crop) formData.append('crop', crop);  // "left,top,width,height", cut on the server
 
             let data;
             if (isCreateMode) {

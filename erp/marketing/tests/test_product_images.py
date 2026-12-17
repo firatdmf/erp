@@ -108,6 +108,20 @@ class Uploading(TestCase):
         self._upload()
         self.assertIs(upload.call_args.kwargs["purge"], False)
 
+    def test_the_picked_square_reaches_the_optimizer(self, upload, optimize):
+        self._upload(crop="0.25,0,0.5,1")
+        self.assertEqual(optimize.call_args.kwargs["crop"], (0.25, 0.0, 0.5, 1.0))
+
+    def test_nonsense_for_a_square_is_ignored(self, upload, optimize):
+        self._upload(crop="everything")
+        self.assertIsNone(optimize.call_args.kwargs["crop"])
+
+    def test_an_avif_goes_through_the_optimizer_too(self, upload, optimize):
+        self.client.post("/marketing/api/instant_upload_file/", {
+            "file": SimpleUploadedFile("big.avif", b"avif", content_type="image/avif"),
+            "product_id": self.product.pk})
+        optimize.assert_called_once()
+
 
 @override_settings(BUNNY_CDN_URL=CDN)
 @patch("marketing.utils.bunny_storage.upload_to_bunny", side_effect=lambda content, path, **kw: url(path))

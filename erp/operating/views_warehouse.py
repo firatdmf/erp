@@ -2041,7 +2041,7 @@ class WarehouseDetail(View):
             # The variant's values print under each name, worded for the
             # reader (see the row template) — fetched with the page.
             flat = (WarehouseProduct.with_stock_costs(base_qs)
-                    .select_related('catalog_variant__product')
+                    .select_related('catalog_variant__product__category')
                     .prefetch_related('catalog_variant__product_variant_attribute_values__product_variant_attribute',
                                       variant_photos_prefetch())
                     .annotate(base=base_expr,
@@ -2176,7 +2176,25 @@ class WarehouseDetail(View):
             _roll_counts = {}
             _reserved_by_base = {}
             _locations_by_base = {}
+            _product_by_base = {}
             if _bases:
+                # The one catalog product each group is, for the list price
+                # a sales rep sees in place of its cost (erp.roles.
+                # sales_rep_price). A group whose rows name several products,
+                # or none, has none, and shows no price.
+                from marketing.models import Product as _CatalogProduct
+                _ids_by_base = {}
+                for _row in (base_qs.annotate(base=base_expr)
+                             .filter(base__in=_bases, catalog_variant__isnull=False)
+                             .values("base", "catalog_variant__product_id")
+                             .distinct().order_by()):
+                    _ids_by_base.setdefault(_row["base"], set()).add(
+                        _row["catalog_variant__product_id"])
+                _single = {b: next(iter(ids)) for b, ids in _ids_by_base.items() if len(ids) == 1}
+                _catalog = (_CatalogProduct.objects.select_related("category")
+                            .in_bulk(set(_single.values())))
+                _product_by_base = {b: _catalog.get(pid) for b, pid in _single.items()}
+
                 _rc = (base_qs.annotate(base=base_expr)
                        .filter(base__in=_bases).values("base")
                        .annotate(rc=Count("stock_items", filter=~Q(stock_items__status='consumed'))))
@@ -2228,6 +2246,7 @@ class WarehouseDetail(View):
                 "total_usd": g["_base_value"] if mixed else g["total_usd"],
                 "avg_cost_usd": g["_base_avg"] if mixed else g["avg_cost"],
                 "last_cost_usd": g["_base_last"] if mixed else g["group_last_cost"],
+                "product": _product_by_base.get(g["base"]),
                 "locations": _locations_by_base.get(g["base"], []),
                 "is_catalog": (g.get("linked") or 0) > 0,
             } for g in page.object_list]
@@ -2559,7 +2578,7 @@ def warehouse_group_variants(request, pk):
     CAP = 400
     qs = (WarehouseProduct.with_stock_costs(
               WarehouseProduct.objects.filter(warehouse_id__in=warehouse.scope_ids()))
-          .select_related("catalog_variant__product",
+          .select_related("catalog_variant__product__category",
                           "warehouse__accounting_book__base_currency")
           .prefetch_related("catalog_variant__product_variant_attribute_values__product_variant_attribute",
                             variant_photos_prefetch())
@@ -3412,6 +3431,104 @@ def catalog_product_variants(request, pk, product_id):
     return JsonResponse({"results": results, "product": _product_facts(product, invoice)})
 
 
+def _customer_account_in_book(book_id, customer_type, customer_pk, personally=False):
+    """(account, contact's company) for the customer a form picked: the
+    account in `book_id` their order is raised against — the company's,
+    else the contact's (the contact's own when `personally`), the choice
+    get_or_create_current_account_for_order makes. The account is None
+    while they have none there yet. None when the customer isn't found."""
+    from accounting.models_accounts import CurrentAccount
+    from crm.models import Company, Contact
+
+    if not str(customer_pk or "").isdigit():
+        return None
+    contacts_company = None
+    if customer_type == "company":
+        contact, company = None, Company.objects.filter(pk=int(customer_pk)).first()
+    else:
+        contact = Contact.objects.filter(pk=int(customer_pk)).first()
+        contacts_company = getattr(contact, "company", None) if contact else None
+        company = None if personally else contacts_company
+    if contact is None and company is None:
+        return None
+    accounts = (CurrentAccount.objects.filter(book_id=book_id)
+                .select_related("default_currency"))
+    account = (accounts.filter(company=company) if company else
+               accounts.filter(contact=contact)).first()
+    return account, contacts_company
+
+
+def customer_open_orders(book_id, customer_type, customer_pk, personally=False):
+    """The orders not yet shipped (or cancelled) on the account a new order
+    for this customer would be raised against in `book_id` — what the order
+    form and a purchase bought for a customer offer to add to instead of
+    starting another order. Each says its status, so whoever is typing
+    decides whether one already in packaging should take more."""
+    from .models import Order
+    from .order_purchases import _CLOSED_STATUSES
+    from .split_orders import label_split_rows
+
+    found = _customer_account_in_book(book_id, customer_type, customer_pk, personally)
+    if found is None or found[0] is None:
+        return []
+    orders = list(Order.objects.filter(current_account=found[0])
+                  .exclude(status__in=_CLOSED_STATUSES)
+                  .select_related("currency", "contact", "company")
+                  .prefetch_related("items", "adjustments")
+                  .order_by("created_at"))
+    label_split_rows(orders)
+    rows = []
+    for order in orders:
+        symbol = (order.currency.symbol or order.currency.code) if order.currency_id else ""
+        # A split order is named and summed as the one order it is on screen.
+        total = getattr(order, "combined_total", None)
+        if total is None:
+            total = order.total_value()
+        rows.append({
+            "pk": order.pk,
+            "number": getattr(order, "combined_number", None) or order.order_number or str(order.pk),
+            "status": order.status,
+            "status_label": str(order.get_status_display()),
+            "date": order.order_date.strftime("%d.%m.%Y") if order.order_date else "",
+            "lines": len(order.items.all()),
+            "total": f"{symbol}{total:,.2f}",
+            "customer": str(order.get_client() or ""),
+            "url": reverse("operating:order_detail", args=[order.pk]),
+            "edit_url": reverse("operating:edit_order", args=[order.pk]),
+        })
+    return rows
+
+
+@login_required
+def customer_open_orders_view(request):
+    """`customer_open_orders` for the order form: ?book=&type=&pk=, and
+    &personally=1 when the form says to charge the contact personally."""
+    from accounting.models import Book
+    from accounting.services_accounts import member_can_use_book
+
+    book = Book.objects.filter(pk=request.GET.get("book") or 0).first() \
+        if str(request.GET.get("book") or "").isdigit() else None
+    if book is None or not member_can_use_book(getattr(request.user, "member", None), book):
+        return JsonResponse({"orders": []})
+    return JsonResponse({"orders": customer_open_orders(
+        book.pk, request.GET.get("type"), request.GET.get("pk"),
+        personally=request.GET.get("personally") == "1")})
+
+
+@login_required
+def warehouse_customer_open_orders(request, pk):
+    """`customer_open_orders` for a purchase bought for a customer: its
+    order is in the receiving warehouse's book."""
+    from accounting.services_accounts import member_can_use_book
+
+    warehouse = get_object_or_404(Warehouse.objects.select_related("accounting_book"), pk=pk)
+    book = warehouse.accounting_book
+    if book is None or not member_can_use_book(getattr(request.user, "member", None), book):
+        return JsonResponse({"orders": []})
+    return JsonResponse({"orders": customer_open_orders(
+        book.pk, request.GET.get("type"), request.GET.get("pk"))})
+
+
 def customer_currency_facts(book_id, customer_type, customer_pk, personally=False):
     """What a customer's order in this book is priced in.
 
@@ -3429,27 +3546,13 @@ def customer_currency_facts(book_id, customer_type, customer_pk, personally=Fals
     a customer is billed in.
     """
     from django.conf import settings as _s
-    from accounting.models_accounts import CurrentAccount
     from accounting.models import Book
     from accounting.services_accounts import new_customer_currency
-    from crm.models import Company, Contact
 
-    if not str(customer_pk or "").isdigit():
+    found = _customer_account_in_book(book_id, customer_type, customer_pk, personally)
+    if found is None:
         return None
-    contacts_company = None
-    if customer_type == "company":
-        contact, company = None, Company.objects.filter(pk=int(customer_pk)).first()
-    else:
-        contact = Contact.objects.filter(pk=int(customer_pk)).first()
-        contacts_company = getattr(contact, "company", None) if contact else None
-        company = None if personally else contacts_company
-    if contact is None and company is None:
-        return None
-
-    accounts = (CurrentAccount.objects.filter(book_id=book_id)
-                .select_related("default_currency"))
-    account = (accounts.filter(company=company) if company else
-               accounts.filter(contact=contact)).first()
+    account, contacts_company = found
     # No account in this book yet: it will be opened in the currency the
     # book opens customers in, so that is what the prices are in.
     currency = (account.default_currency if account and account.default_currency_id
@@ -3491,6 +3594,57 @@ def warehouse_customer_currency(request, pk):
     if facts is None:
         return JsonResponse({"error": "not found"}, status=404)
     return JsonResponse(facts)
+
+
+def customer_last_prices(account):
+    """What `account` was last charged for each variant, from its orders:
+    {variant SKU, upper-cased: {price, currency, date, order}}. The latest
+    order wins; a cancelled order sold nothing, so it doesn't count."""
+    from .models import OrderItem
+
+    if account is None:
+        return {}
+    rows = (OrderItem.objects
+            .filter(order__current_account=account)
+            .exclude(order__status="cancelled")
+            .order_by("-order__order_date", "-order_id", "-pk")
+            .values_list("product_variant__variant_sku", "price", "order__currency__code",
+                         "order__order_date", "order__order_number", "order_id"))
+    prices = {}
+    for sku, price, currency, on, number, order_id in rows:
+        key = (sku or "").strip().upper()
+        if key and key not in prices:
+            prices[key] = {
+                "price": float(price),
+                "currency": currency or "",
+                "date": on.strftime("%d.%m.%Y") if on else "",
+                "order": number or str(order_id),
+            }
+    return prices
+
+
+@login_required
+def warehouse_customer_last_prices(request, pk):
+    """`customer_last_prices` for a purchase bought for a customer, shown
+    under each row's sale price. The customer is the one picked (?type=&pk=)
+    or the order's the purchase is for (?order=), on its account in the
+    receiving warehouse's book."""
+    from accounting.services_accounts import member_can_use_book
+    from .models import Order
+
+    warehouse = get_object_or_404(Warehouse.objects.select_related("accounting_book"), pk=pk)
+    book = warehouse.accounting_book
+    if book is None or not member_can_use_book(getattr(request.user, "member", None), book):
+        return JsonResponse({"prices": {}})
+    order_id = request.GET.get("order") or ""
+    if order_id.isdigit():
+        order = (Order.objects.filter(pk=int(order_id), current_account__book=book)
+                 .select_related("current_account").first())
+        account = order.current_account if order else None
+    else:
+        found = _customer_account_in_book(book.pk, request.GET.get("type"), request.GET.get("pk"))
+        account = found[0] if found else None
+    return JsonResponse({"prices": customer_last_prices(account)})
 
 
 @login_required
@@ -7677,11 +7831,14 @@ class WarehouseMovements(View):
         from django.db.models import Q as _Q
         from datetime import datetime as _dt
         warehouse = get_object_or_404(Warehouse, pk=warehouse_pk)
+        # A combined (ortak) warehouse owns no products: its ledger is its
+        # members' movements, as its product list is their rows.
+        scope_ids = warehouse.scope_ids()
 
         qs = (
             StockMovement.objects
-            .filter(product__warehouse=warehouse)
-            .select_related("product", "stock_item", "created_by",
+            .filter(product__warehouse_id__in=scope_ids)
+            .select_related("product", "product__warehouse", "stock_item", "created_by",
                             "product__catalog_variant__product")
         )
 
@@ -7771,7 +7928,7 @@ class WarehouseMovements(View):
             page = paginator.page(1)
 
         # Product dropdown options
-        products = WarehouseProduct.objects.filter(warehouse=warehouse).order_by("name").values("id", "name", "sku")
+        products = WarehouseProduct.objects.filter(warehouse_id__in=scope_ids).order_by("name").values("id", "name", "sku")
 
         # Preserve filter querystring for pagination links (without page key)
         qd = request.GET.copy()

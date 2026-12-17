@@ -1333,6 +1333,18 @@ async function uploadFiles(files) {
   let doneCount = 0;
 
   for (const file of filesToUpload) {
+    // A photo that isn't square is framed by a person first (square_crop.js).
+    let crop = null;
+    if (window.askSquareCrop) {
+      const answer = await window.askSquareCrop(file);
+      if (answer.skip) {
+        doneCount++;
+        updateTrackerProgress(doneCount, filesToUpload.length);
+        continue;
+      }
+      crop = answer.crop || null;
+    }
+
     // Add row to tracker
     const trackerRow = addTrackerRow(file);
 
@@ -1341,7 +1353,7 @@ async function uploadFiles(files) {
     grid.appendChild(placeholder);
 
     // Upload
-    const uploadedFile = await uploadSingleFile(file, productId, placeholder, variantId);
+    const uploadedFile = await uploadSingleFile(file, productId, placeholder, variantId, crop);
 
     doneCount++;
 
@@ -1395,7 +1407,7 @@ function createUploadPlaceholder(file) {
 }
 
 // Upload single file
-async function uploadSingleFile(file, productId, placeholder, variantId = null) {
+async function uploadSingleFile(file, productId, placeholder, variantId = null, crop = null) {
   const progressBar = placeholder.querySelector('.fm-progress-bar');
   const progressText = placeholder.querySelector('.fm-progress-text');
 
@@ -1406,6 +1418,7 @@ async function uploadSingleFile(file, productId, placeholder, variantId = null) 
 
   const formData = new FormData();
   formData.append('file', file);
+  if (crop) formData.append('crop', crop);  // "left,top,width,height", cut on the server
 
   // Check if product creation mode (productId === 'temp')
   const isCreateMode = (productId === 'temp' || productId === null || productId === 'null');

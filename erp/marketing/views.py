@@ -39,7 +39,7 @@ from .attributes import normalize_attribute_name, normalize_attribute_value
 from .utils.bunny_storage import upload_to_bunny, delete_from_bunny
 from .signals import cdn_url_in_use
 
-from erp.image_optimizer import WEB, OptimizedImage, optimize_image
+from erp.image_optimizer import WEB, OptimizedImage, optimize_image, parse_crop
 import os
 from types import SimpleNamespace
 from . import product_images, product_translation
@@ -48,7 +48,7 @@ from django.utils.translation import gettext as _gettext
 from erp.storefront import answers_in_storefront_language
 
 
-def smart_upload(file, folder, resource_type="image", product=None):
+def smart_upload(file, folder, resource_type="image", product=None, crop=None):
     """
     Upload file to Bunny CDN. Automatically converts images to AVIF before uploading.
 
@@ -59,22 +59,25 @@ def smart_upload(file, folder, resource_type="image", product=None):
         product: a product's photo is stored under a fresh name of its own
             (product_images.new_file_name); anything else keeps the name
             it came with
+        crop: the part of the photo to keep (image_optimizer.parse_crop),
+            cut in the same encode
 
     Returns: URL of the uploaded file
     """
     # ── AVIF Conversion (images only) ────────────────────────────────────
+    # An AVIF goes through too: one can come at full size (a 2.5 MB AVIF
+    # did), and one already light is handed back as it came.
     if resource_type == 'image':
         original_name = getattr(file, 'name', '') or ''
-        if not original_name.lower().endswith('.avif'):
-            optimized = optimize_image(file, WEB)
-            if isinstance(optimized, OptimizedImage):
-                print(f"[image_optimizer] Converted '{original_name}' → '{optimized.name}'")
-                file = optimized
-            else:
-                try:
-                    file.seek(0)
-                except Exception:
-                    pass
+        optimized = optimize_image(file, WEB, crop=crop)
+        if isinstance(optimized, OptimizedImage):
+            print(f"[image_optimizer] Converted '{original_name}' → '{optimized.name}'")
+            file = optimized
+        else:
+            try:
+                file.seek(0)
+            except Exception:
+                pass
     # ─────────────────────────────────────────────────────────────────────
 
     filename = getattr(file, 'name', 'image.jpg')
@@ -1954,7 +1957,8 @@ def instant_upload_file(request):
 
             # A video is stored as it came; marketing.video_optimizer makes it
             # light (and takes its still frame) once the row is saved.
-            file_url = smart_upload(file, folder, resource_type=resource_type, product=product)
+            file_url = smart_upload(file, folder, resource_type=resource_type, product=product,
+                                    crop=parse_crop(request.POST.get('crop')))
             
             if not file_url:
                 return JsonResponse({'success': False, 'error': 'CDN upload failed'}, status=500)
@@ -2371,7 +2375,8 @@ def temp_upload_file(request):
         # Upload to CDN in a temporary folder
         folder = f"media/temp_product_files/{request.user.username}_{int(time.time())}"
         try:
-            file_url = smart_upload(file, folder, resource_type=resource_type)
+            file_url = smart_upload(file, folder, resource_type=resource_type,
+                                    crop=parse_crop(request.POST.get('crop')))
         except Exception as e:
             return JsonResponse({'success': False, 'error': f'Upload failed: {str(e)}'}, status=500)
         

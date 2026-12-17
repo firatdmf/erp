@@ -4,6 +4,10 @@
       "Bash",
       "Edit",
       "Write"
-    ]
+    ],
+    "deny": [
+            "Read(.env*)",
+            "Edit(.env*)"
+        ]
   }
 }

@@ -136,7 +136,7 @@
 
                   <div class="np-sup-chip" id="currentAccountChip" hidden>
                     <i class="fa fa-user"></i>
-                    <span id="currentAccountChipName"></span>
+                    <span id="currentAccountChipName" class="rec-label"></span>
                     <button type="button" class="np-sup-clear" id="currentAccountClear"
                             title="{% trans 'Change account' %}">&times;</button>
                   </div>
@@ -363,7 +363,11 @@
     chip.hidden = !picked;
     box.hidden = picked;
     results.hidden = true;
-    if (picked) { document.getElementById('currentAccountChipName').textContent = labelOf(opt); }
+    // The name, and under it the country line the server made.
+    if (picked) {
+      document.getElementById('currentAccountChipName').innerHTML =
+        esc(labelOf(opt)) + (opt.getAttribute('data-country-line') || '');
+    }
     else { search.value = ''; }
   }
 

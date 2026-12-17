@@ -172,7 +172,8 @@ site's menus and the page's own way back are left out.{% endcomment %}
   .np-sup-opt.create { color: var(--nejum-teal-500, #147F74); font-weight: 700; }
   .np-sup-empty { padding: 9px 10px; font: 500 12.5px var(--font-sans); color: var(--gray-500); }
   .np-sup-chip {
-    display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 12px;
+    display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 3px 8px 3px 12px;
+    box-sizing: border-box;
     border: 1px solid #BFE0DB; background: #EFF6F5; border-radius: 9px;
     font: 700 13.5px var(--font-sans); color: #0B5F60;
   }
@@ -409,6 +410,15 @@ site's menus and the page's own way back are left out.{% endcomment %}
   .np-v-suppliers.show { display: flex; }
   .np-v-suppliers .np-vs-label { font-weight: 600; }
   .np-v-suppliers .np-vs-chip { padding: 2px 8px; border: 1px solid #E3E6EA; border-radius: 999px; background: #F7F8FA; white-space: nowrap; }
+  /* Last price hints under the price boxes: what this supplier last
+     charged, what this customer last paid. */
+  .np-last { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px;
+             padding: 4px 10px; border-radius: 999px; background: var(--nejum-teal-50, #E5F1F0);
+             border: 1px solid rgba(20,127,116,0.25); color: var(--nejum-teal-700, #005354);
+             font: 500 12.5px var(--font-sans); }
+  .np-last[hidden] { display: none; }
+  .np-last b { font: 700 13.5px var(--font-sans); font-variant-numeric: tabular-nums; }
+  .np-last i { color: var(--nejum-teal-500, #147F74); }
   .np-v-suppliers .np-vs-chip b { font-family: var(--font-mono, ui-monospace, monospace); font-weight: 600; color: #1F2933; }
   .np-v-match.new { background: #FEF3C7; color: #8B5A00; border-color: #F5D78B; }
   .np-v-match.bad { background: #FDF3F2; color: #8C2D0E; border-color: #F0C9C2; }
@@ -447,6 +457,22 @@ site's menus and the page's own way back are left out.{% endcomment %}
      currency read as one field, under one label. */
   .np-price-row { margin-bottom: 10px; display: flex; gap: 12px; flex-wrap: wrap; }
   .np-price-row > .np-col { flex: 1 1 180px; }
+  /* The customer's orders not shipped yet: buy for one, or a new order. */
+  .np-open-orders { margin-top: 8px; padding: 10px 12px; border: 1px solid #FDE68A;
+                    background: #FFFBEB; border-radius: 9px; font: 13px var(--font-sans); color: #78350F; }
+  .np-open-orders[hidden] { display: none; }
+  .np-open-orders > p { margin: 0 0 6px; font-weight: 600; }
+  .np-open-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+                 padding: 7px 0; border-top: 1px solid #FDE68A; }
+  .np-open-row > span { flex: 1 1 200px; min-width: 0; }
+  .np-open-row b { color: #0F1419; }
+  .np-open-status { display: inline-block; padding: 1px 7px; border-radius: 999px; background: #FEF3C7;
+                    font-size: 11.5px; font-weight: 700; color: #92400E; }
+  .np-open-orders button { padding: 6px 12px; border-radius: 8px; font: 600 12.5px var(--font-sans); cursor: pointer; }
+  .np-open-pick { border: 1px solid #147F74; background: #147F74; color: #fff; }
+  .np-open-pick.is-on { background: #fff; color: #147F74; }
+  .np-open-new { margin-top: 8px; border: 1px solid #E2E8EE; background: #fff; color: #334155; }
+  .np-open-new.is-on { border-color: #147F74; color: #147F74; }
   /* Sale price — only asked for a purchase bought for a customer. */
   .np-sale-col { display: none; }
   .np-sale-cur { display: flex; align-items: center; min-width: 34px;
@@ -585,7 +611,7 @@ site's menus and the page's own way back are left out.{% endcomment %}
     /* "USD" at 16px needs more than the desktop 84px. */
     .gr .np-price-pair .np-select { flex: 0 0 96px; width: 96px; }
     .gr .np-attr-add { height: 40px; font-size: 15px; }
-    .gr .np-sup-chip { height: 44px; }
+    .gr .np-sup-chip { min-height: 44px; }
     /* Tap targets: search hits, variant chips and the icon buttons. */
     .gr .np-sup-opt { padding: 12px 10px; font-size: 14px; }
     .gr .np-existing-variants .np-ev-chip { padding: 6px 10px; font-size: 13px; }
@@ -756,8 +782,8 @@ site's menus and the page's own way back are left out.{% endcomment %}
 
           <!-- Selected chip — replaces the input once an account is picked. -->
           <div class="np-sup-chip" id="npSupplierChip" hidden>
-            <i class="fa fa-truck-field"></i>
-            <span id="npSupplierChipName"></span>
+            <i class="fa fa-industry"></i>
+            <span id="npSupplierChipName" class="rec-label"></span>
             <button type="button" class="np-sup-clear" onclick="npSupClear()"
                     title="{% trans 'Change account' %}">&times;</button>
           </div>
@@ -848,11 +874,14 @@ site's menus and the page's own way back are left out.{% endcomment %}
             </div>
             <div class="np-sup-chip" id="npCustomerChip" hidden>
               <i class="fa fa-user"></i>
-              <span id="npCustomerChipName"></span>
+              <span id="npCustomerChipName" class="rec-label"></span>
               <button type="button" class="np-sup-clear" onclick="npCustClear()"
                       title="{% trans 'Change customer' %}">&times;</button>
             </div>
-            <div class="np-hint">{% trans "Saving creates the customer's order; receiving reserves the items for it. Every item then needs the price the customer is charged." %}</div>
+            <div class="np-hint" id="npCustomerHint">{% trans "Saving creates the customer's order; receiving reserves the items for it. Every item then needs the price the customer is charged." %}</div>
+            {# The customer's orders in this book not shipped yet: buy for one #}
+            {# of them, or let saving start a new one. #}
+            <div class="np-open-orders" id="npOpenOrders" hidden></div>
           {% endif %}
         </div>
         <!-- Only asked when the purchase is bought for a customer; a
@@ -1465,6 +1494,7 @@ site's menus and the page's own way back are left out.{% endcomment %}
       '<input class="np-input np-v-sale" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0">' +
       '<span class="np-sale-cur"></span>' +
     '</div>' +
+    '<div class="np-last np-v-last-sale" hidden></div>' +
     '</div>';
   const GR_CUSTOMER_CURRENCY_TPL = "{% url 'operating:warehouse_customer_currency' 0 %}";
   let npSaleCurrency = "{{ for_order_currency|escapejs }}";
@@ -1476,6 +1506,8 @@ site's menus and the page's own way back are left out.{% endcomment %}
   // The currency of the customer's account in the chosen warehouse's book —
   // the book their order is created in.
   window.npSetSaleCurrency = function () {
+    npLoadCustomerPrices();
+    npOpenOrdersFor();
     if (!npCustomer || !npWhId()) { npShowSaleCurrency(); return; }
     const url = npWhUrl(GR_CUSTOMER_CURRENCY_TPL) + '?type=' + encodeURIComponent(npCustomer.type) +
                 '&pk=' + encodeURIComponent(npCustomer.pk);
@@ -1485,6 +1517,7 @@ site's menus and the page's own way back are left out.{% endcomment %}
       .catch(function () { npSaleCurrency = ''; npShowSaleCurrency(); });
   };
   const GR_CUSTOMER_URL = "{% url 'crm:customer_autocomplete' %}";
+  const GR_OPEN_ORDERS_TPL = "{% url 'operating:warehouse_customer_open_orders' 0 %}";
   const GR_SKU_MAX = {{ sku_max_length }};                  // Product.sku max_length
   const GR_VARIANT_SKU_MAX = {{ variant_sku_max_length }};  // ProductVariant.variant_sku max_length
   const GR_EDIT_ID = {% if edit_invoice %}{{ edit_invoice.pk }}{% else %}null{% endif %};
@@ -2021,7 +2054,9 @@ site's menus and the page's own way back are left out.{% endcomment %}
     box.hidden = picked;
     if (results) results.hidden = true;
     if (picked) {
-      document.getElementById('npSupplierChipName').textContent = opt.textContent;
+      // The name, and under it the country line the server made.
+      document.getElementById('npSupplierChipName').innerHTML =
+        npEsc(opt.textContent) + (opt.getAttribute('data-country-line') || '');
     } else if (search) {
       search.value = '';
     }
@@ -2677,6 +2712,7 @@ site's menus and the page's own way back are left out.{% endcomment %}
             '<input class="np-input np-v-price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" oninput="npSummaryUpdate()">' +
             NP_CUR +
           '</div>' +
+          '<div class="np-last np-v-last-buy" hidden></div>' +
         '</div>' +
         NP_SALE +
       '</div>' +
@@ -3366,6 +3402,7 @@ site's menus and the page's own way back are left out.{% endcomment %}
     const box = vEl.querySelector('.np-v-suppliers');
     const input = vEl.querySelector('.np-v-supplier-sku');
     if (!card || !box) return;
+    npShowLastPrices(vEl);
     const skuI = vEl.querySelector('.np-v-sku');
     const existing = card._npExistingVariants || [];
     const variant = skuI
@@ -3386,6 +3423,76 @@ site's menus and the page's own way back are left out.{% endcomment %}
           npEsc(x.account) + ' <b>' + (x.supplier_sku ? npEsc(x.supplier_sku) : '—') + '</b>' + price + '</span>';
       }).join('');
   };
+  // ── Last prices ──────────────────────────────────────────────────
+  // Under a row's price boxes: what this supplier last charged for the
+  // variant, and what this customer was last charged for it. Hints only;
+  // nothing is filled in.
+  const GR_LAST_PRICES_TPL = "{% url 'operating:warehouse_customer_last_prices' 0 %}";
+  const GR_HINT_ORDER_ID = {% if for_order %}{{ for_order.pk }}{% else %}null{% endif %};
+  let npCustPrices = {}, npCustPricesKey = '';
+  // The customer's prices, loaded once per customer and book.
+  window.npLoadCustomerPrices = function () {
+    const q = npCustomer
+      ? 'type=' + encodeURIComponent(npCustomer.type) + '&pk=' + encodeURIComponent(npCustomer.pk)
+      : (GR_HINT_ORDER_ID ? 'order=' + GR_HINT_ORDER_ID : '');
+    const key = q && npWhId() ? npWhId() + '?' + q : '';
+    if (key === npCustPricesKey) return;
+    npCustPricesKey = key;
+    npCustPrices = {};
+    npShowAllLastPrices();
+    if (!key) return;
+    fetch(npWhUrl(GR_LAST_PRICES_TPL) + '?' + q, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (key !== npCustPricesKey) return;
+        npCustPrices = (d && d.prices) || {};
+        npShowAllLastPrices();
+      }).catch(function () {});
+  };
+  function npPriceText(price, currency) {
+    return (Math.round(price * 100) / 100).toFixed(2) + (currency ? ' ' + currency : '');
+  }
+  function npIsoToDots(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    return m ? m[3] + '.' + m[2] + '.' + m[1] : '';
+  }
+  function npSetHint(el, html) {
+    if (!el) return;
+    el.innerHTML = html || '';
+    el.hidden = !html;
+  }
+  window.npShowLastPrices = function (vEl) {
+    const card = vEl && vEl.closest('.np-product-card');
+    if (!card) return;
+    npLoadCustomerPrices();
+    const sku = npRowOurSku(vEl);
+    const variant = sku && card._npMode === 'existing'
+      ? (card._npExistingVariants || []).find(function (x) { return npSkuKey(x.variant_sku) === sku; })
+      : null;
+    const mine = variant && (variant.suppliers || []).find(function (x) {
+      return String(x.account_id) === npAccountId() && x.last_price != null;
+    });
+    npSetHint(vEl.querySelector('.np-v-last-buy'), mine
+      ? '<i class="fa fa-history"></i> {% filter escapejs %}{% trans "Last from this supplier:" %}{% endfilter %} <b>' +
+        npEsc(npPriceText(mine.last_price, mine.currency)) + '</b>' +
+        (mine.last_purchased_at ? ' · ' + npIsoToDots(mine.last_purchased_at) : '')
+      : '');
+    const sold = sku && npCustPrices[sku];
+    npSetHint(vEl.querySelector('.np-v-last-sale'), sold
+      ? '<i class="fa fa-history"></i> {% filter escapejs %}{% trans "Last sold to this customer:" %}{% endfilter %} <b>' +
+        npEsc(npPriceText(sold.price, sold.currency)) + '</b>' +
+        (sold.date ? ' · ' + npEsc(sold.date) : '') + ' · ' + npEsc(sold.order)
+      : '');
+  };
+  window.npShowAllLastPrices = function () {
+    document.querySelectorAll('#npProducts .np-variant').forEach(npShowLastPrices);
+  };
+  document.addEventListener('input', function (e) {
+    if (e.target.classList && e.target.classList.contains('np-v-sku')) {
+      npShowLastPrices(e.target.closest('.np-variant'));
+    }
+  });
+
   // ── What the chosen account calls things ─────────────────────────
   // Loaded once per account: { CODE: {variant_sku, product_id, product,
   // product_sku} }. Another supplier's codes are never in it.
@@ -4223,7 +4330,9 @@ site's menus and the page's own way back are left out.{% endcomment %}
     }
     return {
       current_account_id: sel.value,
-      customer: npCustomer,
+      // Bought for one of the customer's open orders: the order is named
+      // (for_order_id), and with it the customer.
+      customer: npPickedOrder ? null : npCustomer,
       barcode_prefix: (opt && opt.getAttribute('data-prefix')) || '',
       // Batch-wide unit, from before each product had its own — the server
       // only falls back on it for a product that names none.
@@ -4250,7 +4359,8 @@ site's menus and the page's own way back are left out.{% endcomment %}
     const receivedOn = document.getElementById('npReceivedOn');
     if (receivedOn) payload.received_on = receivedOn.value || '';
     payload.notes = (document.getElementById('npNotes') || {}).value || '';
-    if (GR_FOR_ORDER_ID) payload.for_order_id = GR_FOR_ORDER_ID;
+    const forOrder = GR_FOR_ORDER_ID || (npPickedOrder && npPickedOrder.pk);
+    if (forOrder) payload.for_order_id = forOrder;
     if (npSavesInPlace()) payload.in_place = true;
     return payload;
   }
@@ -4287,7 +4397,7 @@ site's menus and the page's own way back are left out.{% endcomment %}
   // Ask first: the server runs the save as a preview, undoes it, and says
   // what it would change. Resolves true to go on with the real save.
   function npAskOrderChanges(payload) {
-    if (!GR_ORDER_ID && !GR_FOR_ORDER_ID) return Promise.resolve(true);
+    if (!GR_ORDER_ID && !GR_FOR_ORDER_ID && !npPickedOrder) return Promise.resolve(true);
     const probe = Object.assign({}, payload, { preview: true });
     return fetch(GR_ORDER_ID ? GR_ORDER_UPDATE_TPL.replace('/0/', '/' + GR_ORDER_ID + '/') : GR_ORDER_URL, {
       method: 'POST',
@@ -4634,17 +4744,95 @@ site's menus and the page's own way back are left out.{% endcomment %}
         });
     }, 250);
   };
-  window.npCustPick = function (type, pk, name) {
+  // `line` — the search row's country line (server-made HTML), if any.
+  window.npCustPick = function (type, pk, name, line) {
     npCustomer = { type: type, pk: pk };
-    document.getElementById('npCustomerChipName').textContent = name;
+    document.getElementById('npCustomerChipName').innerHTML = npEsc(name) + (line || '');
     document.getElementById('npCustomerChip').hidden = false;
     document.getElementById('npCustomerBox').hidden = true;
     document.getElementById('npCustomerResults').hidden = true;
     npCustMode();
     npSetSaleCurrency();
   };
+  // ── The customer's open orders ───────────────────────────────────
+  // Orders of theirs in the receiving warehouse's book not shipped yet.
+  // Each says its status; whoever is typing picks one to buy for, or
+  // leaves it and saving starts a new order. Only on a new purchase —
+  // the picker isn't offered otherwise.
+  let npPickedOrder = null;   // {pk, number} once "Buy for this order" is chosen
+  let npOpenKey = '';
+  const NP_HINT_NEW = ((document.getElementById('npCustomerHint') || {}).textContent) || '';
+  function npOpenHint() {
+    const hint = document.getElementById('npCustomerHint');
+    if (!hint) return;
+    hint.textContent = npPickedOrder
+      ? '{% filter escapejs %}{% trans "Saving adds these items to order {number}; receiving reserves them for it. Every item needs the price the customer is charged." %}{% endfilter %}'
+          .replace('{number}', npPickedOrder.number)
+      : NP_HINT_NEW;
+  }
+  function npOpenOrdersFor() {
+    const box = document.getElementById('npOpenOrders');
+    if (!box) return;
+    const key = npCustomer && npWhId() ? [npWhId(), npCustomer.type, npCustomer.pk].join(':') : '';
+    if (key === npOpenKey) return;
+    npOpenKey = key;
+    // Another customer or another book: a pick made for the last one is gone.
+    npPickedOrder = null;
+    npOpenHint();
+    box.hidden = true;
+    box.innerHTML = '';
+    if (!key) return;
+    fetch(npWhUrl(GR_OPEN_ORDERS_TPL) + '?type=' + encodeURIComponent(npCustomer.type) +
+          '&pk=' + encodeURIComponent(npCustomer.pk),
+          { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (key !== npOpenKey) return;
+        const orders = (d && d.orders) || [];
+        if (!orders.length) return;
+        box.innerHTML =
+          '<p><i class="fa fa-circle-info"></i> ' + (orders.length === 1
+            ? '{% filter escapejs %}{% trans "This customer already has an order that has not shipped yet:" %}{% endfilter %}'
+            : '{% filter escapejs %}{% trans "This customer already has orders that have not shipped yet:" %}{% endfilter %}') + '</p>' +
+          orders.map(function (o) {
+            return '<div class="np-open-row"><span>' +
+              '<a href="' + npEsc(o.url) + '" target="_blank" rel="noopener"><b>' + npEsc(o.number) + '</b></a> ' +
+              '<span class="np-open-status">' + npEsc(o.status_label) + '</span> · ' +
+              npEsc(o.date) + ' · ' + npEsc(String(o.lines)) + ' {% filter escapejs %}{% trans "line(s)" %}{% endfilter %} · ' +
+              npEsc(o.total) + '</span>' +
+              '<button type="button" class="np-open-pick" data-pk="' + npEsc(String(o.pk)) +
+              '" data-number="' + npEsc(o.number) + '">' +
+              '{% filter escapejs %}{% trans "Buy for this order" %}{% endfilter %}</button></div>';
+          }).join('') +
+          '<button type="button" class="np-open-new is-on">{% filter escapejs %}{% trans "Start a new order" %}{% endfilter %}</button>';
+        box.hidden = false;
+      }).catch(function () {});
+  }
+  (function () {
+    const box = document.getElementById('npOpenOrders');
+    if (!box) return;
+    box.addEventListener('click', function (e) {
+      const pick = e.target.closest('.np-open-pick');
+      const fresh = e.target.closest('.np-open-new');
+      if (!pick && !fresh) return;
+      npPickedOrder = pick ? { pk: parseInt(pick.getAttribute('data-pk'), 10),
+                               number: pick.getAttribute('data-number') } : null;
+      box.querySelectorAll('.np-open-pick').forEach(function (b) {
+        const on = npPickedOrder && b === pick;
+        b.classList.toggle('is-on', !!on);
+        b.innerHTML = on ? '<i class="fa fa-check"></i> {% filter escapejs %}{% trans "Buying for this order" %}{% endfilter %}'
+                         : '{% filter escapejs %}{% trans "Buy for this order" %}{% endfilter %}';
+      });
+      const newBtn = box.querySelector('.np-open-new');
+      if (newBtn) newBtn.classList.toggle('is-on', !npPickedOrder);
+      npOpenHint();
+      window.npDirty = true;
+    });
+  })();
+
   window.npCustClear = function () {
     npCustomer = null;
+    npOpenOrdersFor();
     document.getElementById('npCustomerChip').hidden = true;
     document.getElementById('npCustomerBox').hidden = false;
     const input = document.getElementById('npCustomerSearch');
@@ -4653,6 +4841,7 @@ site's menus and the page's own way back are left out.{% endcomment %}
     npCustMode();
     npSaleCurrency = '';
     npShowSaleCurrency();
+    npLoadCustomerPrices();
   };
   const custResults = document.getElementById('npCustomerResults');
   if (custResults) {
@@ -4660,8 +4849,9 @@ site's menus and the page's own way back are left out.{% endcomment %}
       const row = e.target.closest('.np-sup-opt');
       if (!row) return;
       e.preventDefault();
+      const line = row.querySelector('.rec-country');
       npCustPick(row.getAttribute('data-type'), row.getAttribute('data-pk'),
-                 row.getAttribute('data-name'));
+                 row.getAttribute('data-name'), line ? line.outerHTML : '');
     });
     document.addEventListener('click', function (e) {
       if (!e.target.closest('#npCustomerBox')) custResults.hidden = true;

@@ -146,17 +146,29 @@ class RollPicker(TestCase):
                          {"BC-PRICED": 2.40})
         self.assertTrue(data["cost_symbol"])
 
-    def test_a_sales_rep_is_sent_the_marked_up_price_not_the_cost(self):
+    def test_a_sales_rep_is_sent_the_list_price_not_the_cost(self):
+        from authentication.models import Permission
+        perm, _ = Permission.objects.get_or_create(name="sales_rep")
+        self.user.member.permissions.add(perm)
+        self.variant.product.price_multiplier = "4/3"
+        self.variant.product.save(update_fields=["price_multiplier"])
+        self._top(self._shelf(self.ergene, Decimal("2.40")), "BC-PRICED")
+        resp = self.client.get(reverse("operating:order_create_roll_list"), {"sku": SKU})
+        data = json.loads(resp.content)
+        self.assertEqual([r["barcode"] for r in data["rolls"]], ["BC-PRICED"])
+        self.assertNotIn("unit_cost", data["rolls"][0])
+        # The roll's own cost at the product's multiplier: 2.40 × 4/3.
+        self.assertEqual(data["rolls"][0]["unit_price"], 3.20)
+
+    def test_a_sales_rep_sees_no_price_without_a_multiplier(self):
         from authentication.models import Permission
         perm, _ = Permission.objects.get_or_create(name="sales_rep")
         self.user.member.permissions.add(perm)
         self._top(self._shelf(self.ergene, Decimal("2.40")), "BC-PRICED")
         resp = self.client.get(reverse("operating:order_create_roll_list"), {"sku": SKU})
         data = json.loads(resp.content)
-        self.assertEqual([r["barcode"] for r in data["rolls"]], ["BC-PRICED"])
         self.assertNotIn("unit_cost", data["rolls"][0])
-        # 2.40 × 1.05 = 2.52, up to the next 0.05.
-        self.assertEqual(data["rolls"][0]["unit_price"], 2.55)
+        self.assertIsNone(data["rolls"][0]["unit_price"])
 
     def test_a_pack_product_is_not_counted_in_meters(self):
         self._top(self._shelf(self.ergene, Decimal("12.00")), "BC-BOX")

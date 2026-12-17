@@ -755,7 +755,7 @@
               <th>#</th>
               <th>{% trans "Barcode" %}</th>
               <th>{{ product.quantity_label }}</th>
-              <th>{% if is_sales_rep %}{% trans "Price" %}{% else %}{% trans "Cost" %}{% endif %}</th>
+              <th>{% if is_sales_rep %}{% trans "List price" %}{% else %}{% trans "Cost" %}{% endif %}</th>
               <th>{% trans "Status" %}</th>
               <th>{% trans "Scanned" %}</th>
               <th style="width:78px;"></th>
@@ -812,9 +812,11 @@
               <td>
                 {% if is_sales_rep %}
                   {% comment %}A sales rep does not read cost: they see the
-                  price derived from this item's cost, and not the line value,
-                  which is cost times what is left.{% endcomment %}
-                  <span class="roll-cost">{{ cost_sign }}{{ r.unit_cost_base|sales_rep_price|money }}</span>
+                  list price worked out from this item's cost, and not the
+                  line value, which is cost times what is left.{% endcomment %}
+                  {% with lp=r.unit_cost_base|sales_rep_price:product.catalog_product %}
+                  {% if lp is not None %}<span class="roll-cost">{{ cost_sign }}{{ lp|money }}</span>{% else %}<span class="muted">—</span>{% endif %}
+                  {% endwith %}
                 {% else %}
                   <span class="roll-cost">{{ cost_sign }}{{ r.unit_cost_base|money }}</span>
                   <div style="font-size:10.5px;color:var(--gray-500);margin-top:2px;">{{ cost_sign }}{{ r.line_value|money }}</div>
@@ -1009,11 +1011,14 @@
           {% if is_sales_rep %}
           {% comment %}A sales rep does not read cost — not the purchase
           price, the average cost or the stock value built from it. They see
-          the price derived from the average cost, which is what they quote.{% endcomment %}
+          the list price worked out from the average cost, which is what
+          they quote.{% endcomment %}
           <div class="info-row" style="grid-column: 1 / -1;">
-            <span class="info-k">{% trans "Price" %}</span>
+            <span class="info-k">{% trans "List price" %}</span>
             <span class="info-v">
-              {% if product.avg_cost %}<span class="avg-cost">{{ cost_sign }}{{ product.avg_cost|sales_rep_price|money }}</span>{% elif product.last_cost %}<span class="muted" title="{% trans "Last cost — none in stock" %}">{{ cost_sign }}{{ product.last_cost|sales_rep_price|money }}</span>{% else %}<span class="muted">—</span>{% endif %}
+              {% with avg=product.avg_cost|sales_rep_price:product.catalog_product last=product.last_cost|sales_rep_price:product.catalog_product %}
+              {% if product.avg_cost and avg is not None %}<span class="avg-cost">{{ cost_sign }}{{ avg|money }}</span>{% elif not product.avg_cost and last is not None %}<span class="muted" title="{% trans "Last cost — none in stock" %}">{{ cost_sign }}{{ last|money }}</span>{% else %}<span class="muted">—</span>{% endif %}
+              {% endwith %}
             </span>
           </div>
           {% else %}

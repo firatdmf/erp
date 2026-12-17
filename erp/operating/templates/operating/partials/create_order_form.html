@@ -115,6 +115,17 @@
 .co-sup-clear::before{transform:translate(-50%,-50%) rotate(45deg)}
 .co-sup-clear::after{transform:translate(-50%,-50%) rotate(-45deg)}
 .co-sup-clear:hover{background:#DCEBE9}
+/* The customer's orders not shipped yet: add to one, or start a new one. */
+.co-open-orders{margin-top:10px;padding:10px 12px;border:1px solid #FDE68A;background:#FFFBEB;border-radius:9px;font:13px var(--font-sans,sans-serif);color:#78350F}
+.co-open-orders[hidden]{display:none}
+.co-open-orders>p{margin:0 0 8px;font-weight:600}
+.co-open-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:7px 0;border-top:1px solid #FDE68A}
+.co-open-row>span{flex:1 1 200px;min-width:0}
+.co-open-row b{color:#0F1419}
+.co-open-status{display:inline-block;padding:1px 7px;border-radius:999px;background:#FEF3C7;font-size:11.5px;font-weight:700;color:#92400E}
+.co-open-orders button{padding:6px 12px;border-radius:8px;font:600 12.5px var(--font-sans,sans-serif);cursor:pointer}
+.co-open-add{border:1px solid #147F74;background:#147F74;color:#fff}
+.co-open-new{margin-top:8px;border:1px solid #E2E8EE;background:#fff;color:#334155}
 /* Charge to: the contact's company, or the contact personally. */
 .co-charge-to{margin-top:10px}
 .co-charge-to[hidden]{display:none}
@@ -359,6 +370,9 @@
               </label>
             </div>
           </div>
+          {# The orders of this customer's account not shipped yet. Whoever #}
+          {# is typing chooses: add to one (its edit page) or start a new one. #}
+          <div id="co-open-orders" class="co-open-orders" hidden></div>
           {% endif %}
 
           <!-- Inline "+ create new" — shown when the search has no match.
@@ -1144,7 +1158,7 @@
     }
     if (!item.priceFromBase || !code || code === CO_CATALOG.code) return '';
     if (!CO_RATES[code]) return '';
-    return ' <span class="co-price-from">{% trans "from" %} ' + esc(CO_CATALOG.symbol) +
+    return ' <span class="co-price-from">{% filter escapejs %}{% trans "list price" %}{% endfilter %} ' + esc(CO_CATALOG.symbol) +
            fmtNum(item.basePrice) + '</span>';
   }
 
@@ -1218,8 +1232,81 @@
     coCurrencyFor(type, pk, name, true);
   };
 
+  // The customer's orders not shipped yet, on the account this order would
+  // go on (so a charge-to change asks again). Each says its status — one
+  // already in packaging may or may not take more, and only whoever is
+  // typing knows. A new order only: an edit is already on its order.
+  var CO_OPEN_ORDERS_URL = "{% if not order %}{% url 'operating:customer_open_orders' %}{% endif %}";
+  var coOpenOrdersKey = '';
+  function coOpenText(s) {
+    var d = document.createElement('div');
+    d.textContent = s == null ? '' : String(s);
+    return d.innerHTML;
+  }
+  function coHideOpenOrders() {
+    coOpenOrdersKey = '';
+    var box = document.getElementById('co-open-orders');
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+  }
+  function coOpenOrdersFor(type, pk) {
+    var box = document.getElementById('co-open-orders');
+    if (!box || !CO_OPEN_ORDERS_URL || type === 'retail' || !pk) { coHideOpenOrders(); return; }
+    var book = (document.querySelector('[name="book"]') || {}).value || '';
+    var key = [book, type, pk, coChargePersonally() ? 1 : 0].join(':');
+    coOpenOrdersKey = key;
+    fetch(CO_OPEN_ORDERS_URL + '?book=' + encodeURIComponent(book) +
+          '&type=' + encodeURIComponent(type) + '&pk=' + encodeURIComponent(pk) +
+          (coChargePersonally() ? '&personally=1' : ''),
+          { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (key !== coOpenOrdersKey) return;  // the customer changed meanwhile
+        var orders = (d && d.orders) || [];
+        if (!orders.length) { box.hidden = true; box.innerHTML = ''; return; }
+        box.innerHTML =
+          '<p><i class="fas fa-circle-info"></i> ' + (orders.length === 1
+            ? '{% filter escapejs %}{% trans "This customer already has an order that has not shipped yet:" %}{% endfilter %}'
+            : '{% filter escapejs %}{% trans "This customer already has orders that have not shipped yet:" %}{% endfilter %}') + '</p>' +
+          orders.map(function (o) {
+            return '<div class="co-open-row"><span>' +
+              '<a href="' + coOpenText(o.url) + '" target="_blank" rel="noopener"><b>' + coOpenText(o.number) + '</b></a> ' +
+              '<span class="co-open-status">' + coOpenText(o.status_label) + '</span> · ' +
+              coOpenText(o.date) + ' · ' + coOpenText(o.lines) + ' {% filter escapejs %}{% trans "line(s)" %}{% endfilter %} · ' +
+              coOpenText(o.total) + '</span>' +
+              '<button type="button" class="co-open-add" data-edit="' + coOpenText(o.edit_url) + '">' +
+              '{% filter escapejs %}{% trans "Add to this order" %}{% endfilter %}</button></div>';
+          }).join('') +
+          '<button type="button" class="co-open-new">{% filter escapejs %}{% trans "Start a new order" %}{% endfilter %}</button>';
+        box.hidden = false;
+        // A choice to make before the products: keep the step in view.
+        var step = document.getElementById('co-step-3');
+        if (step) step.classList.add('active');
+      }).catch(function () {});
+  }
+  (function () {
+    var box = document.getElementById('co-open-orders');
+    if (!box) return;
+    box.addEventListener('click', function (e) {
+      var add = e.target.closest('.co-open-add');
+      if (add) {
+        // The lines picked here are not carried over: the order's own
+        // edit page holds its lines and their rolls.
+        if (orderItems.length && !confirm(
+            '{% filter escapejs %}{% trans "The products picked here are not carried over — add them again on that order. Open it?" %}{% endfilter %}')) return;
+        window.location.href = add.getAttribute('data-edit');
+        return;
+      }
+      if (e.target.closest('.co-open-new')) {
+        box.hidden = true;
+        box.innerHTML = '';
+        coCustomerChosen();
+      }
+    });
+  })();
+
   function coCurrencyFor(type, pk, name, keepChargeTo) {
     if (!keepChargeTo) coResetChargeTo();
+    coOpenOrdersFor(type, pk);
     coLoadLastPrices(type, pk);
     if (type === 'retail' || !pk) {
       // Nobody's account to follow: back to the book's own currency,
@@ -2147,7 +2234,7 @@
     var costItem = orderItems[i] || {};
     var cost = (costItem.rollCosts || {})[(r.barcode || '').toLowerCase()];
     if (cost != null) {
-      meterHtml += '<span title="' + (costItem.rollCostIsPrice ? '{% trans "Price" %}' : '{% trans "Unit cost" %}') + '" style="color:#94A3B8;font-weight:500;white-space:nowrap;">· ' +
+      meterHtml += '<span title="' + (costItem.rollCostIsPrice ? '{% filter escapejs %}{% trans "List price" %}{% endfilter %}' : '{% trans "Unit cost" %}') + '" style="color:#94A3B8;font-weight:500;white-space:nowrap;">· ' +
         esc(costItem.costSymbol || '') + fmtNum(+cost) + '/' + unit + coCostInTrading(cost) + '</span>';
     }
     var scissorsBtn = picked
@@ -2362,7 +2449,7 @@
       var lo = Math.min.apply(null, costs), hi = Math.max.apply(null, costs);
       var sym = esc(item.costSymbol || '');
       costHtml = '<span class="sep">·</span><span class="cost">' +
-        (item.rollCostIsPrice ? '{% trans "Price" %}' : '{% trans "Purchase cost" %}') + ' ' +
+        (item.rollCostIsPrice ? '{% filter escapejs %}{% trans "List price" %}{% endfilter %}' : '{% trans "Purchase cost" %}') + ' ' +
         sym + fmtNum(lo) + (hi - lo > 0.005 ? '–' + sym + fmtNum(hi) : '') +
         coCostInTrading(lo, hi) + '</span>';
     }
@@ -2528,6 +2615,11 @@
   // quantity box takes from the oldest; but the one opened is often just
   // the nearest, and the list is where the person says which it was, so
   // the shelf and the books keep telling the same story.
+  //
+  // Drawn like the roll picker, in two parts: what the line is taking from
+  // (ticked, each with its count and a × to put it back) and the rest on
+  // the shelf. A click on the shelf moves that box up; nothing below
+  // reorders, one row just leaves the shelf for the basket.
   function coBoxListHtml(item, i) {
     if (item.rollsLoading) return '';
     var pool = coCountedPool(item);

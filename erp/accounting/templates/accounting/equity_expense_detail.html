@@ -144,6 +144,11 @@
         </div>
         {% endif %}
         <div class="xd-fact"><span class="k">{% trans "Book" %}</span><span class="v">{{ book.name }}</span></div>
+        {# Also told in full under "What funded it"; here so it reads at a glance. #}
+        <div class="xd-fact">
+          <span class="k">{% trans "Paid from" %}</span>
+          <span class="v">{% if expense.paid_by_current_account %}<a href="{% url 'accounts:detail' pk=expense.paid_by_current_account_id %}">{{ expense.paid_by_current_account.name }}</a>{% elif expense.cash_account %}{{ expense.cash_account.label }} · {{ expense.cash_account.currency.code }}{% else %}—{% endif %}</span>
+        </div>
         <div class="xd-fact"><span class="k">{% trans "Recorded" %}</span><span class="v">{{ expense.created_at|date:"d.m.Y H:i" }}</span></div>
       </div>
 

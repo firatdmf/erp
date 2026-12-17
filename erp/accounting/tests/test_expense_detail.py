@@ -181,6 +181,22 @@ class ExpenseDetailPageTests(TestCase):
         )
         self.assertIsNone(response.context["ledger_movement"])
 
+    def test_the_facts_say_what_paid_it(self):
+        self._add()
+        page = self._detail(EquityExpense.objects.get()).content.decode()
+        fact = page[page.index("Paid from"):]
+        fact = fact[:fact.index("</div>")]
+        self.assertIn(self.kasa.label, fact)
+        self.assertIn(self.kasa.currency.code, fact)
+
+    def test_the_facts_name_who_paid_it_on_account(self):
+        self._add(cash_account="", paid_by_current_account=self.firat.pk)
+        page = self._detail(EquityExpense.objects.get()).content.decode()
+        fact = page[page.index("Paid from"):]
+        fact = fact[:fact.index("</div>")]
+        self.assertIn(self.firat.name, fact)
+        self.assertIn(reverse("accounts:detail", kwargs={"pk": self.firat.pk}), fact)
+
     def test_an_expense_on_account_shows_the_ledger_row_it_posted(self):
         self._add(cash_account="", paid_by_current_account=self.firat.pk)
         expense = EquityExpense.objects.get()

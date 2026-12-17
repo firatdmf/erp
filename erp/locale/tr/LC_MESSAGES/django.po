@@ -17723,3 +17723,6 @@ msgstr "Görev silindi"
 #: todo/templates/todo/components/task_edit_modal.html
 msgid "Could not delete the task. Please try again."
 msgstr "Görev silinemedi. Lütfen tekrar deneyin."
+
+msgid "Paid from"
+msgstr "Ödendiği hesap"

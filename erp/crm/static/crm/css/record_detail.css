@@ -338,6 +338,10 @@
 /* TASKS LIST */
 /* Order history — compact clickable rows linking to operating:order_detail */
 .od-order-list { display: flex; flex-direction: column; gap: 8px; }
+/* A long list scrolls inside its card instead of stretching the page.
+   data-show="N" on the list: record_detail.js caps its height at the
+   first N rows. The right padding keeps the scrollbar off the row borders. */
+.od-order-list.is-scroll { overflow-y: auto; padding-right: 4px; }
 /* Each row carries a tick box: several of one customer's orders print
    onto a single sheet (operating:order_print_combined). The box sits
    OUTSIDE the row's anchor — inside it, ticking an order would

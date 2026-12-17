@@ -12,7 +12,7 @@
     <h3>{% trans "Purchase history" %}</h3>
     <span class="od-card-sub">{% blocktrans count n=purchases|length %}{{ n }} purchase{% plural %}{{ n }} purchases{% endblocktrans %}</span>
   </div>
-  <div class="od-order-list">
+  <div class="od-order-list is-scroll" data-show="4">
     {% for inv in purchases %}
       {% comment %} A purchase has its own page; a purchase return only has
          the old invoice address, which sends it on to its account. {% endcomment %}

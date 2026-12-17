@@ -802,3 +802,27 @@ function excelSelectedAccounts() {
   if (!ids.length) return;
   window.location = RD.urls.statementExcel + '?ids=' + ids.join(',');
 }
+
+// ── Scrolling lists ─────────────────────────────────────────────────
+// A list marked data-show="N" shows its first N rows and scrolls the
+// rest. Rows differ in height (a second line wraps on a narrow column),
+// so the cap is measured from the Nth row itself, and measured again
+// whenever the list's width changes.
+function capScrollList(list) {
+  const n = parseInt(list.dataset.show, 10);
+  const rows = list.children;
+  if (!n || rows.length <= n) { list.style.maxHeight = ''; return; }
+  const last = rows[n - 1];
+  const bottom = last.getBoundingClientRect().bottom - list.getBoundingClientRect().top;
+  if (bottom > 0) list.style.maxHeight = Math.ceil(bottom) + 'px';
+}
+
+document.querySelectorAll('.is-scroll[data-show]').forEach(list => {
+  capScrollList(list);
+  let width = list.clientWidth;
+  new ResizeObserver(() => {
+    if (list.clientWidth === width) return;
+    width = list.clientWidth;
+    capScrollList(list);
+  }).observe(list);
+});

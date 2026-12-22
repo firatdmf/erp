@@ -1766,6 +1766,32 @@ class Payment(models.Model):
         related_name="payment",
     )
 
+    # On an inter-company account the money moved in the OTHER book too —
+    # or it did not. Ergene handing Laleli 1,000 in cash puts it in
+    # Laleli's drawer; Ergene paying Laleli's supplier puts nothing there,
+    # and only Laleli can say what it settled. The person entering the
+    # payment knows which, so they say: the other book's cash account it
+    # went through, or `paid_on_behalf`. Neither said (an older payment, a
+    # hand-typed movement) reads as on behalf: the mirror waits in
+    # Inter-company Clearing, as every mirror did before. See
+    # services_mirror.sync_partner_payment.
+    mirror_cash_account = models.ForeignKey(
+        "accounting.CashAccount", on_delete=models.PROTECT,
+        null=True, blank=True, related_name="mirrored_payments",
+        help_text="Inter-company only: the other book's cash account the money went through.",
+    )
+    paid_on_behalf = models.BooleanField(
+        default=False,
+        help_text="Inter-company only: paid to someone else for the other book, "
+                  "so nothing reached its cash.")
+    # The other book's half: the payment written into it for a payment
+    # whose money went through one of its cash accounts. Kept by the
+    # original and changed only through it.
+    mirror_of = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="mirrors",
+    )
+
     description = models.CharField(max_length=300, blank=True)
     notes       = models.TextField(blank=True)
     created_at  = models.DateTimeField(auto_now_add=True)
@@ -1789,6 +1815,38 @@ class Payment(models.Model):
     def needs_cash_account(self):
         """Whether this payment is missing the kasa or bank it moved through."""
         return self.method in self.CASH_METHODS and not self.cash_account_id
+
+    NEEDS_MIRROR_CHOICE = _("Say where the money went in the other book: one of "
+                            "its cash accounts, or paid on its behalf.")
+    MIRROR_IS_LOCKED = _("This payment is the other book's half of %(number)s. "
+                         "Change or cancel it there.")
+
+    @property
+    def partner_account(self):
+        """The paired account in the other book, or None."""
+        account = self.current_account
+        if account.mirror_account_id and account.mirror_since:
+            return account.mirror_account
+        return None
+
+    @property
+    def needs_mirror_choice(self):
+        """Whether this inter-company payment has not said where its money
+        went in the other book. Only money that moves through a cash box
+        or a bank can land in one; a cheque or an offset cannot."""
+        return (not self.mirror_of_id
+                and self.method in self.CASH_METHODS
+                and self.partner_account is not None
+                and not self.mirror_cash_account_id
+                and not self.paid_on_behalf)
+
+    def mirror_lock_message(self):
+        return self.MIRROR_IS_LOCKED % {"number": self.mirror_of.number}
+
+    @property
+    def partner_payment(self):
+        """The other book's half of this payment, while it stands."""
+        return self.mirrors.filter(status="confirmed").first()
 
     @property
     def ledger_sign(self):
@@ -2082,13 +2140,16 @@ class Payment(models.Model):
         """
         if self.status == "cancelled":
             return
+        if self.mirror_of_id:
+            raise ValidationError(self.mirror_lock_message())
         if self.status == "draft":
             self.status = "cancelled"
             self.save(update_fields=["status", "updated_at"])
             return
 
         with transaction.atomic():
-            # 1) Drop the current account ledger row
+            # 1) Drop the current account ledger row. A mirrored one takes
+            #    the other book's half with it (services_mirror).
             if self.posted_movement_id:
                 mv = self.posted_movement
                 current_account = mv.current_account

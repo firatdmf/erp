@@ -389,13 +389,20 @@ def _payment_for(movement):
     an edit re-saves this movement straight after changing the payment, and
     a cached copy would still carry the old method.
     """
-    if movement.movement_type not in ("collection", "payment") or not movement.pk:
+    if not movement.pk:
         return None
     from django.contrib.contenttypes.models import ContentType
 
     from .models_accounts import Payment
 
     payments = Payment.objects.select_related("cash_account")
+    # A mirror whose money went through this book's cash carries a payment
+    # of its own (services_mirror.sync_partner_payment); without one it
+    # stays in Inter-company Clearing.
+    if movement.movement_type == "intercompany" and movement.mirror_of_id:
+        return payments.filter(posted_movement_id=movement.pk).first()
+    if movement.movement_type not in ("collection", "payment"):
+        return None
     if (movement.source_type_id and movement.source_id and
             movement.source_type_id == ContentType.objects.get_for_model(Payment).pk):
         found = payments.filter(pk=movement.source_id).first()

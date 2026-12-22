@@ -22,7 +22,7 @@ and that is the only place they are.
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models.signals import pre_save, post_save, post_delete
+from django.db.models.signals import pre_delete, pre_save, post_save, post_delete
 from django.dispatch import receiver
 
 from .models import CurrentAccount, CurrentAccountMovement, CurrentAccountSettings
@@ -175,6 +175,19 @@ def mirror_intercompany_movement(sender, instance, raw=False, **kwargs):
         return
     from .services_mirror import sync_mirror
     sync_mirror(instance)
+
+
+@receiver(pre_delete, sender=CurrentAccountMovement)
+def withdraw_partner_payment_with_mirror(sender, instance, **kwargs):
+    """A mirror goes when its original does (a cancelled payment), and the
+    other book's payment on it has to give its cash back first — read here,
+    before the delete clears the payment's link to the row."""
+    if not instance.mirror_of_id:
+        return
+    from .models import Payment
+    from .services_mirror import withdraw_partner_payment
+    for partner in Payment.objects.filter(posted_movement=instance, status="confirmed"):
+        withdraw_partner_payment(partner)
 
 
 @receiver(post_delete, sender=CurrentAccountMovement)

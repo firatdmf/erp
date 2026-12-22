@@ -268,6 +268,60 @@ def _fx_account_context(current_account):
     return json.dumps({"id": own.pk, "code": own.code, "symbol": own.symbol})
 
 
+def _partner_of(current_account):
+    """The paired account in the other book, or None."""
+    if current_account and current_account.mirror_account_id and current_account.mirror_since:
+        return current_account.mirror_account
+    return None
+
+
+def _mirror_context(current_account):
+    """What the form's "in the other book" picker offers: that book's cash
+    accounts. Empty for an account that is not paired, and the picker is
+    then not drawn at all."""
+    partner = _partner_of(current_account)
+    if partner is None:
+        return {"mirror_book": None, "mirror_cash_accounts": CashAccount.objects.none()}
+    return {
+        "mirror_book": partner.book,
+        "mirror_cash_accounts": (CashAccount.objects.select_related("currency")
+                                 .filter(book=partner.book).order_by("name")),
+    }
+
+
+def _mirror_choice(request, current_account, currency_id):
+    """(cash account, paid on behalf) from the "in the other book" picker.
+
+    Blank says nothing yet — confirming then waits for an answer
+    (Payment.needs_mirror_choice). Refuses a cash account outside the
+    paired book, or in another currency than the payment: a cash account
+    holds one currency, and the money lands in it whole.
+    """
+    partner = _partner_of(current_account)
+    raw = (request.POST.get("mirror_cash_account") or "").strip()
+    if partner is None or not raw:
+        return None, False
+    if raw == "behalf":
+        return None, True
+    cash = (CashAccount.objects.filter(pk=int(raw), book_id=partner.book_id).first()
+            if raw.isdigit() else None)
+    if cash is None:
+        raise ValidationError(_g("Choose one of %(book)s's cash accounts.")
+                              % {"book": partner.book.name})
+    if currency_id and cash.currency_id != int(currency_id):
+        raise ValidationError(_g("%(cash)s holds %(code)s. Choose a cash account in the payment's currency.")
+                              % {"cash": cash.label, "code": cash.currency.code})
+    return cash, False
+
+
+def _refuse_mirror(request, payment):
+    """The other book's half of a payment is changed through the original."""
+    if payment.mirror_of_id:
+        messages.error(request, payment.mirror_lock_message())
+        return redirect("accounts:payment_detail", pk=payment.pk)
+    return None
+
+
 # Create
 # ---------------------------------------------------------------------------
 def _initial_payment_type(requested, current_account):
@@ -330,6 +384,7 @@ class PaymentCreate(View):
             "account_currency": _fx_account_context(prefilled_current_account),
             "payment_preview": payment_preview(),
             "cash_methods": sorted(Payment.CASH_METHODS),
+            **_mirror_context(prefilled_current_account),
         })
 
     def post(self, request):
@@ -353,6 +408,12 @@ class PaymentCreate(View):
         cash_account_id = request.POST.get("cash_account") or None
         if cash_account_id:
             get_object_or_404(CashAccount, pk=int(cash_account_id), book=request.book)
+        try:
+            mirror_cash, on_behalf = _mirror_choice(request, current_account, currency_id)
+        except ValidationError as ve:
+            messages.error(request, " ".join(ve.messages))
+            return redirect(reverse("accounts:payment_create", kwargs={"book_id": request.book.pk})
+                            + f"?account={current_account.pk}&type={ptype}")
 
         with transaction.atomic():
             payment = Payment(
@@ -366,6 +427,8 @@ class PaymentCreate(View):
                 amount=amount,
                 currency_id=currency_id,
                 cash_account_id=int(cash_account_id) if cash_account_id else None,
+                mirror_cash_account=mirror_cash,
+                paid_on_behalf=on_behalf,
                 description=request.POST.get("description", ""),
                 notes=request.POST.get("notes", ""),
                 created_by=getattr(request.user, "member", None),
@@ -429,7 +492,7 @@ class PaymentEdit(View):
     def get(self, request, pk):
         payment = get_object_or_404(
             Payment.objects.select_related("current_account", "book", "currency"), pk=pk)
-        blocked = self._block_if_cancelled(request, payment)
+        blocked = self._block_if_cancelled(request, payment) or _refuse_mirror(request, payment)
         if blocked:
             return blocked
 
@@ -453,11 +516,12 @@ class PaymentEdit(View):
             "account_currency": _fx_account_context(payment.current_account),
             "payment_preview": payment_preview(),
             "cash_methods": sorted(Payment.CASH_METHODS),
+            **_mirror_context(payment.current_account),
         })
 
     def post(self, request, pk):
         payment = get_object_or_404(Payment.objects.select_related("current_account", "currency"), pk=pk)
-        blocked = self._block_if_cancelled(request, payment)
+        blocked = self._block_if_cancelled(request, payment) or _refuse_mirror(request, payment)
         if blocked:
             return blocked
 
@@ -474,6 +538,18 @@ class PaymentEdit(View):
                 and new_method in Payment.CASH_METHODS
                 and not request.POST.get("cash_account")):
             messages.error(request, Payment.NEEDS_CASH_ACCOUNT)
+            return redirect("accounts:payment_edit", pk=pk)
+        try:
+            mirror_cash, on_behalf = _mirror_choice(
+                request, payment.current_account,
+                request.POST.get("currency") or payment.currency_id)
+        except ValidationError as ve:
+            messages.error(request, " ".join(ve.messages))
+            return redirect("accounts:payment_edit", pk=pk)
+        if (payment.status == "confirmed" and new_method in Payment.CASH_METHODS
+                and _partner_of(payment.current_account) is not None
+                and mirror_cash is None and not on_behalf):
+            messages.error(request, Payment.NEEDS_MIRROR_CHOICE)
             return redirect("accounts:payment_edit", pk=pk)
 
         was_confirmed  = payment.status == "confirmed"
@@ -496,6 +572,8 @@ class PaymentEdit(View):
                                   book=payment.current_account.book)
             payment.cash_account_id = int(cash_account_id) if cash_account_id else None
             payment.set_stated_rate(_entered_rate(request))
+            payment.mirror_cash_account = mirror_cash
+            payment.paid_on_behalf = on_behalf
             payment.description = request.POST.get("description", "")
             payment.notes = request.POST.get("notes", "")
             # `number` deliberately stays as issued, prefix and all: a
@@ -565,10 +643,12 @@ def _confirm_or_warn(request, payment):
     The payment is already saved as a draft by this point, so nothing typed
     is lost when confirming is refused — the draft is there to finish.
     """
-    if payment.needs_cash_account:
-        messages.warning(request, _g("Saved as a draft, not confirmed: %(error)s")
-                         % {"error": Payment.NEEDS_CASH_ACCOUNT})
-        return False
+    for missing, error in ((payment.needs_cash_account, Payment.NEEDS_CASH_ACCOUNT),
+                           (payment.needs_mirror_choice, Payment.NEEDS_MIRROR_CHOICE)):
+        if missing:
+            messages.warning(request, _g("Saved as a draft, not confirmed: %(error)s")
+                             % {"error": error})
+            return False
     try:
         payment.confirm(user=request.user)
     except ValidationError as ve:
@@ -584,10 +664,11 @@ def _confirm_or_warn(request, payment):
 class PaymentConfirm(View):
     def post(self, request, pk):
         payment = get_object_or_404(Payment, pk=pk)
-        if payment.needs_cash_account:
-            messages.error(request, _g("Confirmation failed: %(error)s")
-                           % {"error": Payment.NEEDS_CASH_ACCOUNT})
-            return redirect("accounts:payment_detail", pk=payment.pk)
+        for missing, error in ((payment.needs_cash_account, Payment.NEEDS_CASH_ACCOUNT),
+                               (payment.needs_mirror_choice, Payment.NEEDS_MIRROR_CHOICE)):
+            if missing:
+                messages.error(request, _g("Confirmation failed: %(error)s") % {"error": error})
+                return redirect("accounts:payment_detail", pk=payment.pk)
         try:
             payment.confirm(user=request.user)
             messages.success(request, _g("Payment confirmed: %(number)s") % {"number": payment.number})
@@ -604,6 +685,9 @@ class PaymentConfirm(View):
 class PaymentCancel(View):
     def post(self, request, pk):
         payment = get_object_or_404(Payment, pk=pk)
+        refused = _refuse_mirror(request, payment)
+        if refused:
+            return refused
         reason = request.POST.get("reason", "")
         payment.cancel(user=request.user, reason=reason)
         messages.success(request, _g("Payment cancelled."))

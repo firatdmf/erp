@@ -274,6 +274,29 @@
               </div>
             </div>
 
+            {% if mirror_book %}
+            {% comment %}
+              An inter-company account: the money either went through the
+              other book's cash (handed over) or did not (paid to someone
+              for it). Only the person entering it knows, so they say —
+              see Payment.mirror_cash_account. Shown for the methods that
+              move money through a cash box or a bank.
+            {% endcomment %}
+            <div class="pf-row wide" id="mirrorRow" style="margin-top: 14px;">
+              <div class="pf-f">
+                <label>{% blocktrans with book=mirror_book.name %}{{ book }}'s cash account{% endblocktrans %}<span class="pf-req" id="mirrorReq">*</span></label>
+                <select name="mirror_cash_account" id="paymentMirrorCash">
+                  <option value="">{% trans "— Select —" %}</option>
+                  {% for ca in mirror_cash_accounts %}
+                    <option value="{{ ca.id }}" data-currency="{{ ca.currency_id }}" {% if payment and payment.mirror_cash_account_id == ca.id %}selected{% endif %}>{{ ca.label }} ({{ ca.currency.code }})</option>
+                  {% endfor %}
+                  <option value="behalf" {% if payment and payment.paid_on_behalf %}selected{% endif %}>{% blocktrans with book=mirror_book.name %}None: someone else paid or was paid on {{ book }}'s behalf{% endblocktrans %}</option>
+                </select>
+                <span class="hint">{% blocktrans with book=mirror_book.name %}If the money went into or came out of {{ book }}'s cash, pick that cash account and {{ book }}'s books show it too. If someone else paid or was paid for {{ book }}, it waits in Inter-company Clearing until {{ book }} records what it was for.{% endblocktrans %}</span>
+              </div>
+            </div>
+            {% endif %}
+
             {% comment %}
               Shown only when the payment's currency differs from the one it
               converts into — the book's, or, on an account kept in another
@@ -359,6 +382,11 @@
               <p class="note err" id="pfLedgerNoBox" hidden>{% trans "Choose the cash box or bank account the money went through." %}</p>
               <p class="note warn" id="pfLedgerParked" hidden>{% trans "This method moves no identifiable money, so the other side waits in Suspense until somebody says what settled the debt." %}</p>
               <p class="note" id="pfLedgerNotes" hidden>{% trans "A cheque or note is not cash yet. It waits here until it is cashed or paid." %}</p>
+              {% if mirror_book %}
+              <p class="note" id="pfLedgerMirrorCash" hidden>{% blocktrans with book=mirror_book.name %}In {{ book }}: the same money moves through <b id="pfMirrorCashName"></b>, as a payment of its own.{% endblocktrans %}</p>
+              <p class="note" id="pfLedgerMirrorBehalf" hidden>{% blocktrans with book=mirror_book.name %}In {{ book }}: only its account with us changes; the other side waits in Inter-company Clearing.{% endblocktrans %}</p>
+              <p class="note err" id="pfLedgerNoMirror" hidden>{% trans "Say where the money went in the other book: one of its cash accounts, or paid on its behalf." %}</p>
+              {% endif %}
               <p class="note" id="pfLedgerDraft" hidden>{% trans "A draft writes nothing. The entry is made when the payment is confirmed." %}</p>
             </div>
 
@@ -732,7 +760,29 @@ if (window.lucide) lucide.createIcons();
   var boxSel = document.getElementById('paymentCashAccount');
   var amountIn = document.getElementById('paymentAmount');
   var curSel = document.getElementById('paymentCurrency');
+  var mirrorSel = document.getElementById('paymentMirrorCash');
   var el = function (id) { return document.getElementById(id); };
+
+  // The other book's cash accounts, kept to the payment's currency the way
+  // the cash box above is; "none of them" is always on offer.
+  var mirrorAll = mirrorSel ? Array.prototype.slice.call(mirrorSel.options).map(function (o) {
+    return {value: o.value, label: o.textContent.trim(), currency: o.dataset.currency || ''};
+  }) : [];
+  function filterMirror() {
+    if (!mirrorSel) return;
+    var previous = mirrorSel.value;
+    mirrorSel.innerHTML = '';
+    mirrorAll.forEach(function (o) {
+      if (o.currency && o.currency !== curSel.value) return;
+      var opt = document.createElement('option');
+      opt.value = o.value; opt.textContent = o.label;
+      if (o.currency) opt.dataset.currency = o.currency;
+      mirrorSel.appendChild(opt);
+    });
+    var still = Array.prototype.some.call(mirrorSel.options, function (o) { return o.value === previous; });
+    mirrorSel.value = still ? previous : '';
+  }
+  function mirrorMissing() { return Boolean(mirrorSel) && needsBox() && !mirrorSel.value; }
   var lastSubmitter = null;
   var tried = false;
 
@@ -762,6 +812,15 @@ if (window.lucide) lucide.createIcons();
     // Said once there is something to confirm, not on an empty form.
     el('pfLedgerNoBox').hidden = !(missing && (value > 0 || tried));
     if (!missing) boxSel.classList.remove('pf-missing');
+    if (mirrorSel) {
+      el('mirrorRow').style.display = needs ? '' : 'none';
+      var chosen = needs ? mirrorSel.value : '';
+      el('pfLedgerMirrorCash').hidden = !(chosen && chosen !== 'behalf');
+      el('pfLedgerMirrorBehalf').hidden = chosen !== 'behalf';
+      if (chosen && chosen !== 'behalf') el('pfMirrorCashName').textContent = selectedText(mirrorSel);
+      el('pfLedgerNoMirror').hidden = !(mirrorMissing() && (value > 0 || tried));
+      if (!mirrorMissing()) mirrorSel.classList.remove('pf-missing');
+    }
 
     if (!(value > 0)) {
       el('pfLedgerTable').hidden = true; el('pfLedgerEmpty').hidden = false;
@@ -797,7 +856,9 @@ if (window.lucide) lucide.createIcons();
     el('pfLedgerDraft').hidden = CONFIRMED;
   }
 
-  [typeSel, methodSel, boxSel, amountIn, curSel].forEach(function (x) {
+  if (curSel) curSel.addEventListener('change', filterMirror);
+  filterMirror();
+  [typeSel, methodSel, boxSel, amountIn, curSel, mirrorSel].forEach(function (x) {
     if (x) { x.addEventListener('change', draw); x.addEventListener('input', draw); }
   });
   document.dispatchEvent(new CustomEvent('pf:fx-ask'));
@@ -814,6 +875,13 @@ if (window.lucide) lucide.createIcons();
       boxSel.classList.add('pf-missing');
       el('pfLedgerNoBox').hidden = false;
       boxSel.focus();
+    } else if (confirming && mirrorMissing()) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      tried = true;
+      mirrorSel.classList.add('pf-missing');
+      el('pfLedgerNoMirror').hidden = false;
+      mirrorSel.focus();
     }
   }, true);
   draw();

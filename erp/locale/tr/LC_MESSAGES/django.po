@@ -17855,3 +17855,89 @@ msgstr "Gider türü"
 #: accounting/templates/accounting/equity_expense_list.html
 msgid "All types"
 msgstr "Tüm türler"
+
+#: accounting/models_accounts.py accounting/templates/accounts/payment_form.html
+msgid ""
+"Say where the money went in the other book: one of its cash accounts, or "
+"paid on its behalf."
+msgstr ""
+"Paranın diğer defterde nereye gittiğini söyle: kasa hesaplarından biri ya da "
+"onun adına ödendi."
+
+#: accounting/models_accounts.py
+#, python-format
+msgid ""
+"This payment is the other book's half of %(number)s. Change or cancel it "
+"there."
+msgstr ""
+"Bu ödeme, %(number)s belgesinin diğer defterdeki karşılığıdır. Değiştirmek "
+"ya da iptal etmek için oradan yapın."
+
+#: accounting/views_payment.py
+#, python-format
+msgid "Choose one of %(book)s's cash accounts."
+msgstr "%(book)s defterinin kasa hesaplarından birini seç."
+
+#: accounting/views_payment.py
+#, python-format
+msgid "%(cash)s holds %(code)s. Choose a cash account in the payment's currency."
+msgstr "%(cash)s %(code)s tutuyor. Ödemenin para biriminde bir kasa hesabı seç."
+
+#: accounting/templates/accounts/payment_form.html
+#, python-format
+msgid "%(book)s's cash account"
+msgstr "%(book)s kasa hesabı"
+
+#: accounting/templates/accounts/payment_form.html
+#, python-format
+msgid "None: someone else paid or was paid on %(book)s's behalf"
+msgstr "Hiçbiri: %(book)s adına başkası ödedi ya da başkasına ödendi"
+
+#: accounting/templates/accounts/payment_form.html
+#, python-format
+msgid ""
+"If the money went into or came out of %(book)s's cash, pick that cash "
+"account and %(book)s's books show it too. If someone else paid or was paid "
+"for %(book)s, it waits in Inter-company Clearing until %(book)s records what "
+"it was for."
+msgstr ""
+"Para %(book)s kasasına girdiyse ya da oradan çıktıysa o kasa hesabını seç; "
+"%(book)s defterinde de görünür. %(book)s adına başkası ödediyse ya da "
+"başkasına ödendiyse, %(book)s ne için olduğunu kaydedene kadar Şirketler "
+"Arası Mahsup hesabında bekler."
+
+#: accounting/templates/accounts/payment_form.html
+#, python-format
+msgid ""
+"In %(book)s: the same money moves through <b id=\"pfMirrorCashName\"></b>, "
+"as a payment of its own."
+msgstr ""
+"%(book)s defterinde: aynı para, kendi ödemesiyle <b "
+"id=\"pfMirrorCashName\"></b> üzerinden geçer."
+
+#: accounting/templates/accounts/payment_form.html
+#, python-format
+msgid ""
+"In %(book)s: only its account with us changes; the other side waits in "
+"Inter-company Clearing."
+msgstr ""
+"%(book)s defterinde: yalnızca bizdeki cari hesabı değişir; karşı taraf "
+"Şirketler Arası Mahsup hesabında bekler."
+
+#: accounting/templates/accounts/payment_detail.html
+msgid "Entered in"
+msgstr "Girildiği yer"
+
+#: accounting/templates/accounts/payment_detail.html
+#, python-format
+msgid "%(book)s, as %(number)s. Change or cancel it there."
+msgstr "%(book)s, %(number)s olarak. Değiştirmek ya da iptal etmek için oradan yapın."
+
+#: accounting/templates/accounts/payment_detail.html
+#, python-format
+msgid "In %(book)s"
+msgstr "%(book)s defterinde"
+
+#: accounting/templates/accounts/payment_detail.html
+msgid "Paid on its behalf: waits in Inter-company Clearing"
+msgstr "Onun adına ödendi: Şirketler Arası Mahsup hesabında bekler"

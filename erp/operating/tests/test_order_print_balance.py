@@ -4,9 +4,10 @@
     This order          $390.00
     Balance due         $490.00
 
-"Previous" leaves out the order's own sale rows, so the sheet reads the
-same before the order ships (no sale yet) and after (sale posted). Always
-printed, "In credit" when we owe the customer, nothing at zero.
+"Previous" is the balance just before the order's sale, as the account
+page shows it; what came after the sale is listed under "Since this
+order", a line each. "In credit" when we owe the customer, nothing at
+zero.
 
 Run:
     python manage.py test operating.tests.test_order_print_balance
@@ -61,13 +62,14 @@ class OlegsAccount:
                                  quantity=qty, price=price)
         return order
 
-    def _move(self, amount, movement_type="opening", order=None, account=None):
+    def _move(self, amount, movement_type="opening", order=None, account=None,
+              on=date(2026, 10, 1), reference=""):
         account = account or self.account
         source = {}
         if order is not None:
             source = dict(source_type=ContentType.objects.get_for_model(Order), source_id=order.pk)
         CurrentAccountMovement.objects.create(
-            current_account=account, book=account.book, date=date(2026, 10, 1),
+            current_account=account, book=account.book, date=on, reference=reference,
             amount=Decimal(amount), currency=self.usd, movement_type=movement_type, **source)
         account.recompute_balance(save=True)
 
@@ -107,6 +109,93 @@ class OrderPrintBalance(OlegsAccount, TestCase):
         self._move("-200.00", "collection", order=self.order)
         bal = self._only_balance(self._sheet())
         self.assertEqual((bal["previous"], bal["after"]), (Decimal("-100.00"), Decimal("290.00")))
+
+    def _since(self, bal):
+        return [(line["label"], line["date"], line["amount"]) for line in bal["since"]]
+
+    def test_a_payment_after_shipping_is_not_in_previous(self):
+        """Sayit owed 403.44, bought, then paid 2,000: the sheet said he
+        had been 1,596.56 in credit before the order."""
+        self._move("403.44")
+        self._move("390.00", "order_sale", order=self.order)
+        self._move("-200.00", "collection", on=date(2026, 10, 1))
+        resp = self._sheet()
+        bal = self._only_balance(resp)
+        self.assertEqual((bal["previous"], bal["after"]), (Decimal("403.44"), Decimal("593.44")))
+        self.assertEqual(self._since(bal),
+                         [("Payment received", date(2026, 10, 1), Decimal("-200.00"))])
+        self.assertContains(resp, "Since this order")
+        self.assertContains(resp, "Payment received · 01 Oct 2026")
+        self.assertContains(resp, "-$200.00")
+
+    def test_later_orders_have_their_own_line(self):
+        self._move("100.00")
+        self._move("390.00", "order_sale", order=self.order)
+        later = self._order(self.laleli, self.oleg, "DK-300", Decimal("10"), Decimal("5"))
+        self._move("50.00", "order_sale", order=later, on=date(2026, 10, 3), reference="DK-300")
+        self._move("-40.00", "collection", on=date(2026, 10, 2))
+        bal = self._only_balance(self._sheet())
+        self.assertEqual(self._since(bal),
+                         [("Payment received", date(2026, 10, 2), Decimal("-40.00")),
+                          ("Order DK-300", date(2026, 10, 3), Decimal("50.00"))])
+        self.assertEqual((bal["previous"], bal["after"]), (Decimal("100.00"), Decimal("500.00")))
+
+    def test_a_later_order_shipped_twice_is_one_line(self):
+        self._move("390.00", "order_sale", order=self.order)
+        later = self._order(self.laleli, self.oleg, "DK-300", Decimal("10"), Decimal("5"))
+        for amount, kind, day in (("50.00", "order_sale", 2), ("-50.00", "return_sale", 3),
+                                  ("60.00", "order_sale", 4)):
+            self._move(amount, kind, order=later, on=date(2026, 10, day), reference="DK-300")
+        bal = self._only_balance(self._sheet())
+        self.assertEqual(self._since(bal), [("Order DK-300", date(2026, 10, 4), Decimal("60.00"))])
+
+    def test_a_later_order_taken_back_is_no_line(self):
+        self._move("100.00")
+        self._move("390.00", "order_sale", order=self.order)
+        later = self._order(self.laleli, self.oleg, "DK-300", Decimal("10"), Decimal("5"))
+        self._move("50.00", "order_sale", order=later, on=date(2026, 10, 2), reference="DK-300")
+        self._move("-50.00", "return_sale", order=later, on=date(2026, 10, 3), reference="DK-300")
+        resp = self._sheet()
+        self.assertEqual(self._only_balance(resp)["since"], [])
+        self.assertNotContains(resp, "Since this order")
+
+    def test_an_order_shipped_again_counts_from_its_last_sale(self):
+        """Reopened and shipped again: the account's row above the standing
+        sale is what was owed before it, money paid in between included."""
+        self._move("100.00")
+        self._move("390.00", "order_sale", order=self.order)
+        self._move("-390.00", "return_sale", order=self.order, on=date(2026, 10, 2))
+        self._move("-30.00", "collection", on=date(2026, 10, 3))
+        self._move("390.00", "order_sale", order=self.order, on=date(2026, 10, 4))
+        bal = self._only_balance(self._sheet())
+        self.assertEqual((bal["previous"], bal["since"], bal["after"]),
+                         (Decimal("70.00"), [], Decimal("460.00")))
+
+    def test_a_payment_in_another_book_since_is_listed_too(self):
+        self._move("100.00")
+        ergene_account = CurrentAccount.objects.create(
+            book=self.ergene, contact=self.oleg, code="C-E", name=self.oleg.name,
+            type="customer", default_currency=self.usd)
+        self._move("50.00", account=ergene_account)
+        self._move("390.00", "order_sale", order=self.order)
+        self._move("-20.00", "collection", account=ergene_account, on=date(2026, 10, 2))
+        bal = self._only_balance(self._sheet())
+        self.assertEqual((bal["previous"], bal["after"]), (Decimal("150.00"), Decimal("520.00")))
+        self.assertEqual([line["amount"] for line in bal["since"]], [Decimal("-20.00")])
+
+    def test_a_combined_sheet_counts_from_the_first_to_ship(self):
+        self._move("100.00")
+        other = self._order(self.laleli, self.oleg, "DK-291", Decimal("10"), Decimal("5"))
+        self._move("390.00", "order_sale", order=self.order)
+        self._move("-20.00", "collection", on=date(2026, 10, 2))
+        self._move("50.00", "order_sale", order=other, on=date(2026, 10, 3))
+        resp = self.client.get(reverse("operating:order_print_combined"),
+                               {"ids": f"{self.order.pk},{other.pk}", "html": "1"})
+        bal = self._only_balance(resp)
+        self.assertEqual((bal["previous"], bal["this_orders"], bal["after"]),
+                         (Decimal("100.00"), Decimal("440.00"), Decimal("520.00")))
+        self.assertEqual([line["amount"] for line in bal["since"]], [Decimal("-20.00")])
+        self.assertContains(resp, "Since these orders")
 
     def test_when_we_owe_them_it_says_in_credit(self):
         self._move("-500.00", "collection")
@@ -210,6 +299,19 @@ class OrderPrintBalance(OlegsAccount, TestCase):
         self.assertIn(["Previous balance", 100.0], values)
         self.assertIn(["This order", 390.0], values)
         self.assertIn(["Balance due", 490.0], values)
+
+    def test_the_excel_lists_what_came_since(self):
+        from openpyxl import load_workbook
+        self._move("100.00")
+        self._move("390.00", "order_sale", order=self.order)
+        self._move("-200.00", "collection", on=date(2026, 10, 2))
+        resp = self.client.get(reverse("operating:order_excel", args=[self.order.pk]))
+        ws = load_workbook(BytesIO(resp.content)).active
+        values = [[c for c in row if c not in (None, "")] for row in ws.iter_rows(values_only=True)]
+        at = values.index(["Previous balance", 100.0])
+        self.assertEqual(values[at:at + 5], [
+            ["Previous balance", 100.0], ["This order", 390.0], ["Since this order"],
+            ["Payment received · 02 Oct 2026", -200.0], ["Balance due", 290.0]])
 
     def test_the_combined_excel_sums_the_books(self):
         from openpyxl import load_workbook

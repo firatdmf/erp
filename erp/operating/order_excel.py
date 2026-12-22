@@ -19,7 +19,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 
-from openpyxl.styles import Border, Font, PatternFill, Side
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.properties import PageSetupProperties
 
 from erp.nejum_credit import set_credit_footer
@@ -28,7 +28,7 @@ from erp.xlsx_utils import (
     GRID, RULE, FILL_HEAD, RIGHT, LEFT, TOP, INK, TEXT,
     F_TITLE, F_SUB, F_DOCNO, F_HEAD, F_VAL, F_VALB, F_TOTAL,
 )
-from django.utils.translation import ngettext
+from django.utils.translation import ngettext, override
 
 from marketing import units
 from .models import Order
@@ -236,25 +236,31 @@ def _write_balances(ws, r, balances, label_from, value_col, combined=False):
     """The customer's balance under the totals, as the printed sheet has
     it — see operating.order_balance. Returns the next free row.
 
-    Every figure stays a positive number in its account's currency, so it
-    sums; whether the customer owes or is in credit is said by the label,
-    the way the printed sheet says it."""
+    The balances stay positive numbers in their account's currency; whether
+    the customer owes or is in credit is said by the label, the way the
+    printed sheet says it. The lines since the order carry their sign."""
+    since_line = Alignment(horizontal="left", vertical="center", wrap_text=True, indent=3)
     for bal in balances:
         money = _money_format(bal["currency_code"])
         r += 1
         previous, after = bal["previous"], bal["after"]
         rows = [
             ("Previous balance (in credit)" if previous < 0 else "Previous balance",
-             abs(previous), False),
-            ("These orders" if combined else "This order", bal["this_orders"], False),
-            ("Balance due" if after > 0 else "In credit", abs(after), True),
+             abs(previous), F_VALB, RIGHT),
+            ("These orders" if combined else "This order", bal["this_orders"], F_VALB, RIGHT),
         ]
-        for lbl, val, strong in rows:
-            font = F_TOTAL if strong else F_VALB
-            cell(ws, r, label_from, lbl, font=font, border=GRID, align=RIGHT)
+        if bal["since"]:
+            rows.append(("Since these orders" if combined else "Since this order",
+                         None, F_VALB, LEFT))
+            rows += [(f"{s['label']} · {s['date']:%d %b %Y}", s["amount"], F_VAL, since_line)
+                     for s in bal["since"]]
+        rows.append(("Balance due" if after > 0 else "In credit", abs(after), F_TOTAL, RIGHT))
+        for lbl, val, font, align in rows:
+            cell(ws, r, label_from, lbl, font=font, border=GRID, align=align)
             merge(ws, r, label_from, value_col - 1)
             merge_border(ws, r, label_from, value_col - 1, GRID)
-            cell(ws, r, value_col, _dec(val), font=font, border=GRID, align=RIGHT, fmt=money)
+            cell(ws, r, value_col, None if val is None else _dec(val), font=font,
+                 border=GRID, align=RIGHT, fmt=money)
             r += 1
     return r
 
@@ -444,7 +450,9 @@ def build_order_workbook(order, white_label=False, balance=True, member=None):
     # ── The customer's balance ──
     if balance:
         from .order_balance import order_balances
-        r = _write_balances(ws, r, order_balances([order], {order.pk: Decimal(str(grand))}, member), 4, NCOLS)
+        with override("en"):    # the workbook's labels are English
+            balances = order_balances([order], {order.pk: Decimal(str(grand))}, member)
+        r = _write_balances(ws, r, balances, 4, NCOLS)
 
     # ── Notes ──
     if order.notes:
@@ -621,7 +629,8 @@ def build_combined_workbook(orders, white_label=False, balance=True, member=None
     # ── The customer's balance ── under the money columns, after the
     # table is measured: its labels are wider than any Price figure.
     from .order_balance import order_balances
-    balances = order_balances(orders, totals, member) if balance else []
+    with override("en"):    # the workbook's labels are English
+        balances = order_balances(orders, totals, member) if balance else []
 
     # The item rows get a filter, which is the first thing anyone who
     # exported this will want — by order, by product, by colour.

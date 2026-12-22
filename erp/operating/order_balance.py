@@ -1,17 +1,24 @@
 """The customer's balance, as an order sheet prints it under its total.
 
-    Previous balance         $1,180.50
-    This order               $4,250.00
-    Balance due              $5,430.50
+    Previous balance           $403.44
+    This order               $3,899.36
+    Since this order
+        Payment received · 16 Dec 2026    -$2,000.00
+    Balance due              $2,302.80
 
-"Previous" is everything on the customer's account EXCEPT the sale rows
-these orders wrote. A sale only reaches the account when the order ships
-(see accounting.services_accounts.post_order_movement), so the plain
-balance would leave an open order out and fold a shipped one into
-"previous" — the same sheet would add up differently the day it ships.
-Taking the orders' own rows out makes both read the same. Payments taken
-against the order are not sale rows, so they stay in "previous" and are
-counted.
+"Previous" is what the customer owed just before the order went onto the
+account: the balance the account page shows on the row above its sale.
+What came after the sale — payments, later orders — is listed one line
+each under "Since this order", so the sheet still ends at what they owe
+today. Folded into "previous" it showed a customer who owed 403.44 and
+then paid 2,000.00 as having been in credit before they bought anything.
+
+A sale only reaches the account when the order ships (see
+accounting.services_accounts.post_order_movement). An open order has no
+sale there yet, so everything on the account came before it, payments
+taken against it included, and there is nothing to list. Several orders
+on one sheet count from the first of them to ship. The orders' own sale
+rows are in neither part: "This order" is them.
 
 "Previous" is what the customer owes across every book the person
 printing may see, not only the book the order bills: the customer owes
@@ -32,8 +39,8 @@ in what they are billed in. An order priced in another currency is
 converted into it; where no rate can be had the block is left out
 rather than printed with a wrong figure in it.
 
-Nothing prints when nothing was owed before (the block would only
-repeat the total above it), nor for a balance that comes to zero, nor
+Nothing prints when nothing was owed before and nothing came since (the
+block would only repeat the total above it), nor for a balance that comes to zero, nor
 for an order with no customer on it: a walk-in sale posts to the shared
 retail account, whose balance is the shop's, not the person holding the
 sheet.
@@ -42,6 +49,8 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
+from django.db.models import Q
+from django.utils.translation import gettext as _
 
 CENT = Decimal("0.01")
 
@@ -71,29 +80,95 @@ def _in_account_currency(order, amount, currency, base_code):
     return (base * Decimal(str(rate))).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
-def _previous_balance(account, orders, currency, base_code):
-    """The account's balance without `orders`' own sale rows, or None."""
+def _own_rows(orders):
+    """Which account rows are the sales, and sales taken back, of `orders`."""
     from accounting.services_accounts import ORDER_MOVEMENT_TYPES
     from .models import Order
+    return Q(source_type=ContentType.objects.get_for_model(Order),
+             source_id__in=[o.pk for o in orders],
+             movement_type__in=ORDER_MOVEMENT_TYPES)
 
-    own = account.movements.live().filter(
-        source_type=ContentType.objects.get_for_model(Order),
-        source_id__in=[o.pk for o in orders],
-        movement_type__in=ORDER_MOVEMENT_TYPES,
-    )
+
+def _first_sale(orders):
+    """The earliest standing sale of `orders` on the account, or None while
+    none of them has shipped. The account's own order: date, then id."""
+    from accounting.services_accounts import _order_movement
+    sales = [m for m in map(_order_movement, orders) if m is not None]
+    return min(sales, key=lambda m: (m.date, m.pk), default=None)
+
+
+def _split_balance(account, orders, sale, currency, base_code):
+    """`account` without `orders`' own sale rows, as (balance before
+    `sale`, [(movement, amount), ...] since it), or None when a row can't
+    be put in the account's currency. No `sale` — all of it is before."""
+    own = _own_rows(orders)
+    live = account.movements.live()
     if currency.code == base_code:
         # cached_balance is the base sum of the live rows — recompute_balance.
-        rows = sum((m.amount_base for m in own), Decimal("0.00"))
-        return account.cached_balance - rows
-    balance = account.own_currency_balance()
-    if balance is None:
-        return None
-    for movement in own:
-        amount, _rate = account.in_own_currency(movement)
-        if amount is None:
+        balance = account.cached_balance
+
+        def value(movement):
+            return movement.amount_base
+    else:
+        # As own_currency_balance: a revaluation is not something owed.
+        live = live.exclude(movement_type="fx_adjustment")
+        balance = account.own_currency_balance()
+        if balance is None:
             return None
-        balance -= amount
-    return balance
+
+        def value(movement):
+            return account.in_own_currency(movement)[0]
+
+    since = []
+    if sale is not None:
+        since = [(m, value(m)) for m in
+                 live.exclude(pk__in=live.filter(own).values("pk"))
+                 .filter(Q(date__gt=sale.date) | Q(date=sale.date, pk__gt=sale.pk))
+                 .select_related("currency").order_by("date", "pk")]
+    taken_out = [value(m) for m in live.filter(own).select_related("currency")]
+    taken_out += [amount for _movement, amount in since]
+    if any(amount is None for amount in taken_out):
+        return None
+    return balance - sum(taken_out, Decimal("0.00")), since
+
+
+def _since_label(movement):
+    """What a row since the order is, in the customer's words."""
+    kind = movement.movement_type
+    if kind == "order_sale":
+        return _("Order %(no)s") % {"no": movement.reference or movement.source_id}
+    if kind == "return_sale":
+        return _("Order %(no)s taken back") % {"no": movement.reference or movement.source_id}
+    if kind in ("collection", "advance_in", "check_in"):
+        return _("Payment received")
+    if kind in ("payment", "advance_out", "check_out"):
+        return _("Paid to you")
+    return str(movement.get_movement_type_display())
+
+
+def _since_lines(rows):
+    """One line per row, oldest first. An order's sale and the return that
+    undid it (reopened, shipped again) are one line at what they come to,
+    and none when they come to nothing."""
+    from accounting.services_accounts import ORDER_MOVEMENT_TYPES
+    lines, by_order = [], {}
+    for movement, amount in sorted(rows, key=lambda r: (r[0].date, r[0].pk)):
+        line = None
+        if movement.movement_type in ORDER_MOVEMENT_TYPES and movement.source_id:
+            key = (movement.source_type_id, movement.source_id)
+            line = by_order.get(key)
+            if line is None:
+                line = by_order[key] = {"amount": Decimal("0.00")}
+                lines.append(line)
+        else:
+            line = {"amount": Decimal("0.00")}
+            lines.append(line)
+        line["amount"] += amount
+        # The last row says what the line is and when: an order shipped
+        # again is a sale on the day it went out again.
+        line["date"] = movement.date
+        line["label"] = _since_label(movement)
+    return [line for line in lines if line["amount"].quantize(CENT) != 0]
 
 
 def _customer_accounts(account, member):
@@ -126,8 +201,8 @@ def order_balances(orders, totals, member=None):
     Returns a list of dicts, one per currency, in the orders' own order:
     account (the first one the orders bill), books (each counted
     account's previous balance, as {account, previous}), currency_code,
-    symbol, previous, this_orders, after. Empty when nothing is owed
-    either way.
+    symbol, previous, this_orders, since (a list of {label, date, amount},
+    signed), after. Empty when nothing is owed either way.
     """
     base_code = getattr(settings, "BASE_CURRENCY_CODE", "USD")
     by_account = {}
@@ -152,13 +227,15 @@ def order_balances(orders, totals, member=None):
         billed = [o for a in currency_accounts for o in by_account.get(a.pk, [])]
         if not billed:
             continue
-        books = []
+        sale = _first_sale(billed)
+        books, since = [], []
         for account in currency_accounts:
-            previous = _previous_balance(account, billed, currency, base_code)
-            if previous is None:
+            split = _split_balance(account, billed, sale, currency, base_code)
+            if split is None:
                 books = None
                 break
-            books.append({"account": account, "previous": previous})
+            books.append({"account": account, "previous": split[0]})
+            since += split[1]
         if books is None:
             continue
         this_orders = Decimal("0.00")
@@ -172,8 +249,9 @@ def order_balances(orders, totals, member=None):
         if this_orders is None:
             continue
         previous = sum((b["previous"] for b in books), Decimal("0.00"))
-        after = previous + this_orders
-        if previous.quantize(CENT) == 0 or after.quantize(CENT) == 0:
+        since = _since_lines(since)
+        after = previous + this_orders + sum((s["amount"] for s in since), Decimal("0.00"))
+        if after.quantize(CENT) == 0 or (previous.quantize(CENT) == 0 and not since):
             continue
         # What the sum is made of: only accounts holding something, and
         # none at all when a single one does — it is the sum.
@@ -185,6 +263,7 @@ def order_balances(orders, totals, member=None):
             "symbol": currency.symbol or currency.code,
             "previous": previous,
             "this_orders": this_orders,
+            "since": since,
             "after": after,
         })
     return balances

@@ -17726,3 +17726,19 @@ msgstr "Görev silinemedi. Lütfen tekrar deneyin."
 
 msgid "Paid from"
 msgstr "Ödendiği hesap"
+
+msgid "Since this order"
+msgstr "Bu siparişten sonra"
+
+msgid "Since these orders"
+msgstr "Bu siparişlerden sonra"
+
+msgid "Payment received"
+msgstr "Alınan ödeme"
+
+msgid "Paid to you"
+msgstr "Size ödenen"
+
+#, python-format
+msgid "Order %(no)s taken back"
+msgstr "%(no)s siparişi geri alındı"

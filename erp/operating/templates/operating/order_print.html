@@ -235,7 +235,8 @@
      customer owes one business, and a white-label sheet would say who
      sent it. One block per currency. See operating.order_balance for
      what "previous" leaves out, and why nothing prints when the balance
-     comes to zero.{% endcomment %}
+     comes to zero. What came after a shipped order is listed under it,
+     a line each.{% endcomment %}
   {% for bal in order_balances %}
   <table class="balance" cellspacing="0" cellpadding="0">
     <tr>
@@ -246,6 +247,17 @@
       <td class="lbl">{% if combined %}{% trans "These orders" %}{% else %}{% trans "This order" %}{% endif %}</td>
       <td class="val">{{ bal.symbol }}{{ bal.this_orders|floatformat:"2u"|intcomma:False }}</td>
     </tr>
+    {% if bal.since %}
+    <tr>
+      <td class="lbl" colspan="2">{% if combined %}{% trans "Since these orders" %}{% else %}{% trans "Since this order" %}{% endif %}</td>
+    </tr>
+    {% for line in bal.since %}
+    <tr class="since">
+      <td class="lbl">{{ line.label }} · {{ line.date|date:"d M Y" }}</td>
+      <td class="val">{% if line.amount < 0 %}-{% endif %}{{ bal.symbol }}{{ line.amount|floatformat:"2u"|intcomma:False|cut:"-" }}</td>
+    </tr>
+    {% endfor %}
+    {% endif %}
     <tr class="after">
       <td class="lbl">{% if bal.after > 0 %}{% trans "Balance due" %}{% else %}{% trans "In credit" %}{% endif %}</td>
       <td class="val">{{ bal.symbol }}{{ bal.after|floatformat:"2u"|intcomma:False|cut:"-" }}</td>

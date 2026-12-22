@@ -83,17 +83,31 @@ _CUSTOMER_FIELDS = ("contact_id", "company_id", "web_client_id")
 
 
 def _customer_label(order):
+    return _customer_label_of(order.contact_id, order.company_id, order.web_client_id,
+                              order.guest_first_name, order.guest_last_name)
+
+
+def _customer_label_of(contact_id, company_id, web_client_id, first=None, last=None):
+    """Who an order's customer is, from its ids — so the customer it had
+    before a save can be named in the history beside the one it has now."""
+    from crm.models import Company, Contact
     try:
-        if order.contact_id and order.contact:
-            return f"{order.contact.name} (Contact)"
-        if order.company_id and order.company:
-            return f"{order.company.name} (Company)"
-        if order.web_client_id and order.web_client:
-            wc = order.web_client
-            return f"{getattr(wc, 'name', None) or wc.username} (Web)"
+        if contact_id:
+            name = Contact.objects.filter(pk=contact_id).values_list("name", flat=True).first()
+            if name:
+                return f"{name} (Contact)"
+        if company_id:
+            name = Company.objects.filter(pk=company_id).values_list("name", flat=True).first()
+            if name:
+                return f"{name} (Company)"
+        if web_client_id:
+            from authentication.models import WebClient
+            wc = WebClient.objects.filter(pk=web_client_id).first()
+            if wc:
+                return f"{getattr(wc, 'name', None) or wc.username} (Web)"
     except Exception:
         pass
-    g = " ".join(x for x in [order.guest_first_name, order.guest_last_name] if x)
+    g = " ".join(x for x in [first, last] if x)
     return f"{g} (Guest)" if g else None
 
 
@@ -131,7 +145,11 @@ def _audit_order_saved(sender, instance, created, **kwargs):
                 else:
                     _log(instance, "field", field=f, old=ov, new=nv)
         if any(old.get(f) != getattr(instance, f, None) for f in _CUSTOMER_FIELDS):
-            _log(instance, "field", field="customer", new=_customer_label(instance) or "—")
+            before = _customer_label_of(old.get("contact_id"), old.get("company_id"),
+                                        old.get("web_client_id"),
+                                        old.get("guest_first_name"), old.get("guest_last_name"))
+            _log(instance, "field", field="customer",
+                 old=before or "—", new=_customer_label(instance) or "—")
     except Exception:
         pass
 

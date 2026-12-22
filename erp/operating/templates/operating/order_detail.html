@@ -156,6 +156,26 @@
   }
   .od-card-h { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
   .od-card-h h3 { font: 700 14px var(--font-sans); color: #0F1419; margin: 0; letter-spacing: -0.005em; }
+  /* The customer card's "Attach an item" menu (partials/_customer_card.html). */
+  .od-cust .od-cust-n:has(.od-cust-attach) { display: flex; align-items: center; gap: 6px; }
+  .od-cust-attach { position: relative; display: inline-flex; }
+  /* base.css pads every <button>; this one is just the icon. */
+  .od-cust-attach-btn { width: 26px; height: 26px; padding: 0; margin: 0; border: 1px solid #E2E8EE;
+    border-radius: 7px; background: #fff; color: #64748B; font-size: 12px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; }
+  .od-cust-attach-btn:hover { border-color: #147F74; color: #147F74; }
+  .od-cust-attach-menu {
+    position: absolute; left: 0; top: calc(100% + 6px); min-width: 160px; z-index: 40;
+    background: #fff; border: 1px solid #E2E8EE; border-radius: 11px; padding: 6px;
+    box-shadow: 0 14px 34px rgba(15,23,31,0.14);
+  }
+  .od-cust-attach-menu button, .od-cust-attach-menu a {
+    display: flex; align-items: center; gap: 9px; width: 100%; box-sizing: border-box;
+    padding: 8px 10px; border: 0; background: transparent; border-radius: 8px;
+    font: 600 12.5px var(--font-sans); color: #374151; cursor: pointer; text-align: left; text-decoration: none;
+  }
+  .od-cust-attach-menu i { color: #147F74; width: 13px; }
+  .od-cust-attach-menu button:hover, .od-cust-attach-menu a:hover { background: #F0FDFA; color: #0F766E; }
   .od-card-sub { font: 500 11.5px var(--font-sans); color: var(--gray-500); margin-left: auto; }
 
   /* STATUS PICKER */
@@ -694,18 +714,19 @@
     font-family: var(--font-mono, monospace); font-size: 11.5px; color: #6b7280;
   }
 
-  /* Customer edit / create form. */
-  .od-cust-edit, .od-cust-create { display: none; }
-  .od-card.editing .od-cust-edit { display: block; }
-  .od-card.editing .od-cust-view { display: none; }
-  .od-card.creating .od-cust-create { display: block; }
-  .od-card.creating .od-cust-view,
-  .od-card.creating .od-cust-edit { display: none; }
+  /* Customer edit, and the "create new" panel inside it. */
+  .od-cust-edit, .od-cust-new { display: none; }
+  .od-card.editing .od-cust-edit,
+  .od-card.creating .od-cust-edit { display: block; }
+  .od-card.creating .od-cust-new { display: flex; flex-direction: column; gap: 8px;
+    margin: 0 0 10px; padding: 12px; background: #F8FAFC; border: 1px solid #E2E8EE; border-radius: 8px; }
+  .od-card.editing .od-cust-view,
+  .od-card.creating .od-cust-view { display: none; }
   .od-cust-flbl {
     display:block; font:600 11px var(--font-sans); color:var(--gray-500);
     text-transform:uppercase; letter-spacing:.06em; margin-bottom:2px;
   }
-  /* Source picker (CRM / Web / Guest) mirroring the create-order form */
+  /* Radio chips ("Charge to"). */
   .od-cust-srcs { display:flex; gap:6px; margin-top:4px; }
   .od-cust-src {
     flex:1; padding:8px 6px; text-align:center; cursor:pointer;
@@ -721,37 +742,52 @@
   }
   .od-cust-src:has(input:checked) i { color:#147F74; }
   .od-cust-src:hover { border-color:#94A3B8; }
-  .od-cust-grp #od-webclient-search-results .product_autocomplete_list ul {
-    list-style:none; margin:4px 0 0; padding:4px;
-    background:#fff; border:1px solid #E2E8EE; border-radius:8px;
-    box-shadow:0 8px 24px rgba(15,23,31,0.08);
-    position:absolute; left:0; right:0; top:100%; z-index:30;
-    max-height:240px; overflow-y:auto;
-  }
-  .od-cust-grp #od-webclient-search-results li {
-    padding:8px 10px; border-radius:6px; cursor:pointer;
-    font:500 12.5px var(--font-sans); color:#0F1419;
-  }
-  .od-cust-grp #od-webclient-search-results li:hover { background:#F0FDFA; }
   .od-cust-field {
     transition: background 140ms, border-color 140ms;
   }
   .od-cust-field.htmx-request { background: #FEF3C7; }
   .od-cust-field.htmx-settling { background: #DCFCE7; }
-  .od-cust-ac { position: relative; }
-  .od-cust-ac .customer-autocomplete-list {
+  /* The customer picker, as the order form draws it (.co-sup there): the
+     results drop over the card, the pick is a chip whose × gives the
+     search back. */
+  .od-cust-sup { position: relative; }
+  .od-cust-sup[hidden] { display: none; }
+  .od-cust-sup-results .customer-autocomplete-list {
     list-style: none; margin: 4px 0 0; padding: 4px;
-    background: #fff; border: 1px solid #E2E8EE; border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(15,23,31,0.08);
+    background: #fff; border: 1px solid #DDE3EA; border-radius: 10px;
+    box-shadow: 0 10px 26px rgba(15,20,25,.13);
     position: absolute; left: 0; right: 0; top: 100%; z-index: 30;
-    max-height: 240px; overflow-y: auto;
+    max-height: 236px; overflow-y: auto;
   }
-  .od-cust-ac .customer-ac-item {
-    padding: 8px 10px; border-radius: 6px; cursor: pointer;
-    font: 500 12.5px var(--font-sans); color: #0F1419;
+  .od-cust-sup-results li {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 10px; border-radius: 7px; cursor: pointer;
+    font: 600 12.5px var(--font-sans); color: #0F1419;
   }
-  .od-cust-ac .customer-ac-item:hover { background: #F0FDFA; }
-  .od-cust-ac .customer-ac-empty { padding: 8px 10px; color: #9ca3af; font-size: 12px; }
+  .od-cust-sup-results li i { color: #147F74; font-size: 12px; }
+  .od-cust-sup-results li:hover { background: #EFF6F5; }
+  .od-cust-sup-results .customer-ac-empty { cursor: default; font-weight: 500; font-style: italic; color: #6B7280; justify-content: center; }
+  .od-cust-sup-results .customer-ac-empty:hover { background: transparent; }
+  .od-cust-sup-results .customer-ac-create { color: #0B5F60; }
+  .od-cust-chip { display: flex; align-items: center; gap: 8px; height: 40px; margin-top: 4px;
+    padding: 0 8px 0 12px; border: 1px solid #BFE0DB; background: #EFF6F5; border-radius: 9px;
+    font: 700 13.5px var(--font-sans); color: #0B5F60; }
+  .od-cust-chip[hidden] { display: none; }
+  .od-cust-pick-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .od-cust-locked { margin-bottom: 10px; padding: 9px 11px; border-radius: 8px; background: #F8FAFC;
+    border: 1px solid #E2E8EE; font: 500 12.5px var(--font-sans); color: #475569; }
+  .od-cust-locked i { color: #94A3B8; margin-right: 4px; }
+  .od-cust-pick-actions[hidden] { display: none; }
+  .od-cust-chip i { color: #147F74; }
+  .od-cust-chip > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Drawn, not typed: a "×" glyph sits on the baseline, never centred. */
+  .od-cust-chip-x { flex: 0 0 auto; width: 24px; height: 24px; border: 0; border-radius: 6px; cursor: pointer;
+    background: transparent; color: #0B5F60; padding: 0; position: relative; font-size: 0; line-height: 0; }
+  .od-cust-chip-x::before, .od-cust-chip-x::after { content: ''; position: absolute; top: 50%; left: 50%;
+    width: 11px; height: 1.8px; background: currentColor; border-radius: 2px; }
+  .od-cust-chip-x::before { transform: translate(-50%,-50%) rotate(45deg); }
+  .od-cust-chip-x::after { transform: translate(-50%,-50%) rotate(-45deg); }
+  .od-cust-chip-x:hover { background: #DCEBE9; }
   .od-prod { display: flex; align-items: center; gap: 10px; }
   .od-prod-img {
     width: 36px; height: 36px; border-radius: 7px; flex-shrink: 0;
@@ -3807,60 +3843,163 @@
       const card = section.querySelector('.od-card');
       if (!card) return;
       const mode = btn.getAttribute('data-od-cust-mode');
+      if (mode === 'view' && typeof htmx !== 'undefined') {
+        // Back to the card as saved: a staged pick is dropped, not kept.
+        htmx.ajax('GET', '{% url "operating:order_customer_card" order.pk %}',
+                  { target: SECTION_SEL, swap: 'outerHTML' });
+        return;
+      }
       card.classList.remove('editing', 'creating');
       if (mode === 'edit') card.classList.add('editing');
       else if (mode === 'create') card.classList.add('creating');
     });
 
-    // Autocomplete pick (contact / company) → POST switch with HTMX.
+    // "Attach an item" on the customer card: the menu, then a task through
+    // the shared task sidebar or files into the customer's CRM files.
     document.addEventListener('click', (e) => {
-      const li = e.target.closest('.customer-ac-item');
-      if (!li) return;
-      const section = li.closest(SECTION_SEL) || document.querySelector(SECTION_SEL);
-      if (!section || typeof htmx === 'undefined') return;
-      const type = li.getAttribute('data-type');
-      const pk   = li.getAttribute('data-pk');
-      const url  = '{% url "operating:order_customer_card" order.pk %}';
-      htmx.ajax('POST', url, {
-        target: SECTION_SEL,
-        swap: 'outerHTML',
-        values: { action: 'switch', customer_type: type, customer_pk: pk },
-        headers: { 'X-CSRFToken': CSRF },
-      });
+      const open = document.querySelector('.od-cust-attach-menu:not([hidden])');
+      const toggle = e.target.closest('[data-od-cust-attach-btn]');
+      if (open && !open.parentElement.contains(e.target)) open.hidden = true;
+      if (toggle) {
+        const menu = toggle.parentElement.querySelector('.od-cust-attach-menu');
+        menu.hidden = !menu.hidden;
+        return;
+      }
+      const item = e.target.closest('[data-od-cust-attach-item]');
+      if (!item) return;
+      const box = item.closest('[data-od-cust-attach]');
+      item.closest('.od-cust-attach-menu').hidden = true;
+      if (item.dataset.odCustAttachItem === 'task' && typeof openTaskSidebar === 'function') {
+        openTaskSidebar();
+        setTaskAttachment(box.dataset.kind, box.dataset.pk, box.dataset.name);
+      } else if (item.dataset.odCustAttachItem === 'file') {
+        box.querySelector('[data-od-cust-attach-files]').click();
+      }
+    });
+    document.addEventListener('change', async (e) => {
+      const input = e.target.closest('[data-od-cust-attach-files]');
+      if (!input || !input.files.length) return;
+      const box = input.closest('[data-od-cust-attach]');
+      const fd = new FormData();
+      Array.from(input.files).forEach(f => fd.append('files', f));
+      input.value = '';
+      let msg = box.dataset.tFailed;
+      try {
+        const res = await fetch(box.dataset.uploadUrl, {
+          method: 'POST', body: fd, credentials: 'same-origin',
+          headers: { 'X-CSRFToken': CSRF },
+        });
+        if (res.ok) {
+          // A rejected file is named in the HX-Trigger header (crm.views).
+          const trig = res.headers.get('HX-Trigger');
+          msg = trig ? JSON.parse(trig).attachmentError : box.dataset.tFiled;
+        }
+      } catch (err) { /* network: keep the failure message */ }
+      const toast = document.getElementById('toastNotification');
+      if (!toast) { alert(msg); return; }
+      toast.querySelector('.toast-message-global').textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 4000);
     });
 
-    // Source picker (CRM / Web / Guest) — purely client-side toggle of
-    // which field block is visible. The actual swap happens only when
-    // the user picks a customer / converts to guest.
-    document.addEventListener('change', (e) => {
-      const radio = e.target.closest('input[name="od_cust_source"]');
-      if (!radio) return;
-      const section = radio.closest(SECTION_SEL);
+    // The customer picker, as on the order form. The chip's × gives the
+    // search back; the order keeps its customer until another is picked.
+    document.addEventListener('click', (e) => {
+      const x = e.target.closest('[data-od-cust-change]');
+      const section = x && x.closest(SECTION_SEL);
       if (!section) return;
-      const src = radio.value;
-      section.querySelectorAll('.od-cust-grp').forEach(grp => {
-        grp.style.display = grp.dataset.grp === src ? '' : 'none';
-      });
+      section.querySelector('[data-od-cust-chip]').hidden = true;
+      const box = section.querySelector('[data-od-cust-search]');
+      box.hidden = false;
+      box.querySelector('input').focus();
     });
 
-    // Web client autocomplete pick. base.html may load an unrelated
-    // selectWebClient from create_edit_order.js; we override on DOMContentLoaded
-    // so our version wins on the order detail page.
-    function odSelectWebClient(pk, name) {
-      const url = '{% url "operating:order_customer_card" order.pk %}';
-      if (typeof htmx === 'undefined') return;
-      htmx.ajax('POST', url, {
-        target: SECTION_SEL,
-        swap: 'outerHTML',
-        values: { action: 'switch', customer_type: 'web_client', customer_pk: pk },
-        headers: { 'X-CSRFToken': CSRF },
-      });
-    }
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', () => { window.selectWebClient = odSelectWebClient; });
-    } else {
-      window.selectWebClient = odSelectWebClient;
-    }
+    // No match: the search's "Create a new customer" row opens the create
+    // panel with the typed name in it. Creating starts from a search, so
+    // nobody makes a second card for someone already in the CRM.
+    document.addEventListener('click', (e) => {
+      const row = e.target.closest('.customer-ac-create');
+      const section = row && row.closest(SECTION_SEL);
+      if (!section) return;
+      const card = section.querySelector('.od-card');
+      card.classList.remove('editing');
+      card.classList.add('creating');
+      row.closest('#od-cust-search-results').innerHTML = '';
+      const name = card.querySelector('.od-cust-new input[name="name"]');
+      if (name) { name.value = row.dataset.name || ''; name.focus(); }
+    });
+
+    // Search pick (contact / company): staged in the chip, not saved. The
+    // card's Save asks "from X to Y?" before the order changes hands.
+    document.addEventListener('click', (e) => {
+      const li = e.target.closest('#od-cust-search-results .customer-ac-item');
+      if (!li) return;
+      const form = li.closest('.od-cust-pick');
+      form.customer_type.value = li.dataset.type;
+      form.customer_pk.value = li.dataset.pk;
+      form.dataset.picked = li.dataset.name || '';
+      const chip = form.querySelector('[data-od-cust-chip]');
+      chip.querySelector('i').className = 'fa fa-' + (li.dataset.type === 'company' ? 'briefcase' : 'user');
+      chip.querySelector('span').textContent = li.dataset.name || '';
+      chip.hidden = false;
+      form.querySelector('[data-od-cust-search]').hidden = true;
+      li.closest('#od-cust-search-results').innerHTML = '';
+      form.querySelector('[data-od-cust-pick-actions]').hidden = false;
+    });
+
+    // Both ways of changing the customer — a pick, or a new one made —
+    // ask first, naming who the order goes from and to.
+    document.addEventListener('htmx:confirm', (e) => {
+      const form = e.target.closest && e.target.closest('[data-od-cust-confirm]');
+      if (!form || e.target !== form) return;
+      const section = form.closest(SECTION_SEL);
+      const next = form.classList.contains('od-cust-new')
+        ? (form.querySelector('input[name="name"]').value || '').trim()
+        : (form.dataset.picked || '');
+      if (!next) { e.preventDefault(); return; }
+      const old = form.dataset.current || '';
+      const msg = (old ? section.dataset.tChange : section.dataset.tSet)
+        .replace('%(old)s', old).replace('%(new)s', next);
+      e.preventDefault();
+      if (window.confirm(msg)) e.detail.issueRequest(true);
+    });
+
+    // The create panel: a company has no company it works for.
+    document.addEventListener('change', (e) => {
+      const kind = e.target.closest('[data-od-cust-kind]');
+      if (!kind) return;
+      const row = kind.form.querySelector('[data-od-cust-company]');
+      row.hidden = kind.value === 'company';
+      if (row.hidden) row.querySelector('input').value = '';
+    });
+
+    // "Company they work for" searches CRM's companies as it is typed: a
+    // match is picked and linked, a name with no match is made with them.
+    let odCompanyTimer = null, odCompanySeq = 0;
+    document.addEventListener('input', (e) => {
+      const input = e.target.closest('[data-od-cust-company] input');
+      if (!input) return;
+      const results = input.parentElement.querySelector('[data-od-cust-company-results]');
+      clearTimeout(odCompanyTimer);
+      const q = input.value.trim();
+      if (!q) { results.innerHTML = ''; return; }
+      odCompanyTimer = setTimeout(() => {
+        const mine = ++odCompanySeq;
+        fetch("{% url 'crm:customer_autocomplete' %}?only=company&customer=" + encodeURIComponent(q),
+              { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+          .then(r => r.text())
+          .then(html => { if (mine === odCompanySeq) results.innerHTML = html; })
+          .catch(() => {});
+      }, 300);
+    });
+    document.addEventListener('click', (e) => {
+      const li = e.target.closest('[data-od-cust-company-results] .customer-ac-item');
+      if (!li) return;
+      odCompanySeq++;
+      const results = li.closest('[data-od-cust-company-results]');
+      results.parentElement.querySelector('input').value = li.dataset.name || '';
+      results.innerHTML = '';
+    });
   })();
 </script>
 {% comment %}The chevron on Print and Excel: no balance, or no name.{% endcomment %}

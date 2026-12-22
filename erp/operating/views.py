@@ -3442,6 +3442,11 @@ def order_customer_card_view(request, pk):
 
     if request.method == "POST":
         action = (request.POST.get("action") or "").strip()
+        # A web order came from the customer themselves: whose it is
+        # stays, and so does who pays: the person, never their company.
+        # The delivery details can still change.
+        if order.web_client_id and action in {"switch", "clear", "create_customer", "charge_to"}:
+            return HttpResponse(status=403)
 
         # ── Switch to an existing customer ───────────────────
         if action == "switch":
@@ -3473,7 +3478,8 @@ def order_customer_card_view(request, pk):
                 order.is_guest_order = True
             order.save(update_fields=fields_changed)
             _save_current_account_link(prev_current_account_id)
-            mode = "edit"
+            # Picked: the card shows them, as the order form folds its step.
+            mode = "view"
 
         # ── Clear linked customer ────────────────────────────
         elif action == "clear":
@@ -3569,34 +3575,41 @@ def order_customer_card_view(request, pk):
                 order.save(update_fields=[field, "updated_at"])
             mode = "edit"
 
-        # ── Create brand-new Contact + link + current account ───────────
-        elif action == "create_contact":
+        # ── A new customer, made and linked ──────────────────────
+        # The order form's "create new" panel, on the card: a person (and
+        # the company they work for, found or made) or a company, reached
+        # from a search that found nothing (crm.views.create_quick_customer).
+        elif action == "create_customer":
+            from django.utils.translation import gettext as _g
+            from crm.models import DuplicateName
+            from crm.views import create_quick_customer
+            kind = "company" if request.POST.get("kind") == "company" else "contact"
             name = (request.POST.get("name") or "").strip()
+            model = Company if kind == "company" else Contact
+            duplicate = (_g("A company named %(name)s already exists — search for it and link it instead.")
+                         if kind == "company" else
+                         _g("A contact named %(name)s already exists — search for it and link it instead."))
             if not name:
                 mode = "create"
+            elif model.objects.filter(name__iexact=name).exists():
+                create_error = duplicate % {"name": name}
+                mode = "create"
             else:
-                from crm.models import DuplicateName
                 prev_current_account_id = order.current_account_id
-                email_val = (request.POST.get("email") or "").strip()
-                phone_val = (request.POST.get("phone") or "").strip()
                 try:
-                    new_contact = Contact.objects.create(
-                        name=name,
-                        email=[email_val] if email_val else [],
-                        phone=[phone_val] if phone_val else [],
+                    customer = create_quick_customer(
+                        kind=kind, name=name,
+                        phone=(request.POST.get("phone") or "").strip(),
+                        email=(request.POST.get("email") or "").strip(),
                         address=(request.POST.get("address") or "").strip(),
-                        country=(request.POST.get("country") or "").strip(),
+                        company=(request.POST.get("company") or "").strip(),
                     )
                 except DuplicateName:
-                    # Back to the create form, saying why, with what was
-                    # typed still in it.
-                    from django.utils.translation import gettext as _g
-                    create_error = _g("A contact named %(name)s already exists — "
-                                     "search for it and link it instead.") % {"name": name}
+                    create_error = duplicate % {"name": name}
                     mode = "create"
                 else:
-                    order.contact = new_contact
-                    order.company = None
+                    order.contact = customer if kind == "contact" else None
+                    order.company = customer if kind == "company" else None
                     order.charge_contact_personally = False
                     order.save(update_fields=["contact", "company",
                                               "charge_contact_personally", "updated_at"])
@@ -5073,11 +5086,14 @@ class OrderEdit(UpdateView):
                         except (ValueError, TypeError):
                             pass  # bad input — keep existing
 
-                # Handle customer update
+                # Handle customer update. Not on a web order: it came from
+                # the customer themselves, so whose it is stays.
                 customer_pk = self.request.POST.get("customer_pk")
                 customer_type = self.request.POST.get("customer_type")
 
-                if customer_type == "retail":
+                if self.object.web_client_id:
+                    pass
+                elif customer_type == "retail":
                     rname = self.request.POST.get("retail_customer_name", "").strip()
                     rphone = self.request.POST.get("retail_customer_phone", "").strip()
                     raddress = self.request.POST.get("retail_customer_address", "").strip()
@@ -7736,6 +7752,10 @@ def create_web_order(request):
                 order = Order.objects.create(
                     web_client=web_client,
                     contact=contact,
+                    # The person who ordered is charged, never a company
+                    # they may be filed under: said here, so nothing that
+                    # re-reads the account moves it to the company's.
+                    charge_contact_personally=True,
                     current_account=account,
                     currency=currency,
                     split_group=split_group,

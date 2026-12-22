@@ -298,12 +298,12 @@
       {% if order %}
         {% comment %}Hidden anchor with preset customer info — read by the edit-mode bootstrap below to switch tabs and prefill.{% endcomment %}
         {% if order.contact %}
-          <span id="co-customer-preset" hidden
+          <span id="co-customer-preset" hidden{% if order.web_client_id %} data-locked="1"{% endif %}
                 data-type="contact"
                 data-pk="{{ order.contact.pk }}"
                 data-name="{{ order.contact.name|capfirst }}"></span>
         {% elif order.company %}
-          <span id="co-customer-preset" hidden
+          <span id="co-customer-preset" hidden{% if order.web_client_id %} data-locked="1"{% endif %}
                 data-type="company"
                 data-pk="{{ order.company.pk }}"
                 data-name="{{ order.company.name|capfirst }}"></span>
@@ -3714,6 +3714,13 @@
         }
       } else if (type === 'contact' || type === 'company') {
         coApplyCustomerSelection(type, preset.dataset.pk, preset.dataset.name || '');
+        // A web order came from the customer themselves: whose it is
+        // stays, so its chip has no × to change it.
+        if (preset.dataset.locked) {
+          var lockedChip = document.getElementById('co-customer-selected');
+          lockedChip.querySelector('.co-sup-clear').hidden = true;
+          lockedChip.insertAdjacentHTML('beforeend', '<i class="fa fa-lock" title="{% filter escapejs %}{% trans "Placed online by the customer, so its customer can't be changed." %}{% endfilter %}"></i>');
+        }
       }
     }
 

@@ -139,3 +139,24 @@ class WebOrderBookTest(TestCase):
                 self.assertEqual(r.status_code, 409)
                 self.assertEqual(r.json()["unknown"], [line["product_variant_sku"]])
         self.assertFalse(Order.objects.exists())
+
+
+class AWebOrderChargesThePerson(WebOrderBookTest):
+    """The website has no company choice: the person who ordered pays,
+    and the order says so, so nothing re-reading its account moves it to
+    a company the person is filed under."""
+
+    def test_charged_personally_even_under_a_company(self):
+        from accounting.services_accounts import get_or_create_current_account_for_order
+        from crm.models import Company
+        known = Contact.objects.create(name="Ayse Y.", email=["ayse@example.com"],
+                                       directory=self.laleli.directory,
+                                       company=Company.objects.create(name="Ayse Perde",
+                                                                      directory=self.laleli.directory))
+        self.assertEqual(self.post(self.ayse).status_code, 201)
+        order = Order.objects.get()
+        self.assertEqual(order.contact, known)
+        self.assertTrue(order.charge_contact_personally)
+        self.assertEqual(get_or_create_current_account_for_order(order, book=self.laleli),
+                         order.current_account)
+        self.assertEqual(order.current_account.contact, known)

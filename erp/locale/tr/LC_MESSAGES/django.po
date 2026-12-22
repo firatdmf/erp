@@ -17742,3 +17742,13 @@ msgstr "Size ödenen"
 #, python-format
 msgid "Order %(no)s taken back"
 msgstr "%(no)s siparişi geri alındı"
+
+#: accounting/templates/accounts/movement_form.html
+msgid "No products"
+msgstr "Ürün yok"
+
+#: accounting/templates/accounts/movement_form.html
+msgid "+%(n)s more"
+msgid_plural "+%(n)s more"
+msgstr[0] "+%(n)s tane daha"
+msgstr[1] "+%(n)s tane daha"

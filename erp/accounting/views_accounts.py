@@ -1675,12 +1675,39 @@ class CurrentAccountMovementCreate(View):
 # ---------------------------------------------------------------------------
 # Movement edit / delete — hand-entered rows only
 # ---------------------------------------------------------------------------
-def _credit_orders(current_account):
+def _credit_orders(current_account, movement=None):
     """The account's orders, newest first: what a credit taking back a
-    sale may be against, so its credit note is numbered after the order."""
+    sale may be against, so its credit note is numbered after the order.
+    Cancelled orders are left out, except the one the row being edited
+    is already against, so opening it doesn't silently drop the link."""
+    from django.db.models import Q
     from operating.models import Order
-    return (Order.objects.filter(current_account=current_account)
-            .only("pk", "order_number", "order_date").order_by("-pk"))
+    hidden = Q(status="cancelled")
+    if movement is not None and movement.order_id:
+        hidden &= ~Q(pk=movement.order_id)
+    orders = (Order.objects.filter(current_account=current_account).exclude(hidden)
+              .select_related("currency")
+              .prefetch_related("items__product", "adjustments")
+              .order_by("-pk"))
+    # Each pick shows enough to tell the orders apart: when, where it
+    # stands, what it came to and what was in it.
+    picks = []
+    for o in orders:
+        titles = []
+        for item in o.items.all():
+            if item.product.title not in titles:
+                titles.append(item.product.title)
+        picks.append({
+            "pk": o.pk,
+            "number": o.order_number or o.pk,
+            "date": o.order_date,
+            "status": o.get_status_display(),
+            "total": o.total_value(),
+            "currency": (o.currency.symbol or o.currency.code) if o.currency else "$",
+            "products": titles[:2],
+            "more": len(titles) - 2 if len(titles) > 2 else 0,
+        })
+    return picks
 
 
 def _set_credit_order(mv, request, current_account):
@@ -1838,7 +1865,7 @@ class CurrentAccountMovementEdit(View):
             "movement_type_choices": _movement_choices_including(
                 mv.movement_type, current_account, mv),
             "currencies": _currencies(),
-            "credit_orders": _credit_orders(current_account),
+            "credit_orders": _credit_orders(current_account, mv),
             **_movement_currency_rule(current_account, mv),
         })
 

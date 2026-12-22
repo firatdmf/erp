@@ -84,6 +84,34 @@
   .mf-f input::placeholder, .mf-f textarea::placeholder { color: var(--gray-500); }
   .mf-f select:disabled { background: #F4F7FB; color: var(--gray-600); cursor: not-allowed; }
   .mf-hint { font: 500 11.5px var(--font-sans); color: var(--gray-500); }
+
+  /* Order picker: two lines per order (see the field). */
+  .mf-op { position: relative; }
+  .mf-op-btn {
+    width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
+    padding: 8px 12px; min-height: 42px; background: white; border: 1px solid #E0E6EE; border-radius: 8px;
+    color: var(--ink); cursor: pointer;
+  }
+  .mf-op-btn:focus-visible, .mf-op-btn[aria-expanded="true"] { border-color: var(--nejum-teal-500); box-shadow: 0 0 0 3px rgba(20,127,116,0.12); outline: none; }
+  .mf-op-btn svg { width: 16px; height: 16px; margin-left: auto; flex: none; color: var(--gray-500); }
+  .mf-op-now { min-width: 0; }
+  .mf-op-list {
+    position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px);
+    max-height: 320px; overflow-y: auto; background: white;
+    border: 1px solid #E0E6EE; border-radius: 10px; box-shadow: 0 10px 30px rgba(15,23,42,0.12); padding: 4px;
+  }
+  .mf-op-list[hidden] { display: none; }
+  .mf-f .mf-op-row {
+    display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: 7px; cursor: pointer;
+    text-transform: none; letter-spacing: 0; color: var(--ink); font: 400 13px var(--font-sans);
+  }
+  .mf-op-row:hover, .mf-op-row:has(input:focus-visible) { background: #F4F7FB; }
+  .mf-op-row:has(input:checked) { background: rgba(20,127,116,0.08); }
+  .mf-f .mf-op-row input { width: 16px; height: 16px; margin: 2px 0 0; padding: 0; flex: none; accent-color: var(--nejum-teal-600); }
+  .mf-op-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .mf-op-txt b { font: 600 13px var(--font-sans); color: var(--ink); }
+  .mf-op-txt em { font: 600 11px var(--font-sans); font-style: normal; color: var(--gray-600); background: #EEF1F5; padding: 1px 7px; border-radius: 999px; margin-left: 4px; }
+  .mf-op-txt > span { font: 500 12px var(--font-sans); color: var(--gray-500); overflow-wrap: anywhere; }
   .mf-f input[type=date] { font-variant-numeric: tabular-nums; }
 
   /* Direction radio cards */
@@ -251,13 +279,33 @@
              its credit note is numbered after it (CRN-2026-000005). Shown
              only while the entry is such a credit — see the script below.{% endcomment %}
           <div class="mf-f span-2" id="mfOrderField" hidden>
-            <label>{% trans "Against order" %}</label>
-            <select name="order" id="mfOrder">
-              <option value="">{% trans "None — not about one order" %}</option>
-              {% for o in credit_orders %}
-                <option value="{{ o.pk }}" {% if movement.order_id == o.pk %}selected{% endif %}>{{ o.order_number|default:o.pk }}{% if o.order_date %} · {{ o.order_date|date:"d M Y" }}{% endif %}</option>
-              {% endfor %}
-            </select>
+            <label id="mfOrderLabel">{% trans "Against order" %}</label>
+            {% comment %}Two lines per order — number, date and status on top,
+               total and products under — so the orders can be told apart.
+               Radios carry the value; the button shows the pick and opens
+               the list.{% endcomment %}
+            <div class="mf-op" id="mfOrder">
+              <button type="button" class="mf-op-btn" aria-haspopup="listbox" aria-expanded="false"
+                      aria-labelledby="mfOrderLabel mfOrderNow">
+                <span class="mf-op-now" id="mfOrderNow"></span>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+              </button>
+              <div class="mf-op-list" role="radiogroup" aria-labelledby="mfOrderLabel" hidden>
+                <label class="mf-op-row">
+                  <input type="radio" name="order" value="" {% if not movement.order_id %}checked{% endif %}>
+                  <span class="mf-op-txt"><b>{% trans "None — not about one order" %}</b></span>
+                </label>
+                {% for o in credit_orders %}
+                <label class="mf-op-row">
+                  <input type="radio" name="order" value="{{ o.pk }}" {% if movement.order_id == o.pk %}checked{% endif %}>
+                  <span class="mf-op-txt">
+                    <b>{{ o.number }}{% if o.date %} · {{ o.date|date:"d M Y" }}{% endif %} <em>{{ o.status }}</em></b>
+                    <span>{{ o.currency }}{{ o.total|money }} · {% for t in o.products %}{{ t }}{% if not forloop.last %}, {% endif %}{% empty %}{% trans "No products" %}{% endfor %}{% if o.more %} {% blocktrans count n=o.more %}+{{ n }} more{% plural %}+{{ n }} more{% endblocktrans %}{% endif %}</span>
+                  </span>
+                </label>
+                {% endfor %}
+              </div>
+            </div>
           </div>
 
           <div class="mf-f span-2">
@@ -464,6 +512,34 @@
       el.addEventListener('change', sync);
     });
     sync();
+
+    // The button shows the chosen order's two lines and opens the list.
+    var picker = document.getElementById('mfOrder');
+    var btn = picker.querySelector('.mf-op-btn');
+    var list = picker.querySelector('.mf-op-list');
+    var now = document.getElementById('mfOrderNow');
+    function show() {
+      var picked = list.querySelector('input:checked') || list.querySelector('input');
+      now.innerHTML = picked.closest('.mf-op-row').querySelector('.mf-op-txt').innerHTML;
+    }
+    function open(yes) {
+      list.hidden = !yes;
+      btn.setAttribute('aria-expanded', yes ? 'true' : 'false');
+      if (yes) (list.querySelector('input:checked') || list.querySelector('input')).focus();
+    }
+    btn.addEventListener('click', function () { open(list.hidden); });
+    list.addEventListener('change', show);
+    // A click or Enter on a row closes the list; arrow keys just move.
+    list.addEventListener('click', function (e) {
+      if (e.target.closest('.mf-op-row') && e.detail > 0) { open(false); btn.focus(); }
+    });
+    list.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); open(false); btn.focus(); }
+    });
+    document.addEventListener('click', function (e) {
+      if (!list.hidden && !picker.contains(e.target)) open(false);
+    });
+    show();
   })();
 </script>
 {% endblock %}

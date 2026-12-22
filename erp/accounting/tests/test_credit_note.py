@@ -199,3 +199,24 @@ class TheFormNamesTheOrder(CreditNoteBase):
     def test_the_form_lists_the_accounts_orders(self):
         resp = self.client.get(reverse("accounts:movement_create", args=[self.customer.pk]))
         self.assertContains(resp, "ORD-2026-000005")
+
+    def test_the_form_leaves_out_cancelled_orders(self):
+        Order.objects.create(order_number="ORD-2026-000007",
+                             current_account=self.customer, status="cancelled")
+        resp = self.client.get(reverse("accounts:movement_create", args=[self.customer.pk]))
+        self.assertContains(resp, "ORD-2026-000005")
+        self.assertNotContains(resp, "ORD-2026-000007")
+
+    def test_a_row_against_a_cancelled_order_still_shows_it(self):
+        self.order.status = "cancelled"
+        self.order.save()
+        self.credit.order = self.order
+        self.credit.save()
+        resp = self.client.get(reverse("accounts:movement_edit",
+                                       args=[self.customer.pk, self.credit.pk]))
+        self.assertContains(resp, "ORD-2026-000005")
+
+    def test_each_order_says_where_it_stands_and_what_it_came_to(self):
+        resp = self.client.get(reverse("accounts:movement_create", args=[self.customer.pk]))
+        self.assertContains(resp, "Pending")
+        self.assertContains(resp, "No products")

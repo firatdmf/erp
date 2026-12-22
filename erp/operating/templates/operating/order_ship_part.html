@@ -69,6 +69,10 @@
   <div class="sp-eyebrow">{% trans "Partial shipment" %}</div>
   <h1 class="sp-title">{% trans "Ship part of the order" %}</h1>
   <p class="sp-sub">{% blocktrans %}Tick the packages leaving now and press Ship. The remaining items are carried to a new order with its own number.{% endblocktrans %}</p>
+  {% if proposing %}
+  {% comment %}A sales rep proposes it: nothing splits or ships until a book admin approves (operating.completion_proposal).{% endcomment %}
+  <p class="sp-warn"><i class="fa fa-user-check"></i> {% trans "A book admin approves it first. Until then nothing ships and nothing moves to a new order." %}</p>
+  {% endif %}
 
   <form method="post" id="sp-form" enctype="multipart/form-data">
     {% csrf_token %}
@@ -153,7 +157,7 @@
       <p id="sp-summary" data-nothing="{% trans "Nothing ships yet — tick the packages going now." %}"
          data-everything="{% trans "Everything ships — complete the order as usual." %}"></p>
       <a class="sp-back" href="{% url 'operating:order_detail' order.pk %}">{% trans "Cancel" %}</a>
-      <button type="button" class="sp-btn" id="sp-submit" disabled><i class="fa fa-truck-fast"></i> {% trans "Ship" %}</button>
+      <button type="button" class="sp-btn" id="sp-submit" disabled><i class="fa fa-truck-fast"></i> {% if proposing %}{% trans "Send for approval" %}{% else %}{% trans "Ship" %}{% endif %}</button>
     </div>
 
     {% comment %}The last look before anything moves: what ships, what is carried to a new order, and the cargo it goes out in (optional, as on the order page).{% endcomment %}
@@ -173,13 +177,13 @@
             <input type="text" name="tracking_number" value="{{ order.tracking_number|default:'' }}">
           </label>
           <div class="sp-field">{% trans "Cargo receipt" %}
-            {% trans "Uploaded when you press Ship:" as pending_label %}
+            {% if proposing %}{% trans "Uploaded when you send it for approval:" as pending_label %}{% else %}{% trans "Uploaded when you press Ship:" as pending_label %}{% endif %}
             {% include "operating/partials/_cargo_receipt_picker.html" with pending_label=pending_label %}
           </div>
         </div>
         <div class="sp-foot">
           <button type="button" class="sp-back" id="sp-modal-cancel">{% trans "Cancel" %}</button>
-          <button type="submit" class="sp-btn"><i class="fa fa-check"></i> {% trans "Ship" %}</button>
+          <button type="submit" class="sp-btn"><i class="fa fa-check"></i> {% if proposing %}{% trans "Send for approval" %}{% else %}{% trans "Ship" %}{% endif %}</button>
         </div>
       </div>
     </div>

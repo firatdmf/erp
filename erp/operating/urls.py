@@ -5,6 +5,7 @@ from . import bought_items
 from . import views_samples
 from . import views_sell_down
 from . import views_partial_shipment
+from . import views_completion_proposal
 from . import views_files
 from . import views_transfer
 from . import order_excel
@@ -149,6 +150,14 @@ urlpatterns = [
     # Ship some packages now; the rest moves to a follow-up order. The view
     # checks every half's book itself (a split order splits as one).
     path("orders/<int:pk>/ship-part/", views_partial_shipment.order_ship_part, name="order_ship_part"),
+    # A sales rep's Complete order: proposed, not made. A book admin
+    # decides; completion_proposal checks the order's books itself.
+    path("orders/<int:pk>/propose-completion/",
+         book_guarded(views_completion_proposal.order_propose_completion, Order, "current_account.book"),
+         name="order_propose_completion"),
+    path("orders/completion-proposals/<int:pk>/decide/",
+         order_money_only(views_completion_proposal.order_completion_proposal_decide),
+         name="order_completion_proposal_decide"),
     # A retail order's counter takings brought into line with its bill.
     path("orders/<int:pk>/settle-counter/", order_money_only(book_guarded(views.settle_counter, Order, "current_account.book")), name="settle_counter"),
     # The rolls to pull for an order, for the warehouse floor: no prices,

@@ -12774,6 +12774,76 @@ msgid "cancel reason"
 msgstr "İptal sebebi"
 
 msgctxt "order change"
+msgid "completion proposal"
+msgstr "Tamamlama önerisi"
+
+msgid "This order is already completed."
+msgstr "Bu sipariş zaten tamamlandı."
+
+msgid "Proposed by %(who)s."
+msgstr "Öneren: %(who)s."
+
+msgid "Complete the order"
+msgstr "Siparişi tamamla"
+
+msgid "Completing this order was proposed and is waiting for a book admin's approval — it can't be changed until it is decided."
+msgstr "Bu siparişin tamamlanması önerildi ve defter yöneticisinin onayını bekliyor — karar verilene kadar değiştirilemez."
+
+msgid "Sent for approval. The order is completed once a book admin approves it."
+msgstr "Onaya gönderildi. Sipariş, bir defter yöneticisi onayladığında tamamlanır."
+
+msgid "Only completing the order can be sent for approval."
+msgstr "Onaya yalnızca siparişin tamamlanması gönderilebilir."
+
+msgid "Rejected — the order is open again."
+msgstr "Reddedildi — sipariş yeniden açık."
+
+msgid "Approved — shipped. The remaining items were carried to a new order, %(numbers)s."
+msgstr "Onaylandı — gönderildi. Kalan ürünler yeni bir siparişe aktarıldı: %(numbers)s."
+
+msgid "Approved — the order was completed: stock was deducted and the entries were posted."
+msgstr "Onaylandı — sipariş tamamlandı: stok düşüldü ve kayıtlar işlendi."
+
+msgid "Sent for approval. Nothing ships and nothing moves to a new order until a book admin approves it."
+msgstr "Onaya gönderildi. Bir defter yöneticisi onaylayana kadar hiçbir şey gönderilmez ve yeni siparişe aktarılmaz."
+
+msgid "A book admin approves it first. Until then nothing ships and nothing moves to a new order."
+msgstr "Önce bir defter yöneticisi onaylar. O zamana kadar hiçbir şey gönderilmez ve yeni siparişe aktarılmaz."
+
+msgid "Send for approval"
+msgstr "Onaya gönder"
+
+msgid "Uploaded when you send it for approval:"
+msgstr "Onaya gönderdiğinizde yüklenir:"
+
+msgid "%(action)s — proposed by %(who)s, waiting for a book admin's approval."
+msgstr "%(action)s — %(who)s önerdi, defter yöneticisinin onayını bekliyor."
+
+msgid "Packages going now: %(packs)s. The rest is carried to a new order."
+msgstr "Şimdi giden paketler: %(packs)s. Kalanı yeni bir siparişe aktarılır."
+
+msgid "What ships now was entered line by line. The rest is carried to a new order."
+msgstr "Şimdi gönderilecek miktarlar satır satır girildi. Kalanı yeni bir siparişe aktarılır."
+
+msgid "Goes out without a carrier."
+msgstr "Kargo firması olmadan çıkıyor."
+
+msgid "Approving completes the order: stock is deducted, the sale is posted and the customer is told. The order can't be changed until it is decided."
+msgstr "Onaylamak siparişi tamamlar: stok düşülür, satış işlenir ve müşteriye bildirilir. Karar verilene kadar sipariş değiştirilemez."
+
+msgid "Approve? The order is completed now."
+msgstr "Onaylansın mı? Sipariş şimdi tamamlanacak."
+
+msgid "Check the lines below — a book admin completes the order when they approve it."
+msgstr "Aşağıdaki satırları kontrol edin — sipariş, bir defter yöneticisi onayladığında tamamlanır."
+
+msgid "It goes to a book admin for approval. Nothing is deducted from stock until they approve it."
+msgstr "Bir defter yöneticisinin onayına gider. Onaylanana kadar stoktan hiçbir şey düşülmez."
+
+msgid "It goes to a book admin for approval WITHOUT cargo info. Nothing is deducted from stock until they approve it."
+msgstr "Kargo bilgisi OLMADAN bir defter yöneticisinin onayına gider. Onaylanana kadar stoktan hiçbir şey düşülmez."
+
+msgctxt "order change"
 msgid "purchase"
 msgstr "Alım"
 

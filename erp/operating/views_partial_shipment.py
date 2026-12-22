@@ -9,6 +9,8 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 
+from . import completion_proposal
+from .cancel_approval import ApprovalError
 from .models import Order
 from .partial_shipment import (
     PartialShipError, group_packs, open_halves, order_lines, refusal, split_off,
@@ -31,6 +33,7 @@ def _refusal_message(code):
         "goods_not_received": vw.GOODS_NOT_RECEIVED_MSG,
         "needs_all_books": vw.SPLIT_NEEDS_ALL_BOOKS_MSG,
         "cancel_pending": vw.CANCEL_PENDING_MSG,
+        "completion_pending": vw.COMPLETION_PENDING_MSG,
     }
     if code in known:
         return str(known[code])
@@ -40,13 +43,10 @@ def _refusal_message(code):
 
 def _allowed(request, halves):
     """Splitting writes to every half's order, so — like completing a split
-    order — it takes someone who holds every book it is in. Sales reps
-    don't ship."""
+    order — it takes someone who holds every book it is in. A sales rep
+    only proposes it (operating.completion_proposal), from the same books."""
     from accounting.services_accounts import member_can_use_book
-    from erp.roles import is_sales_rep
     from .split_orders import order_book
-    if is_sales_rep(request.user):
-        return False
     member = getattr(request.user, "member", None)
     return all(order_book(h) is None or member_can_use_book(member, order_book(h))
                for h in halves)
@@ -64,6 +64,13 @@ def order_ship_part(request, pk):
     if reason:
         messages.error(request, reason)
         return redirect("operating:order_detail", pk=order.pk)
+    proposing = completion_proposal.may_propose(request.user)
+    # A proposal waiting, or a cancel request: the order is frozen.
+    from .cancel_approval import frozen_error
+    frozen = frozen_error(order)
+    if frozen:
+        messages.error(request, frozen)
+        return redirect("operating:order_detail", pk=order.pk)
 
     if request.method == "POST":
         ticked = [int(x) for x in request.POST.getlist("pack") if x.isdigit()]
@@ -73,6 +80,26 @@ def order_ship_part(request, pk):
                 quantities[int(key[5:])] = value
         moving = [int(x) for x in request.POST.getlist("move_adjustment") if x.isdigit()]
         files = request.FILES.getlist("cargo_receipts")
+        if proposing:
+            # Nothing splits or ships yet: a book admin approves it first.
+            try:
+                _proposal, rejected = completion_proposal.propose(
+                    order, request.user, kind="ship_part",
+                    carrier=request.POST.get("carrier") or "",
+                    tracking=request.POST.get("tracking_number") or "",
+                    files=files, packs=ticked, quantities=quantities,
+                    move_adjustments=moving)
+            except ApprovalError as exc:
+                messages.error(request, str(exc))
+                return redirect("operating:order_ship_part", pk=order.pk)
+            if rejected:
+                messages.warning(request, _(
+                    "These files were not attached — only images or PDFs up to 15 MB: %(names)s")
+                    % {"names": ", ".join(rejected)})
+            messages.success(request, _(
+                "Sent for approval. Nothing ships and nothing moves to a new order until a "
+                "book admin approves it."))
+            return redirect("operating:order_detail", pk=order.pk)
         receipts = []
         try:
             # The split and the shipment are one step: a shipment refused
@@ -135,4 +162,5 @@ def order_ship_part(request, pk):
         "rows": rows,
         "adjustments": adjustments,
         "carrier_choices": carrier_choices_for(order),
+        "proposing": proposing,
     })

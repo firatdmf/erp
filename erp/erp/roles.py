@@ -11,7 +11,9 @@ posts money to the customer's account. Packing stops short of that: a
 scan RESERVES a roll, and a reservation becomes a stock-out only when
 somebody with the right to complete the order does so
 (operating.views_warehouse.apply_order_status_change, which refuses
-this role outright whoever calls it).
+this role outright whoever calls it). She may PROPOSE completing it,
+with the cargo receipts it went out with; a book admin approves it
+(operating.completion_proposal).
 
 Enforcement is one choke point, `ReadOnlyRoleMiddleware`, rather than a
 decorator sprinkled over several hundred views. That is deliberate: this
@@ -270,6 +272,12 @@ WRITE_PATTERNS = (
     # housekeeping to the packing list's own URL (its `data-pack-crud-url`),
     # which is why a read-only-looking address is in the WRITE list.
     re.compile(r"^/operating/orders/\d+/packing_list/$"),
+    # Proposing a completion — the whole order, or part of it from the
+    # Ship part page — with its cargo receipts. Nothing completes or
+    # splits until a book admin approves (operating.completion_proposal);
+    # apply_order_status_change still refuses her itself.
+    re.compile(r"^/operating/orders/\d+/propose-completion/$"),
+    re.compile(r"^/operating/orders/\d+/ship-part/$"),
 )
 
 

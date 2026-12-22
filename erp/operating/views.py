@@ -504,17 +504,25 @@ class OrderDetail(DetailView):
             source = counter_cash_account(self.object) if taken > 0 else None
             if source is not None:
                 ctx["cancel_give_back"] = {"amount": taken, "box": source.cash_account.label}
+        # A sales rep's Complete order is a proposal a book admin decides
+        # (operating.completion_proposal); one waiting freezes the order too.
+        from . import completion_proposal
+        ctx["completion_proposal"] = completion_proposal.pending_proposal(self.object)
+        ctx["proposes_completion"] = completion_proposal.may_propose(self.request.user)
+        ctx["frozen"] = ctx["cancel_request"] is not None or ctx["completion_proposal"] is not None
+        if ctx["completion_proposal"] is not None:
+            ctx.update(completion_proposal.describe(ctx["completion_proposal"]))
         # "Attach a purchase" opens a new purchase draft bought for this
         # order — while it is open, has an account (whose book the purchase
-        # lands in), and isn't frozen by a cancel request.
+        # lands in), and isn't frozen by a cancel request or a proposal.
         ctx["can_link_purchase"] = (ctx["billed_on_completion"]
-                                    and ctx["cancel_request"] is None)
+                                    and not ctx["frozen"])
         # Each purchase row's Detach takes it off this order — the purchase
         # itself stays. Only while the order is open and not frozen by a
-        # cancel request, with what it does to the order said first.
+        # cancel request or a proposal, with what it does to the order said first.
         from .order_purchases import order_is_open, purchase_cancel_warning
         ctx["can_detach_purchases"] = (order_is_open(self.object)
-                                       and ctx["cancel_request"] is None)
+                                       and not ctx["frozen"])
         if ctx["can_detach_purchases"]:
             for p in ctx["supplier_purchases"]:
                 p.detach_warning = purchase_cancel_warning(p, detaching=True)

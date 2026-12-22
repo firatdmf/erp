@@ -2977,6 +2977,67 @@ class OrderCancelRequest(models.Model):
         return f"{self.action} · order #{self.order_id} · {self.status}"
 
 
+class OrderCompletionProposal(models.Model):
+    """A completion that waits for a book admin.
+
+    Completing an order cuts its stock, posts its sale and tells the
+    customer, which a sales rep may not do. She proposes it instead —
+    the whole order, or part of it with the rest carried to a follow-up
+    order — with the cargo info and receipts it goes out with. The order
+    stands frozen until an admin approves (the completion, and the split,
+    are then made in the admin's name) or rejects it
+    (operating.completion_proposal)."""
+
+    KIND_CHOICES = [
+        ("complete", _("Complete the order")),
+        ("ship_part", _("Ship part of the order")),
+    ]
+    STATUS_CHOICES = [
+        ("pending", _("Waiting for approval")),
+        ("approved", _("Approved")),
+        ("rejected", _("Rejected")),
+    ]
+
+    order = models.ForeignKey(Order, related_name="completion_proposals", on_delete=models.CASCADE)
+    kind = models.CharField(max_length=16, choices=KIND_CHOICES, default="complete")
+    # As typed: a carrier's code or a new name, resolved when approved.
+    carrier = models.CharField(max_length=100, blank=True, default="")
+    tracking_number = models.CharField(max_length=100, blank=True, default="")
+    # A retail order going out without a carrier.
+    without_cargo = models.BooleanField(default=False)
+    # ship_part: what operating.partial_shipment.split_off is given once
+    # approved — the packages going now, {line pk: quantity}, and the
+    # extra lines carried to the follow-up.
+    packs = models.JSONField(default=list, blank=True)
+    quantities = models.JSONField(default=dict, blank=True)
+    move_adjustments = models.JSONField(default=list, blank=True)
+    # The receipts sent with it, stored on the order when proposed.
+    receipt_ids = models.JSONField(default=list, blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending",
+                              db_index=True)
+    proposed_by = models.ForeignKey(
+        "auth.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="order_completion_proposals",
+    )
+    proposed_at = models.DateTimeField(auto_now_add=True)
+    decided_by = models.ForeignKey(
+        "auth.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="order_completion_decisions",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ["-proposed_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["order"], condition=models.Q(status="pending"),
+                                    name="one_pending_completion_proposal_per_order"),
+        ]
+
+    def __str__(self):
+        return f"{self.kind} · order #{self.order_id} · {self.status}"
+
+
 # A machine is a physical or virtual device that performs tasks in a workstation.
 # not used yet
 class Machine(models.Model):

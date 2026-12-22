@@ -1225,6 +1225,35 @@
   </div>
   {% endif %}
 
+  {% if completion_proposal %}
+  <!-- A sales rep's Complete order / Ship part waits for a book admin;
+       the order stands frozen until one decides (operating.completion_proposal). -->
+  <div class="od-approval">
+    <div class="od-approval-text">
+      <i class="fa fa-hourglass-half"></i>
+      <div>
+        <b>{% blocktrans with action=completion_proposal.get_kind_display who=completion_proposal.proposed_by.get_full_name|default:completion_proposal.proposed_by.username %}{{ action }} — proposed by {{ who }}, waiting for a book admin's approval.{% endblocktrans %}</b>
+        {% if completion_proposal.kind == 'ship_part' %}
+        <div>{% if proposal_pack_numbers %}{% blocktrans with packs=proposal_pack_numbers|join:", " %}Packages going now: {{ packs }}. The rest is carried to a new order.{% endblocktrans %}{% else %}{% trans "What ships now was entered line by line. The rest is carried to a new order." %}{% endif %}</div>
+        {% endif %}
+        <div>{% if completion_proposal.without_cargo %}{% trans "Goes out without a carrier." %}{% else %}{% trans "Carrier" %}: {{ proposal_carrier_label|default:"—" }} · {% trans "Tracking or receipt number" %}: {{ completion_proposal.tracking_number|default:"—" }}{% endif %}</div>
+        <div>{% trans "Approving completes the order: stock is deducted, the sale is posted and the customer is told. The order can't be changed until it is decided." %}</div>
+      </div>
+    </div>
+    {% if can_decide_cancel and sees_order_money %}
+    <form method="post" action="{% url 'operating:order_completion_proposal_decide' completion_proposal.pk %}" class="od-approval-form">
+      {% csrf_token %}
+      <input type="text" name="note" maxlength="500" placeholder="{% trans 'Note (optional)' %}">
+      <button type="submit" name="decision" value="reject" class="ord-btn ghost">{% trans "Reject" %}</button>
+      <button type="submit" name="decision" value="approve" class="ord-btn primary"
+              onclick="return confirm('{% filter escapejs %}{% trans "Approve? The order is completed now." %}{% endfilter %}');">
+        {% trans "Approve" %}
+      </button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+
   <!-- HEAD -->
   <div class="od-head">
     <div>
@@ -1317,7 +1346,7 @@
       <a href="{% url 'operating:order_excel' order.pk %}" class="ord-btn ghost" data-label-print data-print-options="balance plain">
         <i class="fa fa-file-excel"></i>{% trans "Excel" %}
       </a>
-      {% if not shipped and not is_terminal and not cancel_request %}
+      {% if not shipped and not is_terminal and not frozen %}
         <a href="{% url 'operating:edit_order' order.pk %}" class="ord-btn ghost">
           <i class="fa fa-pen"></i>{% trans "Edit" %}
         </a>
@@ -1339,7 +1368,8 @@
           <span class="od-card-sub">{% trans "Pick the stage and add shipping info — saved inline." %}</span>
         </div>
 
-        <form method="post" action="{% url 'operating:order_detail' order.pk %}" id="od-status-form" enctype="multipart/form-data">
+        {% comment %}A sales rep's Complete order goes to a book admin for approval (operating.completion_proposal).{% endcomment %}
+        <form method="post" action="{% if proposes_completion %}{% url 'operating:order_propose_completion' order.pk %}{% else %}{% url 'operating:order_detail' order.pk %}{% endif %}" id="od-status-form" enctype="multipart/form-data">
           {% csrf_token %}
           <input type="hidden" name="action" value="update_status">
           <input type="hidden" name="status" id="od-status-input" value="{{ order.status|default:'pending' }}">
@@ -1453,7 +1483,12 @@
               <div class="od-ship-f od-rcpt">
                 <span class="od-ship-l">{% trans "Cargo receipt" %}</span>
                 <div id="od-rcpt-saved">{% include "operating/partials/_cargo_receipts.html" %}</div>
-                {% if not is_sales_rep %}
+                {% if proposes_completion %}
+                {% if not shipped and not is_terminal and not completion_proposal %}
+                {% trans "Uploaded when you send it for approval:" as pending_label %}
+                {% include "operating/partials/_cargo_receipt_picker.html" with pending_label=pending_label %}
+                {% endif %}
+                {% else %}
                 {% trans "Uploaded when you save or complete the order:" as pending_label %}
                 {% include "operating/partials/_cargo_receipt_picker.html" with pending_label=pending_label %}
                 {% endif %}
@@ -1476,24 +1511,32 @@
                   {% trans "Cancel edit" %}
                 </button>
                 {% endif %}
+                {% if not proposes_completion %}
                 <button type="submit" id="od-ship-save" class="ord-btn ghost" title="{% trans "Save cargo info only" %}" {% if cargo_locked %}hidden{% endif %}>
                   <i class="fa fa-save"></i> {% trans "Save" %}
                 </button>
+                {% endif %}
                 {% if order.status == 'cancelled' %}
                 {% elif order.status != 'shipped' and order.status != 'delivered' and order.status != 'in_transit' and order.status != 'out_for_delivery' %}
-                {% if not is_sales_rep and not order.is_retail_order and not needs_all_books %}
-                {% comment %}Some packages go now, the rest moves to a follow-up order (operating.partial_shipment).{% endcomment %}
+                {% if completion_proposal %}
+                {% comment %}Proposed: a book admin approves it from the box at the top.{% endcomment %}
+                <span class="ord-btn ghost" style="cursor:default;"><i class="fa fa-hourglass-half"></i> {% trans "Waiting for approval" %}</span>
+                {% elif not cancel_request %}
+                {% if not order.is_retail_order and not needs_all_books %}
+                {% comment %}Some packages go now, the rest moves to a follow-up order (operating.partial_shipment). A sales rep proposes it.{% endcomment %}
                 <a href="{% url 'operating:order_ship_part' order.pk %}" class="ord-btn ghost"
                    title="{% trans "Ship some packages now; the rest is carried to a new order" %}">
                   <i class="fa fa-boxes-stacked"></i> {% trans "Ship part" %}
                 </a>
                 {% endif %}
                 {% comment %}Goods bought for the order still on their way in: the funnel refuses 'shipped' (goods_not_received), so the button opens a dialog saying why and what to do instead (#odWaitsModal) rather than doing nothing.{% endcomment %}
+                {% comment %}A sales rep's proposal needs no book beyond hers: the admin who approves it holds them all.{% endcomment %}
                 <button type="button" id="od-complete-btn" class="ord-btn primary" data-status="shipped"
-                        {% if needs_all_books %}disabled title="{{ needs_all_books }}"{% elif billing_waits_for %}data-waits{% endif %}>
+                        {% if needs_all_books and not proposes_completion %}disabled title="{{ needs_all_books }}"{% elif billing_waits_for %}data-waits{% endif %}>
                   <i class="fa fa-truck-fast"></i> {% trans "Complete order" %}
                 </button>
-                {% else %}
+                {% endif %}
+                {% elif not is_sales_rep %}
                 <button type="button" id="od-revert-btn" class="ord-btn ghost"
                         style="border-color:#F5D78B; background:#FFFBEB; color:#8B5A00;"
                         title="{% trans "Re-opens the order for corrections, restoring stock" %}">
@@ -1510,7 +1553,7 @@
           <i class="fa fa-ban"></i>
           {% trans "This order was cancelled and can't be reopened. Create a new order if needed." %}
         </div>
-        {% else %}
+        {% elif not is_sales_rep %}
         <details class="od-more-status">
           <summary>{% trans "More statuses (returned, delivered…)" %}</summary>
           <div class="od-more-grid">
@@ -2294,7 +2337,7 @@
   </div>
 
   {% comment %}On a completed order too: it is re-opened and cancelled in one step (views_warehouse.cancel_order). Sales reps can't move an order at all.{% endcomment %}
-  {% if not is_terminal and not is_sales_rep and not cancel_request %}
+  {% if not is_terminal and not is_sales_rep and not frozen %}
   <div class="od-foot">
     <button type="button" id="od-cancel-order-btn" class="ord-btn danger">
       <i class="fa fa-ban"></i>{% trans "Cancel order" %}
@@ -2311,8 +2354,13 @@
     <div class="odc-head">
       <div class="odc-ic"><i class="fa fa-box-open"></i></div>
       <div style="min-width:0;">
+        {% if proposes_completion %}
+        <h3 id="odcTitle">{% trans "Send for approval" %}</h3>
+        <p class="odc-sub">{% trans "Check the lines below — a book admin completes the order when they approve it." %}</p>
+        {% else %}
         <h3 id="odcTitle">{% trans "Complete the order" %}</h3>
         <p class="odc-sub">{% trans "Check the lines below — after this the stock movement and the ledger entry are posted." %}</p>
+        {% endif %}
       </div>
       <button type="button" class="odc-x" id="odcClose" aria-label="{% trans 'Close' %}"><i class="fa fa-xmark"></i></button>
     </div>
@@ -2331,7 +2379,7 @@
       <div class="odc-actions">
         <button type="button" class="ord-btn ghost" id="odcCancel">{% trans "Cancel" %}</button>
         <button type="button" class="ord-btn primary" id="odcOk">
-          <i class="fa fa-check"></i> {% trans "Complete the order" %}
+          <i class="fa fa-check"></i> {% if proposes_completion %}{% trans "Send for approval" %}{% else %}{% trans "Complete the order" %}{% endif %}
         </button>
       </div>
     </div>
@@ -2369,7 +2417,7 @@
       </ul>
       {% endif %}
       <ul class="odw-ways">
-        {% if not is_sales_rep and not order.is_retail_order and not needs_all_books %}
+        {% if not order.is_retail_order and not needs_all_books %}
         <li><b>{% trans "Ship part" %}</b> — {% if billing_waits_for|length == 1 %}{% trans "ship what is here now. The rest, with the purchase still on its way, is carried to a new order." %}{% else %}{% trans "ship what is here now. The rest, with the purchases still on their way, is carried to a new order." %}{% endif %}</li>
         {% endif %}
         {% if billing_waits_for|length == 1 %}
@@ -2385,7 +2433,7 @@
         {% if billing_waits_for|length == 1 %}
         <a class="ord-btn ghost" href="{% url 'accounts:purchase_order_detail' billing_waits_for.0.pk %}"><i class="fa fa-file-invoice"></i> {% trans "Open" %} {{ billing_waits_for.0.number }}</a>
         {% endif %}
-        {% if not is_sales_rep and not order.is_retail_order and not needs_all_books %}
+        {% if not order.is_retail_order and not needs_all_books %}
         <a class="ord-btn primary" href="{% url 'operating:order_ship_part' order.pk %}"><i class="fa fa-boxes-stacked"></i> {% trans "Ship part" %}</a>
         {% endif %}
       </div>
@@ -2527,7 +2575,15 @@
     const trackingInp = statusForm.querySelector('[name="tracking_number"]');
     const SHIPPED = ['shipped', 'in_transit', 'out_for_delivery', 'delivered'];
     const NEED_CARGO_MSG = '{% trans "Enter carrier and tracking or receipt number to complete the order." %}';
+    {% if proposes_completion %}
+    // A sales rep proposes it: nothing moves until a book admin approves
+    // (operating.completion_proposal), and completing is all she proposes.
+    const PROPOSING = true;
+    const CONFIRM_SHIP = '{% trans "It goes to a book admin for approval. Nothing is deducted from stock until they approve it." %}';
+    {% else %}
+    const PROPOSING = false;
     const CONFIRM_SHIP = '{% trans "The order will be completed and the rolls reserved during packing will be deducted from stock. Continue?" %}';
+    {% endif %}
 
     // Retail-only: the "shipped by carrier" tick toggles the carrier/tracking
     // fields; unchecked lets the order complete cargo-free (in-person /
@@ -2539,7 +2595,9 @@
         shipGridEl.style.display = this.checked ? '' : 'none';
       });
     }
-    const CONFIRM_SHIP_NO_CARGO = '{% trans "The order will complete WITHOUT cargo info and the reserved rolls will be deducted from stock." %}';
+    const CONFIRM_SHIP_NO_CARGO = PROPOSING
+      ? '{% trans "It goes to a book admin for approval WITHOUT cargo info. Nothing is deducted from stock until they approve it." %}'
+      : '{% trans "The order will complete WITHOUT cargo info and the reserved rolls will be deducted from stock." %}';
     // Line-by-line recap shown in the confirm dialog so a mistyped
     // quantity/price gets one last human look before stock + money post.
     // Server-rendered snapshot as FALLBACK only — the live recap is read
@@ -2686,6 +2744,7 @@
       (cargoSave || Promise.resolve()).then(() => statusForm.submit());
     }
     function submitStatus(s) {
+      if (PROPOSING && SHIPPED.indexOf(s) === -1) return;
       if (SHIPPED.indexOf(s) !== -1) {
         // Cargo info is OPTIONAL for every order — completing without a
         // carrier/tracking just gets a slightly different warning.

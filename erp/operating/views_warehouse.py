@@ -6975,6 +6975,11 @@ CANCEL_PENDING_MSG = gettext_lazy(
     "A cancellation of this order is waiting for a book admin's approval — "
     "it can't be changed until it is decided.")
 
+# A sales rep's completion waits the same way (operating.completion_proposal).
+COMPLETION_PENDING_MSG = gettext_lazy(
+    "Completing this order was proposed and is waiting for a book admin's "
+    "approval — it can't be changed until it is decided.")
+
 
 def order_reservation_shortfalls(order):
     """Items whose ACTIVE (unconsumed) roll reservations do NOT cover
@@ -7143,7 +7148,8 @@ def apply_order_status_change(order, new_status, carrier=None, tracking=None,
     Returns (ok: bool, code: str|None). code is a machine-readable
     reason on failure: 'forbidden_sales_rep' | 'order_cancelled_terminal' |
     'cancel_requires_reopen' | 'goods_not_received' | 'needs_all_books' |
-    'cancel_pending' | 'needs_cancel_approval' | 'error:<detail>'."""
+    'cancel_pending' | 'completion_pending' | 'needs_cancel_approval' |
+    'error:<detail>'."""
     from erp.roles import is_sales_rep, _member_and_user
 
     if is_sales_rep(user):
@@ -7154,6 +7160,11 @@ def apply_order_status_change(order, new_status, carrier=None, tracking=None,
     from .cancel_approval import needs_approval, pending_request
     if pending_request(order) is not None:
         return False, "cancel_pending"
+    # A proposed completion is made by approving it
+    # (operating.completion_proposal), which closes it first.
+    from .completion_proposal import pending_proposal
+    if pending_proposal(order) is not None:
+        return False, "completion_pending"
     if (user is not None and new_status == "cancelled" and order.status != "cancelled"
             and needs_approval(user, order)):
         return False, "needs_cancel_approval"

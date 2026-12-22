@@ -75,6 +75,11 @@ def frozen_error(order):
     if pending_request(order) is not None:
         from .views_warehouse import CANCEL_PENDING_MSG
         return str(CANCEL_PENDING_MSG)
+    # A proposed completion freezes it the same way.
+    from .completion_proposal import pending_proposal
+    if pending_proposal(order) is not None:
+        from .views_warehouse import COMPLETION_PENDING_MSG
+        return str(COMPLETION_PENDING_MSG)
     return None
 
 

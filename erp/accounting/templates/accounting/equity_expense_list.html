@@ -1,46 +1,281 @@
 {% extends 'base.html' %}
 {% load i18n %}
-{% block title %}{% trans "Expenses" %} | Nejum ERP{% endblock %}
+{% load accounting_tags %}
+{% block title %}{% trans "Expenses" %} · {{ book.name }} | Nejum ERP{% endblock %}
+
+{% comment %}
+  The expenses on one book, newest first — this month's unless ?month=
+  says otherwise (as on the orders list), narrowed by ?category= to one
+  expense type. Styled like the expense page it
+  links to (equity_expense_detail.html), so moving between the two reads as
+  one screen opening into another.
+
+  On a phone the table turns into one card per expense rather than
+  scrolling sideways.
+{% endcomment %}
+
+{% block css %}
+<style>
+  :root {
+    --nejum-teal-50:  #E5F1F0;
+    --nejum-teal-500: #147F74;
+    --nejum-teal-600: #00696A;
+    --nejum-teal-700: #005354;
+    --gray-400: #A0A8B0;
+    --gray-500: #6B7280;
+    --gray-600: #4B5563;
+    --font-sans: 'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif;
+    --ink: #0F1419;
+  }
+  .xl { padding: 22px 28px 100px; font: 400 13.5px var(--font-sans); color: var(--ink); max-width: 1180px; margin: 0 auto; }
+  .xl, .xl * { box-sizing: border-box; }
+
+  .xl-back { display:inline-flex; align-items:center; gap:6px; color: var(--gray-600); font: 500 12.5px var(--font-sans); text-decoration: none; margin-bottom: 14px; }
+  .xl-back:hover { color: var(--nejum-teal-700); }
+
+  .xl-head { display:flex; align-items:flex-end; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+  .xl-eyebrow { font: 700 10.5px var(--font-sans); letter-spacing: 0.18em; text-transform: uppercase; color: var(--nejum-teal-600); margin-bottom: 4px; }
+  .xl-title { font: 800 28px var(--font-sans); letter-spacing: -0.02em; color: var(--ink); margin: 0; }
+  .xl-count { font: 700 13px var(--font-sans); color: var(--gray-400); margin-left: 8px; letter-spacing: 0; }
+  .xl-actions { margin-left: auto; display:flex; gap: 8px; flex-wrap: wrap; }
+
+  .xl-btn { display:inline-flex; align-items:center; gap:7px; padding: 9px 16px; border-radius: 10px; font: 600 13px var(--font-sans); cursor: pointer; text-decoration: none; transition: all 140ms; }
+  .xl-btn i, .xl-btn svg { width: 14px; height: 14px; }
+  .xl-btn.primary { background: linear-gradient(180deg, var(--nejum-teal-500), var(--nejum-teal-600)); border: 1px solid var(--nejum-teal-700); color: white; }
+  .xl-btn.primary:hover { filter: brightness(1.04); color: white; }
+
+  /* One tile per currency the book spent in. */
+  .xl-totals { display:flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .xl-total { background: white; border:1px solid #E2E8EE; border-radius: 12px; padding: 12px 16px; min-width: 170px; box-shadow: 0 1px 2px rgba(15,23,31,0.03); }
+  .xl-total .k { font: 600 11px var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--gray-500); }
+  .xl-total .v { font: 800 19px var(--font-sans); color: #B23B12; font-variant-numeric: tabular-nums; margin-top: 3px; }
+  .xl-total .n { font: 500 12px var(--font-sans); color: var(--gray-500); margin-top: 2px; }
+
+  .xl-card { background: white; border:1px solid #E2E8EE; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,31,0.03); overflow: hidden; }
+
+  .xl-table { width: 100%; border-collapse: collapse; }
+  .xl-table th { text-align: left; font: 700 11px var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--gray-500); background: #F8FAFC; padding: 11px 16px; border-bottom: 1px solid #E7ECF2; white-space: nowrap; }
+  .xl-table td { padding: 12px 16px; border-bottom: 1px solid #EEF2F6; vertical-align: top; }
+  .xl-table tbody tr:last-child td { border-bottom: none; }
+  .xl-table .num { text-align: right; }
+  .xl-table tr.xl-row { cursor: pointer; transition: background 120ms; }
+  .xl-table tr.xl-row:hover td { background: #F5FAF9; }
+
+  .xl-id { font: 600 12.5px var(--font-sans); color: var(--nejum-teal-700); text-decoration: none; }
+  .xl-id:hover { text-decoration: underline; }
+  .xl-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .xl-cat { display:inline-block; font: 600 12px var(--font-sans); padding: 3px 10px; border-radius: 999px; background: var(--nejum-teal-50); color: var(--nejum-teal-700); }
+  .xl-amt { font: 700 13.5px var(--font-sans); color: #B23B12; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .xl-desc { color: var(--gray-600); max-width: 26rem; line-height: 1.5; }
+  .xl-none { color: var(--gray-400); }
+  .xl-paidby { display:block; font: 500 11.5px var(--font-sans); color: var(--gray-500); }
+
+  /* Cash accounts are named for the place ("Cash"), not the currency, so
+     the code has to travel with the name wherever only the name is shown. */
+  .ccy { display:inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: #EEF2F6; color: var(--gray-600); font: 600 10.5px var(--font-sans); letter-spacing: 0.03em; vertical-align: 1px; }
+
+  /* Which month the list shows, under the title — as on the orders list. */
+  .xl-period { margin-top: 6px; font: 500 13px var(--font-sans); color: var(--gray-600); display:flex; align-items:center; flex-wrap: wrap; }
+  .xl-period b { color: var(--ink); font-weight: 700; }
+  .xl-period .cal { width: 13px; height: 13px; margin-right: 6px; color: var(--nejum-teal-600); }
+  .xl-step { display:inline-flex; align-items:center; justify-content:center; width: 22px; height: 22px; margin: 0 4px; border-radius: 6px; color: var(--gray-600); text-decoration: none; }
+  .xl-step svg { width: 13px; height: 13px; }
+  a.xl-step:hover { background: #F1F5F9; color: var(--ink); }
+  .xl-step.off { color: #CBD5E1; }
+
+  .xl-btn.ghost { background: white; border:1px solid #D5DDE5; color: var(--ink); }
+  .xl-btn.ghost:hover { background: #F6F8FA; color: var(--ink); }
+
+  /* Period picker behind the Filter button. */
+  .xl-pick { position: relative; display: flex; }
+  .xl-menu { display: none; position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; min-width: 200px; padding: 6px; background: white; border: 1px solid #E2E8EE; border-radius: 12px; box-shadow: 0 10px 30px rgba(15,20,25,0.12); }
+  .xl-menu.open { display: block; }
+  .xl-menu a { display: block; padding: 8px 10px; border-radius: 8px; font: 600 13px var(--font-sans); color: var(--ink); text-decoration: none; }
+  .xl-menu a:hover { background: #F8FAFC; }
+  .xl-menu a.on { color: var(--nejum-teal-600); }
+  .xl-menu label { display: block; margin: 4px 0 0; padding: 8px 10px 4px; border-top: 1px solid #E2E8EE; font: 600 11px var(--font-sans); color: var(--gray-500); }
+  .xl-menu input { display: block; width: 100%; margin-top: 4px; font: 500 13px var(--font-sans); }
+
+  /* Expense types: chips that wrap onto more lines, never scroll sideways. */
+  .xl-chips { display:flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .xl-chip { display:inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid #D5DDE5; background: white; font: 600 12.5px var(--font-sans); color: var(--gray-600); text-decoration: none; transition: all 120ms; }
+  .xl-chip:hover { border-color: #B9C6D4; color: var(--ink); }
+  .xl-chip .n { font: 600 11px var(--font-sans); color: var(--gray-400); }
+  .xl-chip.on { background: var(--nejum-teal-600); border-color: var(--nejum-teal-600); color: white; }
+  .xl-chip.on .n { color: #BFE0DD; }
+
+  .xl-empty { padding: 48px 20px; text-align: center; color: var(--gray-500); }
+  .xl-empty .ico { display:inline-flex; align-items:center; justify-content:center; width: 44px; height: 44px; border-radius: 12px; background: var(--nejum-teal-50); color: var(--nejum-teal-700); margin-bottom: 12px; }
+  .xl-empty p { margin: 0 0 16px; font: 500 13.5px var(--font-sans); }
+
+  @media (max-width: 720px) {
+    .xl { padding: 16px 14px 80px; }
+    .xl-title { font-size: 23px; }
+    .xl-actions { margin-left: 0; width: 100%; }
+    .xl-pick { flex: 1; }
+    .xl-pick .xl-btn { width: 100%; justify-content: center; }
+    .xl-menu { left: 0; right: auto; }
+    .xl-total { flex: 1 1 140px; min-width: 0; }
+    .xl-table thead { display: none; }
+    .xl-table, .xl-table tbody, .xl-table tr, .xl-table td { display: block; width: 100%; }
+    .xl-table tr { padding: 12px 14px; border-bottom: 1px solid #EEF2F6; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+    .xl-table tbody tr:last-child { border-bottom: none; }
+    .xl-table td { padding: 0; border: none; width: auto; }
+    .xl-table .num { text-align: right; }
+    .xl-table td.c-id { grid-column: 1; }
+    .xl-table td.c-amt { grid-column: 2; grid-row: 1; }
+    .xl-table td.c-date { grid-column: 2; grid-row: 2; text-align: right; color: var(--gray-500); font-size: 12px; }
+    .xl-table td.c-cat { grid-column: 1; grid-row: 2; }
+    .xl-table td.c-desc, .xl-table td.c-paid { grid-column: 1 / -1; }
+    .xl-desc { max-width: none; }
+  }
+</style>
+{% endblock %}
+
 {% block content %}
-  {% load static %}
-  {% load accounting_tags %}
-  {% block css %}
-    <link rel="stylesheet" href="{% static 'accounting/css/equity_expense_list.css' %}" />
-  {% endblock %}
+<div class="xl">
+  <a href="{% url 'accounting:book_detail' book.pk %}" class="xl-back">&larr; {{ book.name }}</a>
 
-  <div class="equity_expense_list">
-    <h1>{% trans "Expenses Table" %}</h1>
-    <table>
-      <tr>
-        <th>{% trans "Expense #" %}</th>
-        <th>{% trans "Date" %}</th>
-        <th>{% trans "Category" %}</th>
-        <th>{% trans "Amount" %}</th>
-        <th>{% trans "Description" %}</th>
-        <th>{% trans "Funded by" %}</th>
-      </tr>
+  <div class="xl-head">
+    <div>
+      <div class="xl-eyebrow">{{ book.name }}</div>
+      <h1 class="xl-title">{% trans "Expenses" %}<span class="xl-count">{{ object_list|length }}</span></h1>
+      <div class="xl-period">
+        <i data-lucide="calendar" class="cal"></i>
+        {% if period_start %}
+          {% if prev_month %}<a href="{{ prev_link }}" class="xl-step" title="{{ prev_month|date:'F Y' }}" aria-label="{% trans 'Previous month' %}"><i data-lucide="chevron-left"></i></a>{% else %}<span class="xl-step off"><i data-lucide="chevron-left"></i></span>{% endif %}
+          <b>{{ period_start|date:"F Y" }}</b>
+          {% if next_month %}<a href="{{ next_link }}" class="xl-step" title="{{ next_month|date:'F Y' }}" aria-label="{% trans 'Next month' %}"><i data-lucide="chevron-right"></i></a>{% else %}<span class="xl-step off"><i data-lucide="chevron-right"></i></span>{% endif %}
+        {% else %}
+          <b>{% trans "All time" %}</b>
+        {% endif %}
+      </div>
+    </div>
+    <div class="xl-actions">
+      <div class="xl-pick">
+        <button type="button" class="xl-btn ghost" id="xl-filter-btn" aria-expanded="false"><i data-lucide="filter"></i> {% trans "Filter" %}</button>
+        <div class="xl-menu" id="xl-filter-menu">
+          <a href="{{ this_month_link }}"{% if period_is_current %} class="on"{% endif %}>{% trans "This month" %}</a>
+          <a href="{{ last_month_link }}"{% if last_month_is_on %} class="on"{% endif %}>{% trans "Last month" %}</a>
+          <a href="{{ all_time_link }}"{% if not period_start %} class="on"{% endif %}>{% trans "All time" %}</a>
+          <label>{% trans "Month" %}
+            <input type="month" id="xl-month-input" value="{{ period_value }}">
+          </label>
+        </div>
+      </div>
+      <a href="{% url 'accounting:add_equity_expense' pk=book.pk %}" class="xl-btn primary">
+        <i data-lucide="plus"></i> {% trans "Add expense" %}
+      </a>
+    </div>
+  </div>
 
-      {% for expense in object_list %}
+  {% if totals %}
+  <div class="xl-totals">
+    {% for t in totals %}
+    <div class="xl-total">
+      <div class="k">{% blocktrans with code=t.currency__code %}Total in {{ code }}{% endblocktrans %}</div>
+      <div class="v">{{ t.currency__symbol }}{{ t.total|format_money }}</div>
+      <div class="n">{% blocktrans count n=t.count %}{{ n }} expense{% plural %}{{ n }} expenses{% endblocktrans %}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if category_chips %}
+  <nav class="xl-chips" aria-label="{% trans 'Expense type' %}">
+    <a href="{{ all_categories_link }}" class="xl-chip{% if not category_on %} on{% endif %}">{% trans "All types" %} <span class="n">{{ all_categories_count }}</span></a>
+    {% for chip in category_chips %}
+    <a href="{{ chip.link }}" class="xl-chip{% if chip.on %} on{% endif %}">{{ chip.label }} <span class="n">{{ chip.count }}</span></a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+
+  <div class="xl-card">
+    {% if object_list %}
+    <table class="xl-table">
+      <thead>
         <tr>
-          <td><a href="{% url 'accounting:equity_expense_detail' pk=expense.book_id expense_pk=expense.pk %}">{{ expense.pk }}</a></td>
-          <td>{{ expense.date }}</td>
-          <td>{{ expense.category|default:"—" }}</td>
-          <td style="color:red;">{{ expense.currency.symbol }}{{ expense.amount|format_money }}</td>
-          <td>{{ expense.description|default:"—" }}</td>
+          <th>#</th>
+          <th>{% trans "Date" %}</th>
+          <th>{% trans "Category" %}</th>
+          <th>{% trans "Description" %}</th>
+          <th>{% trans "Paid from" %}</th>
+          <th class="num">{% trans "Amount" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for expense in object_list %}
+        {% url 'accounting:equity_expense_detail' pk=expense.book_id expense_pk=expense.pk as detail_url %}
+        <tr class="xl-row" data-href="{{ detail_url }}">
+          <td class="c-id"><a class="xl-id" href="{{ detail_url }}">#{{ expense.pk }}</a></td>
+          <td class="c-date xl-date">{{ expense.date|date:"d.m.Y" }}</td>
+          <td class="c-cat">{% if expense.category %}<span class="xl-cat">{{ expense.category }}</span>{% else %}<span class="xl-none">—</span>{% endif %}</td>
+          <td class="c-desc xl-desc">{{ expense.description|default:"—" }}</td>
           {# Exactly one of the two is set — see EquityExpense's check constraint. #}
-          <td>
+          <td class="c-paid">
             {% if expense.cash_account %}
-              {{ expense.cash_account.label }} <span class="ccy">{{ expense.cash_account.currency.code }}</span>
+              {{ expense.cash_account.label }}<span class="ccy">{{ expense.cash_account.currency.code }}</span>
             {% else %}
-              {{ expense.paid_by_current_account.name }} <span class="ccy">{{ expense.currency.code }}</span>
+              <span class="xl-paidby">{% trans "Paid by" %}</span>
+              {{ expense.paid_by_current_account.name }}<span class="ccy">{{ expense.currency.code }}</span>
             {% endif %}
           </td>
+          <td class="c-amt num xl-amt">{{ expense.currency.symbol }}{{ expense.amount|format_money }}</td>
         </tr>
-      {% empty %}
-        <tr>
-          <td colspan="6">{% trans "No expenses recorded for this book yet." %}</td>
-        </tr>
-      {% endfor %}
+        {% endfor %}
+      </tbody>
     </table>
+    {% else %}
+    <div class="xl-empty">
+      <span class="ico"><i data-lucide="receipt"></i></span>
+      {% if category_on %}
+      <p>{% trans "No expenses of this type in this period." %}</p>
+      {% elif period_start %}
+      <p>{% blocktrans with month=period_start|date:"F Y" %}No expenses in {{ month }}.{% endblocktrans %}</p>
+      {% else %}
+      <p>{% trans "No expenses recorded for this book yet." %}</p>
+      {% endif %}
+      <a href="{% url 'accounting:add_equity_expense' pk=book.pk %}" class="xl-btn primary">
+        <i data-lucide="plus"></i> {% trans "Add expense" %}
+      </a>
+    </div>
+    {% endif %}
   </div>
+</div>
+
+<script>
+  // The whole row opens the expense; the # link stays a real link so it
+  // can be opened in a new tab.
+  document.addEventListener('click', function (e) {
+    const row = e.target.closest('tr.xl-row[data-href]');
+    if (!row || e.target.closest('a, button')) return;
+    if (window.getSelection().toString()) return;
+    if (e.metaKey || e.ctrlKey) window.open(row.dataset.href, '_blank');
+    else window.location.href = row.dataset.href;
+  });
+  // Period picker behind the Filter button. A month typed in keeps the
+  // expense type picked.
+  (function () {
+    const btn = document.getElementById('xl-filter-btn');
+    const menu = document.getElementById('xl-filter-menu');
+    const month = document.getElementById('xl-month-input');
+    if (!btn || !menu) return;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      btn.setAttribute('aria-expanded', menu.classList.toggle('open'));
+    });
+    menu.addEventListener('click', (e) => e.stopPropagation());
+    document.addEventListener('click', () => {
+      menu.classList.remove('open');
+      btn.setAttribute('aria-expanded', 'false');
+    });
+    month.addEventListener('change', () => {
+      if (!month.value) return;
+      const params = new URLSearchParams(window.location.search);
+      params.set('month', month.value);
+      window.location.search = params.toString();
+    });
+  })();
+  if (window.lucide) lucide.createIcons();
+</script>
 {% endblock %}

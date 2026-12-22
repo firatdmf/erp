@@ -17752,3 +17752,36 @@ msgid "+%(n)s more"
 msgid_plural "+%(n)s more"
 msgstr[0] "+%(n)s tane daha"
 msgstr[1] "+%(n)s tane daha"
+
+#: accounting/templates/accounting/equity_expense_list.html
+#, python-format
+msgid "Total in %(code)s"
+msgstr "Toplam %(code)s"
+
+#: accounting/templates/accounting/equity_expense_list.html
+#, python-format
+msgid "%(n)s expense"
+msgid_plural "%(n)s expenses"
+msgstr[0] "%(n)s gider"
+msgstr[1] "%(n)s gider"
+
+#: accounting/templates/accounting/equity_expense_list.html
+msgid "No expenses of this type in this period."
+msgstr "Bu dönemde bu türde gider yok."
+
+#: accounting/templates/accounting/equity_expense_list.html
+#, python-format
+msgid "No expenses in %(month)s."
+msgstr "%(month)s içinde gider yok."
+
+#: accounting/views.py
+msgid "No category"
+msgstr "Kategorisiz"
+
+#: accounting/templates/accounting/equity_expense_list.html
+msgid "Expense type"
+msgstr "Gider türü"
+
+#: accounting/templates/accounting/equity_expense_list.html
+msgid "All types"
+msgstr "Tüm türler"

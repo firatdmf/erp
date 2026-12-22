@@ -27,6 +27,9 @@ from operating.countries import country_line
 from django.http import JsonResponse
 from django.db.models import Q
 from django.db.models import Sum, Count, Window, Case, When, F, Value, DecimalField
+from django.db.models import Max, Min
+from django.utils.http import urlencode
+from erp.periods import month_from_request, month_param, next_month, previous_month, this_month
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from datetime import timedelta
@@ -2454,16 +2457,110 @@ class EquityExpenseList(generic.ListView):
     model = EquityExpense
     template_name = "accounting/equity_expense_list.html"
 
+    # `?category=none` picks the expenses with no category.
+    NO_CATEGORY = "none"
+
     def get_queryset(self):
         # Scoped to the book in the URL — the page is reached from that
         # book's detail view, so showing every book's expenses would be
         # wrong on a multi-book install (and leak between them).
-        book_pk = self.kwargs.get("pk")
+        #
+        # Opens on this month, like the orders list; `?month=` moves it
+        # (see erp.periods), `?category=` narrows it to one expense type.
+        self.month = month_from_request(self.request)
+        self.in_period = EquityExpense.objects.filter(book=self.kwargs.get("pk"))
+        if self.month is not None:
+            self.in_period = self.in_period.filter(
+                date__gte=self.month, date__lt=next_month(self.month))
+
+        raw = (self.request.GET.get("category") or "").strip()
+        self.category = raw if raw == self.NO_CATEGORY or raw.isdigit() else ""
+        shown = self.in_period
+        if self.category == self.NO_CATEGORY:
+            shown = shown.filter(category__isnull=True)
+        elif self.category:
+            shown = shown.filter(category_id=int(self.category))
         return (
-            EquityExpense.objects.filter(book=book_pk)
+            shown
             .select_related("category", "cash_account", "paid_by_current_account", "currency")
             .order_by("-date", "-pk")
         )
+
+    def link(self, month, category):
+        """The page's address for a month and a category, leaving out
+        whichever is the default so the plain URL stays plain."""
+        params = {"month": month_param(month), "category": category}
+        query = urlencode({k: v for k, v in params.items() if v})
+        return f"?{query}" if query else "?"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        book = self.request.book
+        month = self.month
+        context["book"] = book
+        # One total per currency, never one figure across them: adding
+        # lira to dollars gives a number that is neither.
+        context["totals"] = (
+            self.object_list.order_by()
+            .values("currency__code", "currency__symbol")
+            .annotate(total=Sum("amount"), count=Count("pk"))
+            .order_by("-total")
+        )
+
+        # The period line under the title, with ‹ › a month at a time:
+        # back as far as the book's first expense, forward as far as this
+        # month or the latest expense, whichever is later.
+        current = this_month()
+        context["period_start"] = month
+        context["period_is_current"] = month == current
+        context["period_value"] = month.strftime("%Y-%m") if month else ""
+        last = previous_month(current)
+        context["last_month_is_on"] = month == last
+        context["this_month_link"] = self.link(current, self.category)
+        context["last_month_link"] = self.link(last, self.category)
+        context["all_time_link"] = self.link(None, self.category)
+        if month is not None:
+            span = EquityExpense.objects.filter(book=book).aggregate(
+                first=Min("date"), latest=Max("date"))
+            first = (span["first"] or month).replace(day=1)
+            latest = max(current, (span["latest"] or current).replace(day=1))
+            before, after = previous_month(month), next_month(month)
+            context["prev_month"] = before if before >= first else None
+            context["next_month"] = after if after <= latest else None
+            context["prev_link"] = self.link(before, self.category)
+            context["next_link"] = self.link(after, self.category)
+
+        # One chip per expense type spent on in the period, busiest first.
+        # Counted before the type filter, so every chip says what picking
+        # it would show.
+        rows = (
+            self.in_period.order_by()
+            .values("category_id", "category__name")
+            .annotate(count=Count("pk"))
+        )
+        chips = []
+        for row in rows:
+            value = str(row["category_id"]) if row["category_id"] else self.NO_CATEGORY
+            label = _g(row["category__name"]) if row["category_id"] else _g("No category")
+            chips.append({"value": value, "label": label, "count": row["count"]})
+        # A type picked from another month stays on screen, at 0, so it
+        # is clear why the list is empty and how to clear it.
+        if self.category and self.category not in {c["value"] for c in chips}:
+            category = (ExpenseCategory.objects.filter(pk=self.category).first()
+                        if self.category != self.NO_CATEGORY else None)
+            if category or self.category == self.NO_CATEGORY:
+                chips.append({"value": self.category,
+                              "label": str(category) if category else _g("No category"),
+                              "count": 0})
+        chips.sort(key=lambda c: (-c["count"], c["label"].lower()))
+        for chip in chips:
+            chip["on"] = chip["value"] == self.category
+            chip["link"] = self.link(month, chip["value"])
+        context["category_chips"] = chips
+        context["category_on"] = self.category
+        context["all_categories_link"] = self.link(month, "")
+        context["all_categories_count"] = self.in_period.count()
+        return context
 
 
 # The relations cash_entry_heading reads. Followed up front, because

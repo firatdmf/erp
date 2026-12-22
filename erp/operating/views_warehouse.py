@@ -2041,7 +2041,7 @@ class WarehouseDetail(View):
             # The variant's values print under each name, worded for the
             # reader (see the row template) — fetched with the page.
             flat = (WarehouseProduct.with_stock_costs(base_qs)
-                    .select_related('catalog_variant__product__category')
+                    .select_related('catalog_variant__product')
                     .prefetch_related('catalog_variant__product_variant_attribute_values__product_variant_attribute',
                                       variant_photos_prefetch())
                     .annotate(base=base_expr,
@@ -2176,25 +2176,7 @@ class WarehouseDetail(View):
             _roll_counts = {}
             _reserved_by_base = {}
             _locations_by_base = {}
-            _product_by_base = {}
             if _bases:
-                # The one catalog product each group is, for the list price
-                # a sales rep sees in place of its cost (erp.roles.
-                # sales_rep_price). A group whose rows name several products,
-                # or none, has none, and shows no price.
-                from marketing.models import Product as _CatalogProduct
-                _ids_by_base = {}
-                for _row in (base_qs.annotate(base=base_expr)
-                             .filter(base__in=_bases, catalog_variant__isnull=False)
-                             .values("base", "catalog_variant__product_id")
-                             .distinct().order_by()):
-                    _ids_by_base.setdefault(_row["base"], set()).add(
-                        _row["catalog_variant__product_id"])
-                _single = {b: next(iter(ids)) for b, ids in _ids_by_base.items() if len(ids) == 1}
-                _catalog = (_CatalogProduct.objects.select_related("category")
-                            .in_bulk(set(_single.values())))
-                _product_by_base = {b: _catalog.get(pid) for b, pid in _single.items()}
-
                 _rc = (base_qs.annotate(base=base_expr)
                        .filter(base__in=_bases).values("base")
                        .annotate(rc=Count("stock_items", filter=~Q(stock_items__status='consumed'))))
@@ -2246,7 +2228,6 @@ class WarehouseDetail(View):
                 "total_usd": g["_base_value"] if mixed else g["total_usd"],
                 "avg_cost_usd": g["_base_avg"] if mixed else g["avg_cost"],
                 "last_cost_usd": g["_base_last"] if mixed else g["group_last_cost"],
-                "product": _product_by_base.get(g["base"]),
                 "locations": _locations_by_base.get(g["base"], []),
                 "is_catalog": (g.get("linked") or 0) > 0,
             } for g in page.object_list]
@@ -2578,7 +2559,7 @@ def warehouse_group_variants(request, pk):
     CAP = 400
     qs = (WarehouseProduct.with_stock_costs(
               WarehouseProduct.objects.filter(warehouse_id__in=warehouse.scope_ids()))
-          .select_related("catalog_variant__product__category",
+          .select_related("catalog_variant__product",
                           "warehouse__accounting_book__base_currency")
           .prefetch_related("catalog_variant__product_variant_attribute_values__product_variant_attribute",
                             variant_photos_prefetch())

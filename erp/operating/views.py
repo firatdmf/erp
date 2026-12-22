@@ -3058,22 +3058,14 @@ def free_rolls_response(request, books):
                             first_book=_picker_working_book_id(request, books))
 
     # Each item's cost per unit, beside its quantity — the same basis as
-    # the sort in free_stock_items. A sales rep is sent the list price
-    # worked out from it instead (erp.roles.sales_rep_price), never the
-    # cost: cost is the margin, and the role does not read it. Every item
-    # is the one SKU, so one catalog product prices them all.
+    # the sort in free_stock_items. A sales rep is sent the price derived
+    # from it instead (erp.roles.sales_rep_price), never the cost: cost is
+    # the margin, and the role does not read it.
     from erp.roles import is_sales_rep, sales_rep_price
     show_cost = not is_sales_rep(request.user)
-    catalog_product = None
-    if not show_cost:
-        from marketing.models import ProductVariant
-        rep_variant = (ProductVariant.objects.select_related("product__category")
-                       .filter(variant_sku__iexact=sku).first())
-        catalog_product = rep_variant.product if rep_variant is not None else None
 
     out = []
     for roll, avail in free:
-        rep_price = None if show_cost else sales_rep_price(roll.unit_cost, catalog_product)
         # Which book owns the shelf. The form badges the row with it and
         # sends it back on the line, so the save knows which order this
         # roll belongs to without re-deriving it from the barcode.
@@ -3096,7 +3088,7 @@ def free_rolls_response(request, books):
             "unit": roll.product.unit_short if roll.product else "",
             **({"unit_cost": float(roll.unit_cost)}
                if show_cost else
-               {"unit_price": float(rep_price) if rep_price is not None else None}),
+               {"unit_price": float(sales_rep_price(roll.unit_cost))}),
         })
     from accounting.models_accounts import _base_currency_symbol
     # One card is one SKU, so what is true of its first stock item is

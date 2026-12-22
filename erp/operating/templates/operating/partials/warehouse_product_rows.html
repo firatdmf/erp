@@ -88,14 +88,12 @@ links so that keeps working.{% endcomment %}
   reconciled. Two decimals on screen, four in the title: $1.9033 is not
   $1.90 once 400 meters multiply it back.{% endcomment %}
   {% if is_sales_rep %}
-  {% comment %}A sales rep does not read cost, so they see the list price
-  worked out from it — and no Total, which is cost times quantity. The
-  header in warehouse_detail.html drops the same column.{% endcomment %}
-  <td class="num" data-label="{% trans 'List price' %}">
+  {% comment %}A sales rep does not read cost, so they see the price derived
+  from it — and no Total, which is cost times quantity. The header in
+  warehouse_detail.html drops the same column.{% endcomment %}
+  <td class="num" data-label="{% trans 'Price' %}">
     <a {% if not p.is_merged %}href="{% url 'operating:warehouse_product_detail' p.warehouse_id p.pk %}"{% endif %} class="wh-cell-link" style="text-decoration:none; color:inherit; display:block;">
-      {% with avg=p.avg_cost|sales_rep_price:p.catalog_product last=p.last_cost|sales_rep_price:p.catalog_product %}
-      {% if p.avg_cost and avg is not None %}<span class="mono">{{ p.warehouse|book_sign }}{{ avg|floatformat:"2g" }}</span>{% elif not p.avg_cost and last is not None %}<span class="mono" style="color:#9AA5B1;" title="{% trans "Last cost — none in stock" %}">{{ p.warehouse|book_sign }}{{ last|floatformat:"2g" }}</span>{% else %}<span style="color:#C5CCD3;">—</span>{% endif %}
-      {% endwith %}
+      {% if p.avg_cost %}<span class="mono">{{ p.warehouse|book_sign }}{{ p.avg_cost|sales_rep_price|floatformat:"2g" }}</span>{% elif p.last_cost %}<span class="mono" style="color:#9AA5B1;" title="{% trans "Last cost — none in stock" %}">{{ p.warehouse|book_sign }}{{ p.last_cost|sales_rep_price|floatformat:"2g" }}</span>{% else %}<span style="color:#C5CCD3;">—</span>{% endif %}
     </a>
   </td>
   {% else %}
@@ -155,11 +153,9 @@ links so that keeps working.{% endcomment %}
     {% if g.reserved_total %}<div class="tops-sub wh-reserved" title="{% trans "Reserved for packed orders" %}"><i class="fa fa-lock" style="font-size:9px;"></i> {% trans "Reserved" %}: {{ g.reserved_total|floatformat:"2g" }} {{ g.unit_short }}</div>{% endif %}
   </td>
   {% if is_sales_rep %}
-  {# List price from the average cost, and no Total — as the flat rows. #}
-  <td class="num" data-label="{% trans 'List price' %}">
-    {% with avg=g.avg_cost_usd|sales_rep_price:g.product last=g.last_cost_usd|sales_rep_price:g.product %}
-    {% if g.avg_cost_usd and avg is not None %}<span class="mono">~{{ g.sign }}{{ avg|floatformat:"2g" }}</span>{% elif not g.avg_cost_usd and last is not None %}<span class="mono" style="color:#9AA5B1;" title="{% trans "Last cost — none in stock" %}">~{{ g.sign }}{{ last|floatformat:"2g" }}</span>{% else %}<span style="color:#C5CCD3;">—</span>{% endif %}
-    {% endwith %}
+  {# Price derived from the average cost, and no Total — as the flat rows. #}
+  <td class="num" data-label="{% trans 'Price' %}">
+    {% if g.avg_cost_usd %}<span class="mono">~{{ g.sign }}{{ g.avg_cost_usd|sales_rep_price|floatformat:"2g" }}</span>{% elif g.last_cost_usd %}<span class="mono" style="color:#9AA5B1;" title="{% trans "Last cost — none in stock" %}">~{{ g.sign }}{{ g.last_cost_usd|sales_rep_price|floatformat:"2g" }}</span>{% else %}<span style="color:#C5CCD3;">—</span>{% endif %}
   </td>
   {% else %}
   <td class="num" data-label="{% trans 'Unit cost' %}" title="{% trans 'Weighted-average unit cost across the variants of this product' %}">

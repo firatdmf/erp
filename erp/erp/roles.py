@@ -45,6 +45,7 @@ middleware is the security boundary; hiding a link is only courtesy.
 """
 
 import re
+from decimal import ROUND_CEILING, Decimal
 
 SALES_REP = "sales_rep"
 VIEW_PROFIT = "view_profit"
@@ -561,18 +562,24 @@ def may_read(path):
 # ── What a sales rep is shown in place of a cost ──────────────────────
 # Cost is the margin, and the role does not read it. But a rep quoting a
 # customer still needs a number wherever staff would see the cost — a
-# stock item on the warehouse pages, a roll in the picker — so the role
-# sees the list price worked out from that cost instead: the cost times
-# the product's price multiplier, exactly as the catalogue prices it
-# (marketing.pricing).
+# stock item with no sale price on file, a roll in the picker — so the
+# role sees a sales price derived from it instead: the cost plus the
+# house markup, rounded UP to the next 0.05 so it is a price a person
+# would say out loud and never lands below cost-plus-markup.
+# Never the customer sale price (marketing.pricing): that is for the
+# website, and warehouse lookups do not show it (decided 2026-12-22).
+SALES_REP_MARKUP = Decimal("1.05")
+SALES_REP_PRICE_STEP = Decimal("0.05")
 
 
-def sales_rep_price(cost, product):
-    """The list price of `cost` for a sales rep: cost × the multiplier of
-    `product` (a catalog Product), up to the next 0.05.
+def sales_rep_price(cost):
+    """`cost` marked up for a sales rep: cost × 1.05, up to the next 0.05.
 
-    None when the cost, the product or its multiplier is missing, so a
-    missing figure stays missing rather than becoming a price.
+    None for None, so a missing cost stays missing rather than becoming a
+    price of zero. A cost that already lands on a step stays put.
     """
-    from marketing.pricing import multiplier_for, selling_price
-    return selling_price(cost, multiplier_for(product))
+    if cost is None:
+        return None
+    marked = Decimal(str(cost)) * SALES_REP_MARKUP
+    steps = (marked / SALES_REP_PRICE_STEP).to_integral_value(rounding=ROUND_CEILING)
+    return (steps * SALES_REP_PRICE_STEP).quantize(Decimal("0.01"))

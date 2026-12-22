@@ -1,6 +1,6 @@
 """A sales rep reads the warehouse pages without ever reading a cost.
 
-Where staff see a unit cost, a rep sees the list price worked out from it
+Where staff see a unit cost, a rep sees the sales price derived from it
 (erp.roles.sales_rep_price); where staff see a figure BUILT from cost —
 net worth, a line total, the stock value — a rep sees nothing at all.
 The assertions look for the numbers in the raw response, so a value
@@ -17,13 +17,11 @@ from django.urls import reverse
 
 from accounting.models import Book, CurrencyCategory
 from authentication.models import Permission
-from marketing.models import Product, ProductCategory, ProductVariant
 from operating.models import Warehouse, WarehouseProduct, WarehouseProductItem
 
-# 40 m at 7.3319: worth 293.276, and its list price for a rep, at the
-# group's 4/3, 9.7759… → 9.80.
+# 40 m at 7.3319: worth 293.276, and priced for a rep at
+# 7.3319 × 1.05 = 7.698… → 7.70.
 UNIT_COST = Decimal("7.3319")
-LIST_PRICE = "9.80"
 METRES = Decimal("40")
 PURCHASE_PRICE = Decimal("6.1234")
 
@@ -43,16 +41,9 @@ class WarehouseCostIsHiddenFromSalesRep(TestCase):
         # A second one, so the list is a list: with one in reach it opens
         # that warehouse instead.
         Warehouse.objects.create(name="Laleli shop", accounting_book=book)
-        # Titled like its SKU base, so the group view keys it the same
-        # whether the row is linked or not.
-        catalog = Product.objects.create(
-            title="K24593", sku="K24593",
-            category=ProductCategory.objects.create(name="fabric", price_multiplier="4/3"))
-        self.variant = ProductVariant.objects.create(product=catalog, variant_sku="K24593.G07")
         self.product = WarehouseProduct.objects.create(
             warehouse=self.warehouse, name="GREK TÜL", sku="K24593.G07",
-            quantity=METRES, purchase_price=PURCHASE_PRICE, purchase_currency="TRY",
-            catalog_variant=self.variant)
+            quantity=METRES, purchase_price=PURCHASE_PRICE, purchase_currency="TRY")
         WarehouseProductItem.objects.create(
             product=self.product, quantity=METRES, quantity_remaining=METRES,
             barcode="ROLL-0001", status="in_stock", unit_cost_base=UNIT_COST)
@@ -151,7 +142,7 @@ class WarehouseCostIsHiddenFromSalesRep(TestCase):
                 self.assertNotIn("Net worth (USD)", html)
                 self.assertLacks(html, "7.33")
                 self.assertLacks(html, "293.2")
-                self.assertHas(html, LIST_PRICE)
+                self.assertHas(html, "7.70")
 
     def test_htmx_rows_match_the_rep_header(self):
         self._make_rep()
@@ -161,7 +152,7 @@ class WarehouseCostIsHiddenFromSalesRep(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertLacks(html, "7.33")
         self.assertLacks(html, "293.2")
-        self.assertHas(html, LIST_PRICE)
+        self.assertHas(html, "7.70")
         # One cell fewer than staff: no Total.
         self.assertNotIn("data-label=\"Total\"", html.split("wh-vrow", 1)[1].split("</tr>")[0])
 
@@ -171,13 +162,13 @@ class WarehouseCostIsHiddenFromSalesRep(TestCase):
         html = self._get(self.group_url + "?base=K24593")
         self.assertLacks(html, "7.33")
         self.assertLacks(html, "293.2")
-        self.assertHas(html, LIST_PRICE)
+        self.assertHas(html, "7.70")
 
     def test_roll_rows_show_a_rep_price(self):
         self._make_rep()
         html = self._get(self.rolls_url)
         self.assertLacks(html, "7.33")
-        self.assertHas(html, LIST_PRICE)
+        self.assertHas(html, "7.70")
 
     def test_product_detail_shows_a_rep_price_only(self):
         self._make_rep()
@@ -189,16 +180,16 @@ class WarehouseCostIsHiddenFromSalesRep(TestCase):
         self.assertLacks(html, "6.12")
         self.assertLacks(html, "7.33")
         self.assertLacks(html, "293.2")
-        self.assertHas(html, LIST_PRICE)
+        self.assertHas(html, "7.70")
 
     def test_excel_gives_a_rep_price_and_no_total(self):
         self._make_rep()
         values = self._excel_values()
         self.assertNotIn("Unit cost", values)
         self.assertNotIn("Total (USD)", values)
-        self.assertIn("List price", values)
+        self.assertIn("Unit price", values)
         self.assertFalse(any("7.33" in v or "293" in v for v in values), values)
-        self.assertTrue(any(LIST_PRICE in v for v in values), values)
+        self.assertTrue(any("7.70" in v for v in values), values)
 
     def _excel_values(self):
         from openpyxl import load_workbook

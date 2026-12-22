@@ -86,8 +86,7 @@ def _filtered_products(warehouse, search, sort, search_by="text",
     # a dearer delivery restated every meter already on the shelf and the
     # TOPLAM moved without a meter going anywhere.
     qs = (WarehouseProduct.with_stock_costs(qs)
-          .select_related("warehouse__accounting_book__base_currency",
-                          "catalog_variant__product__category"))
+          .select_related("warehouse__accounting_book__base_currency"))
     _money = DecimalField(max_digits=20, decimal_places=4)
     # Count LIVE stock items only — the warehouse list page counts the same way
     # (~Q(stock_items__status='consumed')), so counting all of them here made the
@@ -188,7 +187,7 @@ def build_warehouse_workbook(warehouse, search="", sort="value_desc",
              pgettext(X, "Stock (m)"), pgettext(X, "Rolls"), pgettext(X, "Reserved (m)"),
              pgettext(X, "Away for work (m)"), pgettext(X, "Unit cost"), pgettext(X, "Total (USD)")]
     if not show_total:
-        heads[-2:] = [pgettext(X, "List price")]
+        heads[-2:] = [pgettext(X, "Unit price")]
     if show_location:
         heads.insert(4, pgettext(X, "Warehouse"))
     # Location is text like the four columns before it; the numeric block
@@ -211,11 +210,10 @@ def build_warehouse_workbook(warehouse, search="", sort="value_desc",
         cost = p.avg_cost if p.avg_cost is not None else p.last_cost
         unit_cost = ""
         if cost is not None and for_sales_rep:
-            # The list price worked out from the cost, which moves in 0.05
-            # steps — two decimals say all of it. None without a multiplier.
-            price = sales_rep_price(cost, p.catalog_product)
-            if price is not None:
-                unit_cost = f"{_dec(price):,.2f} {_cost_currency(p.warehouse)}".strip()
+            # The price derived from the cost, which moves in 0.05 steps —
+            # two decimals say all of it.
+            unit_cost = (f"{_dec(sales_rep_price(cost)):,.2f} "
+                         f"{_cost_currency(p.warehouse)}").strip()
         elif cost is not None:
             unit_cost = f"{_dec(cost):,.4f} {_cost_currency(p.warehouse)}".strip()
         if unit_cost and p.avg_cost is None:

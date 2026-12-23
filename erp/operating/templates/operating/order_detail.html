@@ -310,6 +310,7 @@
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-width: 0;
     font: 600 13px var(--font-sans); color: #0F1419; overflow-wrap: anywhere;
   }
+  .od-ship-sum[hidden] { display: none; }
   .od-ship-sum > span > i { color: #147F74; margin-right: 6px; }
   .od-ship-sum-rc { display: flex; gap: 6px; }
   .od-ship-sum-rc .od-rcpt-thumb { width: 28px; height: 28px; font-size: 13px; }
@@ -1480,16 +1481,25 @@
                 {% endif %}
               </div>
             </div>
+            {% if can_change_completed_date %}
+            {% comment %}The day it was completed, for a book admin to correct; the sale and the stock cut move to it (operating.completion_date).{% endcomment %}
+            <div class="od-ship-grid" style="margin-top:12px;">
+              <label class="od-ship-f">
+                <span class="od-ship-l">{% trans "Completed date" %}</span>
+                <input type="date" name="completed_date" value="{{ order.shipped_at|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}">
+                <span style="font-size:12px; color:var(--gray-500);">{% trans "The sale and the stock deduction move to this day too." %}</span>
+              </label>
+            </div>
+            {% endif %}
             </div>
             <div class="od-ship-actions">
-              <span class="od-ship-meta">
-                {% if order.shipped_at %}<i class="fa fa-check-circle"></i> {% trans "Completed" %}: {{ order.shipped_at|date:"d M Y · H:i" }}{% endif %}
-                {% if order.delivered_at %} · <i class="fa fa-check-circle"></i> {% trans "Delivered" %}: {{ order.delivered_at|date:"d M Y · H:i" }}{% endif %}
+              <span class="od-ship-meta" id="od-ship-meta">
+                {% include "operating/partials/_completed_meta.html" %}
               </span>
               <div style="display:flex; gap:8px;">
                 {% if cargo_locked and not is_sales_rep %}
                 <button type="button" id="od-ship-unlock" class="ord-btn ghost">
-                  <i class="fa fa-pen"></i> {% trans "Edit cargo info" %}
+                  <i class="fa fa-pen"></i> {% if can_change_completed_date %}{% trans "Edit cargo info or date" %}{% else %}{% trans "Edit cargo info" %}{% endif %}
                 </button>
                 {% endif %}
                 {% if cargo_locked and not is_sales_rep %}
@@ -2566,6 +2576,7 @@
   if (statusForm && statusInput) {
     const carrierSel  = statusForm.querySelector('[name="carrier"]');
     const trackingInp = statusForm.querySelector('[name="tracking_number"]');
+    const completedInp = statusForm.querySelector('[name="completed_date"]');  // a book admin's only
     const SHIPPED = ['shipped', 'in_transit', 'out_for_delivery', 'delivered'];
     const NEED_CARGO_MSG = '{% trans "Enter carrier and tracking or receipt number to complete the order." %}';
     {% if proposes_completion %}
@@ -2781,6 +2792,7 @@
     // and the unsent receipts reset themselves on 'od-ship-reset'.
     function restoreSaved() {
       if (trackingInp) trackingInp.value = trackingInp.defaultValue;
+      if (completedInp) completedInp.value = completedInp.defaultValue;
       if (hasCargoChk) {
         hasCargoChk.checked = hasCargoChk.defaultChecked;
         if (shipGridEl) shipGridEl.style.display = hasCargoChk.checked ? '' : 'none';
@@ -2816,6 +2828,7 @@
     function applyCargo(data) {
       if (shipView) shipView.innerHTML = data.summary_html;
       if (rcptSaved) rcptSaved.innerHTML = data.receipts_html;
+      document.getElementById('od-ship-meta').innerHTML = data.completed_html;
       if (data.message) showToast(data.message);
       if (data.warning) alert(data.warning);
     }
@@ -2903,6 +2916,7 @@
         }).then(data => {
           // What was saved becomes what Cancel edit returns to.
           if (trackingInp) trackingInp.defaultValue = data.tracking_number;
+          if (completedInp) completedInp.defaultValue = data.completed_date;
           if (hasCargoChk) hasCargoChk.defaultChecked = !!(data.carrier || data.tracking_number);
           statusForm.dispatchEvent(new CustomEvent('od-ship-saved', { detail: data }));
           applyCargo(data);

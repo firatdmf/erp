@@ -17821,6 +17821,35 @@ msgstr "Görev silinemedi. Lütfen tekrar deneyin."
 msgid "Paid from"
 msgstr "Ödendiği hesap"
 
+msgid "Completed date"
+msgstr "Tamamlanma tarihi"
+
+msgid "The sale and the stock deduction move to this day too."
+msgstr "Satış ve stok düşümü de bu güne taşınır."
+
+msgid "Edit cargo info or date"
+msgstr "Kargo bilgisini veya tarihi düzenle"
+
+msgid "Completed date changed."
+msgstr "Tamamlanma tarihi değiştirildi."
+
+msgid "Only an admin of the order's book can change its completed date."
+msgstr "Tamamlanma tarihini yalnızca siparişin defterinin yöneticisi değiştirebilir."
+
+msgid "Enter a valid completed date."
+msgstr "Geçerli bir tamamlanma tarihi girin."
+
+msgid "The completed date can't be in the future."
+msgstr "Tamamlanma tarihi ileri bir tarih olamaz."
+
+#, python-format
+msgid "This order was re-opened on %(date)s and completed again, so its completed date can't be before that."
+msgstr "Bu sipariş %(date)s tarihinde yeniden açılıp tekrar tamamlandı; tamamlanma tarihi bundan önce olamaz."
+
+msgctxt "order change"
+msgid "completed date"
+msgstr "Tamamlanma tarihi"
+
 msgid "Since this order"
 msgstr "Bu siparişten sonra"
 

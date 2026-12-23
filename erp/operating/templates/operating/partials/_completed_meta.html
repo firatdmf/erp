@@ -1,0 +1,3 @@
+{% load i18n %}{% comment %}When the order was completed and delivered. Drawn inside #od-ship-meta on the order page, and again after a background save.{% endcomment %}
+{% if order.shipped_at %}<i class="fa fa-check-circle"></i> {% trans "Completed" %}: {{ order.shipped_at|date:"d M Y · H:i" }}{% endif %}
+{% if order.delivered_at %} · <i class="fa fa-check-circle"></i> {% trans "Delivered" %}: {{ order.delivered_at|date:"d M Y · H:i" }}{% endif %}

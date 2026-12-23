@@ -491,6 +491,9 @@ class OrderDetail(DetailView):
         from . import cancel_approval
         ctx["cancel_request"] = cancel_approval.pending_request(self.object)
         ctx["can_decide_cancel"] = cancel_approval.is_book_admin(self.request.user, self.object)
+        # The day it was completed is a book admin's to correct.
+        from .completion_date import can_change
+        ctx["can_change_completed_date"] = can_change(self.request.user, self.object)
         ctx["cancel_needs_approval"] = (
             ctx["cancel_request"] is None
             and cancel_approval.needs_approval(self.request.user, self.object))
@@ -1176,6 +1179,20 @@ class OrderDetail(DetailView):
                     "supplier purchases still on their way in."))
             return redirect("operating:order_detail", pk=order.pk)
 
+        # A completed order's Save may carry a corrected completed date.
+        # Checked before anything is stored, so a refusal leaves nothing.
+        from . import completion_date
+        completed_day = None
+        if "completed_date" in request.POST and new_status == order.status:
+            try:
+                completed_day = completion_date.new_day(
+                    order, request.POST["completed_date"], request.user)
+            except completion_date.CompletedDateError as exc:
+                if wants_json:
+                    return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+                messages.error(request, str(exc))
+                return redirect("operating:order_detail", pk=order.pk)
+
         # Cargo receipts ride in with Complete order or Save, and are stored
         # BEFORE the status change: completing the order emails the customer
         # from inside it (signals.email_customer_on_status_change), and the
@@ -1227,6 +1244,9 @@ class OrderDetail(DetailView):
             messages.error(request, error)
             return redirect("operating:order_detail", pk=order.pk)
 
+        if completed_day:
+            completion_date.change(order, completed_day)
+
         if cancelling:
             from .models import OrderChange
             OrderChange.objects.create(
@@ -1258,7 +1278,9 @@ class OrderDetail(DetailView):
             _g("These files were not attached — only images or PDFs up to 15 MB: %(names)s")
             % {"names": ", ".join(rejected)})
         if wants_json:
-            return _cargo_json(request, order, message=_g("Cargo info saved."), warning=rejected_msg)
+            return _cargo_json(
+                request, order, warning=rejected_msg,
+                message=_g("Completed date changed.") if completed_day else _g("Cargo info saved."))
         if rejected:
             messages.warning(request, rejected_msg)
 
@@ -1314,9 +1336,10 @@ _SHIPPED_CLASS = {"shipped", "in_transit", "out_for_delivery", "delivered"}
 
 def _cargo_json(request, order, message, warning=None):
     """The order page's cargo card, redrawn after a background save or a
-    receipt's removal: the saved carrier and tracking number, and the two
-    parts of the card that list receipts."""
+    receipt's removal: the saved carrier, tracking number and completed
+    date, and the parts of the card that show them and the receipts."""
     from django.template.loader import render_to_string
+    from django.utils import timezone
     from erp.roles import is_sales_rep
 
     # Both parts list the receipts and the summary names the carrier:
@@ -1332,6 +1355,8 @@ def _cargo_json(request, order, message, warning=None):
         "carrier": order.carrier or "",
         "carrier_label": carrier_label,
         "tracking_number": order.tracking_number or "",
+        "completed_date": timezone.localdate(order.shipped_at).isoformat() if order.shipped_at else "",
+        "completed_html": render_to_string("operating/partials/_completed_meta.html", ctx, request=request),
         "summary_html": render_to_string("operating/partials/_cargo_summary.html", ctx, request=request),
         "receipts_html": render_to_string("operating/partials/_cargo_receipts.html", ctx, request=request),
     })

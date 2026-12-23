@@ -9,11 +9,13 @@ onto the other with the opposite sign, and kept in step when it changes.
 
 The mirror is a plain `intercompany` row, not a copy of the document: an
 invoice must not post stock twice, and the row carries the value and
-points back at the original. A payment is the one exception, and only
-when its money went through the other book's cash — Ergene handing
-Laleli the money, not Ergene paying Laleli's supplier. The person
-entering it says which, and then the other book gets a payment of its
-own on the mirror row (sync_partner_payment).
+points back at the original. A payment is the one exception: on the
+paired account it is money handed over, so it went through the other
+book's cash too. The person entering it names that cash account, and the
+other book gets a payment of its own on the mirror row
+(sync_partner_payment). Paying something of the other book's is recorded
+in that book instead — an expense paid by the account, or a transfer
+from its supplier's account.
 
 Its dollar value is the original's `amount_base` negated, in the original's
 currency and rate, so the two accounts cannot differ by a conversion.
@@ -111,11 +113,11 @@ def _wanted_cash_account(original, mirror):
 def sync_partner_payment(movement, mirror):
     """Give the other book a real payment when the money went through its cash.
 
-    The mirror alone parks the other side in Inter-company Clearing, which
-    is right when Ergene paid Laleli's supplier and wrong when Ergene handed
-    Laleli the money: then it is in Laleli's drawer, and a mirror that says
-    nothing of it leaves the drawer short of what it holds. The original
-    payment says which (Payment.mirror_cash_account), and this makes the
+    The mirror alone parks the other side in Inter-company Clearing. For a
+    payment on the paired account that is wrong: Ergene handed Laleli the
+    money, it is in Laleli's drawer, and a mirror that says nothing of it
+    leaves the drawer short of what it holds. The original payment names
+    the drawer (Payment.mirror_cash_account), and this makes the
     other book agree — a payment there, on the mirror row, through the
     cash account named. Through the payment, the drawer's balance, its
     cash journal and the ledger's cash line all follow the rules every

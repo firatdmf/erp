@@ -1766,24 +1766,21 @@ class Payment(models.Model):
         related_name="payment",
     )
 
-    # On an inter-company account the money moved in the OTHER book too —
-    # or it did not. Ergene handing Laleli 1,000 in cash puts it in
-    # Laleli's drawer; Ergene paying Laleli's supplier puts nothing there,
-    # and only Laleli can say what it settled. The person entering the
-    # payment knows which, so they say: the other book's cash account it
-    # went through, or `paid_on_behalf`. Neither said (an older payment, a
-    # hand-typed movement) reads as on behalf: the mirror waits in
-    # Inter-company Clearing, as every mirror did before. See
+    # On an inter-company account the money moved in the OTHER book too:
+    # Ergene handing Laleli 1,000 puts it in Laleli's drawer. Paying
+    # something of Laleli's is not this — Laleli records that itself, as an
+    # expense paid by Ergene or a transfer from its supplier's account, and
+    # an Ergene payment beside it would count the debt twice. So a payment
+    # on the paired account is always a handover, and names the other
+    # book's cash account it went through. Left empty (an older payment, a
+    # hand-typed movement, a cheque) the mirror waits in Inter-company
+    # Clearing, as every mirror did before. See
     # services_mirror.sync_partner_payment.
     mirror_cash_account = models.ForeignKey(
         "accounting.CashAccount", on_delete=models.PROTECT,
         null=True, blank=True, related_name="mirrored_payments",
         help_text="Inter-company only: the other book's cash account the money went through.",
     )
-    paid_on_behalf = models.BooleanField(
-        default=False,
-        help_text="Inter-company only: paid to someone else for the other book, "
-                  "so nothing reached its cash.")
     # The other book's half: the payment written into it for a payment
     # whose money went through one of its cash accounts. Kept by the
     # original and changed only through it.
@@ -1816,8 +1813,8 @@ class Payment(models.Model):
         """Whether this payment is missing the kasa or bank it moved through."""
         return self.method in self.CASH_METHODS and not self.cash_account_id
 
-    NEEDS_MIRROR_CHOICE = _("Say where the money went in the other book: one of "
-                            "its cash accounts, or paid on its behalf.")
+    NEEDS_MIRROR_CHOICE = _("Choose the other book's cash account the money "
+                            "went into or came out of.")
     MIRROR_IS_LOCKED = _("This payment is the other book's half of %(number)s. "
                          "Change or cancel it there.")
 
@@ -1831,14 +1828,14 @@ class Payment(models.Model):
 
     @property
     def needs_mirror_choice(self):
-        """Whether this inter-company payment has not said where its money
-        went in the other book. Only money that moves through a cash box
-        or a bank can land in one; a cheque or an offset cannot."""
+        """Whether this inter-company payment has not said which of the
+        other book's cash accounts its money went through. Only money that
+        moves through a cash box or a bank can land in one; a cheque or an
+        offset cannot."""
         return (not self.mirror_of_id
                 and self.method in self.CASH_METHODS
                 and self.partner_account is not None
-                and not self.mirror_cash_account_id
-                and not self.paid_on_behalf)
+                and not self.mirror_cash_account_id)
 
     def mirror_lock_message(self):
         return self.MIRROR_IS_LOCKED % {"number": self.mirror_of.number}

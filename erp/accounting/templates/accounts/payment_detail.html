@@ -221,8 +221,6 @@
             {% with partner=payment.partner_payment %}
             <div class="row"><div class="lbl">{% blocktrans with book=payment.mirror_cash_account.book.name %}In {{ book }}{% endblocktrans %}</div><div class="val">{{ payment.mirror_cash_account.label }}{% if partner %} · {{ partner.number }}{% endif %}</div></div>
             {% endwith %}
-            {% elif payment.paid_on_behalf %}
-            <div class="row"><div class="lbl">{% blocktrans with book=payment.current_account.mirror_account.book.name %}In {{ book }}{% endblocktrans %}</div><div class="val muted">{% trans "Paid on its behalf: waits in Inter-company Clearing" %}</div></div>
             {% endif %}
             {% if payment.posted_movement %}
             <div class="row"><div class="lbl">{% trans "Account Movement" %}</div><div class="val mono">#{{ payment.posted_movement_id }}</div></div>

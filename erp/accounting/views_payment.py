@@ -290,7 +290,7 @@ def _mirror_context(current_account):
 
 
 def _mirror_choice(request, current_account, currency_id):
-    """(cash account, paid on behalf) from the "in the other book" picker.
+    """The other book's cash account from the form's picker, or None.
 
     Blank says nothing yet — confirming then waits for an answer
     (Payment.needs_mirror_choice). Refuses a cash account outside the
@@ -300,9 +300,7 @@ def _mirror_choice(request, current_account, currency_id):
     partner = _partner_of(current_account)
     raw = (request.POST.get("mirror_cash_account") or "").strip()
     if partner is None or not raw:
-        return None, False
-    if raw == "behalf":
-        return None, True
+        return None
     cash = (CashAccount.objects.filter(pk=int(raw), book_id=partner.book_id).first()
             if raw.isdigit() else None)
     if cash is None:
@@ -311,7 +309,7 @@ def _mirror_choice(request, current_account, currency_id):
     if currency_id and cash.currency_id != int(currency_id):
         raise ValidationError(_g("%(cash)s holds %(code)s. Choose a cash account in the payment's currency.")
                               % {"cash": cash.label, "code": cash.currency.code})
-    return cash, False
+    return cash
 
 
 def _refuse_mirror(request, payment):
@@ -409,7 +407,7 @@ class PaymentCreate(View):
         if cash_account_id:
             get_object_or_404(CashAccount, pk=int(cash_account_id), book=request.book)
         try:
-            mirror_cash, on_behalf = _mirror_choice(request, current_account, currency_id)
+            mirror_cash = _mirror_choice(request, current_account, currency_id)
         except ValidationError as ve:
             messages.error(request, " ".join(ve.messages))
             return redirect(reverse("accounts:payment_create", kwargs={"book_id": request.book.pk})
@@ -428,7 +426,6 @@ class PaymentCreate(View):
                 currency_id=currency_id,
                 cash_account_id=int(cash_account_id) if cash_account_id else None,
                 mirror_cash_account=mirror_cash,
-                paid_on_behalf=on_behalf,
                 description=request.POST.get("description", ""),
                 notes=request.POST.get("notes", ""),
                 created_by=getattr(request.user, "member", None),
@@ -540,7 +537,7 @@ class PaymentEdit(View):
             messages.error(request, Payment.NEEDS_CASH_ACCOUNT)
             return redirect("accounts:payment_edit", pk=pk)
         try:
-            mirror_cash, on_behalf = _mirror_choice(
+            mirror_cash = _mirror_choice(
                 request, payment.current_account,
                 request.POST.get("currency") or payment.currency_id)
         except ValidationError as ve:
@@ -548,7 +545,7 @@ class PaymentEdit(View):
             return redirect("accounts:payment_edit", pk=pk)
         if (payment.status == "confirmed" and new_method in Payment.CASH_METHODS
                 and _partner_of(payment.current_account) is not None
-                and mirror_cash is None and not on_behalf):
+                and mirror_cash is None):
             messages.error(request, Payment.NEEDS_MIRROR_CHOICE)
             return redirect("accounts:payment_edit", pk=pk)
 
@@ -573,7 +570,6 @@ class PaymentEdit(View):
             payment.cash_account_id = int(cash_account_id) if cash_account_id else None
             payment.set_stated_rate(_entered_rate(request))
             payment.mirror_cash_account = mirror_cash
-            payment.paid_on_behalf = on_behalf
             payment.description = request.POST.get("description", "")
             payment.notes = request.POST.get("notes", "")
             # `number` deliberately stays as issued, prefix and all: a

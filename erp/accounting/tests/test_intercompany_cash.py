@@ -3,9 +3,9 @@
 Ergene paid Laleli 1,107.89 from its drawer (PAY-2026-000024). The mirror
 put it on Laleli's Ergene account and parked the other side in
 Inter-company Clearing, so Laleli's drawer never showed the money it
-held. The person entering the payment now says where the money went in
-the other book: one of its cash accounts, or nowhere — paid to someone
-else on its behalf, which is what Clearing is for.
+held. A payment on the paired account is money handed over, so it now
+names the other book's cash account the money went through. Paying
+something of the other book's is recorded in that book, not here.
 """
 from datetime import date
 from decimal import Decimal
@@ -43,13 +43,13 @@ class _Pair(TestCase):
             book=self.laleli, code="L1", name="DEMFIRAT | ERGENE", default_currency=self.usd)
         pair_accounts(self.e_account, self.l_account)
 
-    def _payment(self, amount="1107.89", *, into=None, behalf=False, type_="payment",
+    def _payment(self, amount="1107.89", *, into=None, type_="payment", method="cash",
                  confirm=True):
         payment = Payment.objects.create(
             current_account=self.e_account, book=self.ergene,
-            number=f"PAY-{Payment.objects.count() + 1}", type=type_, method="cash",
+            number=f"PAY-{Payment.objects.count() + 1}", type=type_, method=method,
             status="draft", date=self.DAY, amount=Decimal(amount), currency=self.usd,
-            cash_account=self.e_drawer, mirror_cash_account=into, paid_on_behalf=behalf)
+            cash_account=self.e_drawer, mirror_cash_account=into)
         if confirm:
             payment.confirm()
         return payment
@@ -105,9 +105,10 @@ class HandedOverLandsInTheOtherDrawer(_Pair):
         self.assertEqual(Payment.objects.get(book=self.laleli).type, "payment")
 
 
-class PaidOnItsBehalfWaitsInClearing(_Pair):
-    def test_nothing_reaches_the_other_drawer(self):
-        self._payment(behalf=True)
+class NoCashAccountWaitsInClearing(_Pair):
+    def test_a_cheque_reaches_no_drawer(self):
+        payment = self._payment(method="check")
+        self.assertFalse(payment.needs_mirror_choice)
         self.assertEqual(self._balance(self.l_drawer), Decimal("100.00"))
         self.assertFalse(Payment.objects.filter(book=self.laleli).exists())
         self.assertEqual(self._clearing(self.laleli), Decimal("1107.89"))
@@ -134,9 +135,9 @@ class TheOriginalKeepsTheOtherHalfInStep(_Pair):
         self.assertEqual(self._balance(self.l_drawer), Decimal("1100.00"))
         self.assertEqual(self._cash_ledger(self.laleli), Decimal("1000.00"))
 
-    def test_saying_it_was_on_behalf_after_all_takes_it_back_out(self):
+    def test_clearing_the_cash_account_takes_it_back_out(self):
         original = self._payment(into=self.l_drawer)
-        original.mirror_cash_account, original.paid_on_behalf = None, True
+        original.mirror_cash_account = None
         original.save()
         original.resync_posted_movement()
         self.assertIsNone(original.partner_payment)
@@ -185,10 +186,13 @@ class TheFormAsks(_Pair):
         self.assertEqual(Payment.objects.get(book=self.ergene).status, "confirmed")
         self.assertEqual(self._balance(self.l_drawer), Decimal("1207.89"))
 
-    def test_on_behalf_confirms_into_clearing(self):
+    def test_the_picker_offers_no_way_round_it(self):
+        response = self.client.get(
+            reverse("accounts:payment_create", kwargs={"book_id": self.ergene.pk})
+            + f"?account={self.e_account.pk}")
+        self.assertNotContains(response, 'value="behalf"')
         self._post(mirror_cash_account="behalf")
-        self.assertEqual(Payment.objects.get(book=self.ergene).status, "confirmed")
-        self.assertEqual(self._clearing(self.laleli), Decimal("1107.89"))
+        self.assertFalse(Payment.objects.exists())
 
     def test_a_cash_account_of_this_book_is_refused(self):
         self._post(mirror_cash_account=self.e_drawer.pk)

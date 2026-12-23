@@ -276,11 +276,10 @@
 
             {% if mirror_book %}
             {% comment %}
-              An inter-company account: the money either went through the
-              other book's cash (handed over) or did not (paid to someone
-              for it). Only the person entering it knows, so they say —
-              see Payment.mirror_cash_account. Shown for the methods that
-              move money through a cash box or a bank.
+              An inter-company account: the money was handed over, so it
+              went through one of the other book's cash accounts too — see
+              Payment.mirror_cash_account. Shown for the methods that move
+              money through a cash box or a bank.
             {% endcomment %}
             <div class="pf-row wide" id="mirrorRow" style="margin-top: 14px;">
               <div class="pf-f">
@@ -290,9 +289,8 @@
                   {% for ca in mirror_cash_accounts %}
                     <option value="{{ ca.id }}" data-currency="{{ ca.currency_id }}" {% if payment and payment.mirror_cash_account_id == ca.id %}selected{% endif %}>{{ ca.label }} ({{ ca.currency.code }})</option>
                   {% endfor %}
-                  <option value="behalf" {% if payment and payment.paid_on_behalf %}selected{% endif %}>{% blocktrans with book=mirror_book.name %}None: someone else paid or was paid on {{ book }}'s behalf{% endblocktrans %}</option>
                 </select>
-                <span class="hint">{% blocktrans with book=mirror_book.name %}If the money went into or came out of {{ book }}'s cash, pick that cash account and {{ book }}'s books show it too. If someone else paid or was paid for {{ book }}, it waits in Inter-company Clearing until {{ book }} records what it was for.{% endblocktrans %}</span>
+                <span class="hint">{% blocktrans with book=mirror_book.name %}The cash account the money went into or came out of in {{ book }}. {{ book }}'s books show it too.{% endblocktrans %}</span>
               </div>
             </div>
             {% endif %}
@@ -384,8 +382,7 @@
               <p class="note" id="pfLedgerNotes" hidden>{% trans "A cheque or note is not cash yet. It waits here until it is cashed or paid." %}</p>
               {% if mirror_book %}
               <p class="note" id="pfLedgerMirrorCash" hidden>{% blocktrans with book=mirror_book.name %}In {{ book }}: the same money moves through <b id="pfMirrorCashName"></b>, as a payment of its own.{% endblocktrans %}</p>
-              <p class="note" id="pfLedgerMirrorBehalf" hidden>{% blocktrans with book=mirror_book.name %}In {{ book }}: only its account with us changes; the other side waits in Inter-company Clearing.{% endblocktrans %}</p>
-              <p class="note err" id="pfLedgerNoMirror" hidden>{% trans "Say where the money went in the other book: one of its cash accounts, or paid on its behalf." %}</p>
+              <p class="note err" id="pfLedgerNoMirror" hidden>{% trans "Choose the other book's cash account the money went into or came out of." %}</p>
               {% endif %}
               <p class="note" id="pfLedgerDraft" hidden>{% trans "A draft writes nothing. The entry is made when the payment is confirmed." %}</p>
             </div>
@@ -764,7 +761,7 @@ if (window.lucide) lucide.createIcons();
   var el = function (id) { return document.getElementById(id); };
 
   // The other book's cash accounts, kept to the payment's currency the way
-  // the cash box above is; "none of them" is always on offer.
+  // the cash box above is.
   var mirrorAll = mirrorSel ? Array.prototype.slice.call(mirrorSel.options).map(function (o) {
     return {value: o.value, label: o.textContent.trim(), currency: o.dataset.currency || ''};
   }) : [];
@@ -815,9 +812,8 @@ if (window.lucide) lucide.createIcons();
     if (mirrorSel) {
       el('mirrorRow').style.display = needs ? '' : 'none';
       var chosen = needs ? mirrorSel.value : '';
-      el('pfLedgerMirrorCash').hidden = !(chosen && chosen !== 'behalf');
-      el('pfLedgerMirrorBehalf').hidden = chosen !== 'behalf';
-      if (chosen && chosen !== 'behalf') el('pfMirrorCashName').textContent = selectedText(mirrorSel);
+      el('pfLedgerMirrorCash').hidden = !chosen;
+      if (chosen) el('pfMirrorCashName').textContent = selectedText(mirrorSel);
       el('pfLedgerNoMirror').hidden = !(mirrorMissing() && (value > 0 || tried));
       if (!mirrorMissing()) mirrorSel.classList.remove('pf-missing');
     }

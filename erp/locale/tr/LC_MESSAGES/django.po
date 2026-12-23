@@ -17858,11 +17858,8 @@ msgstr "Tüm türler"
 
 #: accounting/models_accounts.py accounting/templates/accounts/payment_form.html
 msgid ""
-"Say where the money went in the other book: one of its cash accounts, or "
-"paid on its behalf."
-msgstr ""
-"Paranın diğer defterde nereye gittiğini söyle: kasa hesaplarından biri ya da "
-"onun adına ödendi."
+"Choose the other book's cash account the money went into or came out of."
+msgstr "Paranın diğer defterde girdiği ya da çıktığı kasa hesabını seç."
 
 #: accounting/models_accounts.py
 #, python-format
@@ -17890,21 +17887,12 @@ msgstr "%(book)s kasa hesabı"
 
 #: accounting/templates/accounts/payment_form.html
 #, python-format
-msgid "None: someone else paid or was paid on %(book)s's behalf"
-msgstr "Hiçbiri: %(book)s adına başkası ödedi ya da başkasına ödendi"
-
-#: accounting/templates/accounts/payment_form.html
-#, python-format
 msgid ""
-"If the money went into or came out of %(book)s's cash, pick that cash "
-"account and %(book)s's books show it too. If someone else paid or was paid "
-"for %(book)s, it waits in Inter-company Clearing until %(book)s records what "
-"it was for."
+"The cash account the money went into or came out of in %(book)s. %(book)s's "
+"books show it too."
 msgstr ""
-"Para %(book)s kasasına girdiyse ya da oradan çıktıysa o kasa hesabını seç; "
-"%(book)s defterinde de görünür. %(book)s adına başkası ödediyse ya da "
-"başkasına ödendiyse, %(book)s ne için olduğunu kaydedene kadar Şirketler "
-"Arası Mahsup hesabında bekler."
+"Paranın %(book)s defterinde girdiği ya da çıktığı kasa hesabı. %(book)s "
+"defterinde de görünür."
 
 #: accounting/templates/accounts/payment_form.html
 #, python-format
@@ -17914,15 +17902,6 @@ msgid ""
 msgstr ""
 "%(book)s defterinde: aynı para, kendi ödemesiyle <b "
 "id=\"pfMirrorCashName\"></b> üzerinden geçer."
-
-#: accounting/templates/accounts/payment_form.html
-#, python-format
-msgid ""
-"In %(book)s: only its account with us changes; the other side waits in "
-"Inter-company Clearing."
-msgstr ""
-"%(book)s defterinde: yalnızca bizdeki cari hesabı değişir; karşı taraf "
-"Şirketler Arası Mahsup hesabında bekler."
 
 #: accounting/templates/accounts/payment_detail.html
 msgid "Entered in"
@@ -17937,7 +17916,3 @@ msgstr "%(book)s, %(number)s olarak. Değiştirmek ya da iptal etmek için orada
 #, python-format
 msgid "In %(book)s"
 msgstr "%(book)s defterinde"
-
-#: accounting/templates/accounts/payment_detail.html
-msgid "Paid on its behalf: waits in Inter-company Clearing"
-msgstr "Onun adına ödendi: Şirketler Arası Mahsup hesabında bekler"

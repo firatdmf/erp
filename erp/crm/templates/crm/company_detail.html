@@ -162,10 +162,10 @@ follow-up email campaign while it is still a prospect.
                         </span>
                       </div>
                     </a>
-                    <button type="button" class="od-icon-btn del" title="{% trans 'Remove contact' %}"
+                    <button type="button" class="od-icon-btn del" title="{% trans 'Unlink contact' %}"
                             data-contact-name="{{ contact.name }}"
                             onclick="confirmRemoveContact({{ contact.id }}, this.dataset.contactName)">
-                      <i class="fa fa-times"></i>
+                      <i class="fa fa-link hover-off"></i><i class="fa fa-link-slash hover-on"></i>
                     </button>
                   </div>
                 {% empty %}
@@ -447,10 +447,10 @@ follow-up email campaign while it is still a prospect.
   // Confirm, then unlink a contact from this company
   function confirmRemoveContact(contactId, contactName) {
     showConfirmDialog({
-      question: '{% filter escapejs %}{% trans "Remove contact" %}{% endfilter %}?',
+      question: '{% filter escapejs %}{% trans "Unlink contact" %}{% endfilter %}?',
       detail: contactName,
-      actionText: '{% filter escapejs %}{% trans "Remove" %}{% endfilter %}',
-      icon: 'fa-user-times',
+      actionText: '{% filter escapejs %}{% trans "Unlink" %}{% endfilter %}',
+      icon: 'fa-link-slash',
       primary: false
     }, overlay => {
       fetch(`/crm/delete_company_from_contact/${contactId}/`, {
@@ -466,7 +466,7 @@ follow-up email campaign while it is still a prospect.
         });
       }).catch(() => {
         overlay.remove();
-        alert('{% filter escapejs %}{% trans "Failed to remove contact" %}{% endfilter %}');
+        alert('{% filter escapejs %}{% trans "Failed to unlink contact" %}{% endfilter %}');
       });
     });
   }

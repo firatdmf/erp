@@ -18078,3 +18078,12 @@ msgstr "Posta kodu"
 #: crm/templates/crm/_address_fields.html
 msgid "Choose…"
 msgstr "Seçin…"
+
+msgid "Unlink contact"
+msgstr "Kişinin bağlantısını kaldır"
+
+msgid "Unlink"
+msgstr "Bağlantıyı kaldır"
+
+msgid "Failed to unlink contact"
+msgstr "Kişinin bağlantısı kaldırılamadı"

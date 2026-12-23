@@ -1220,8 +1220,8 @@ class add_contact_to_company(View):
                     f'{job_title_html}'
                     f'</div>'
                     f'</div>'
-                    f'<button type="button" class="btn-icon-minimal" title="Remove contact" onclick="confirmRemoveContact({contact_item.id}, \'{contact_item.name}\')">' 
-                    f'<i class="fa fa-times"></i>'
+                    f'<button type="button" class="btn-icon-minimal" title="Unlink contact" onclick="confirmRemoveContact({contact_item.id}, \'{contact_item.name}\')">' 
+                    f'<i class="fa fa-link"></i>'
                     f'</button>'
                     f'</div>'
                 )

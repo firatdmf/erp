@@ -463,6 +463,10 @@
 .od-icon-btn:hover { border-color: #C5CCD3; color: var(--ink); }
 .od-icon-btn.ok:hover { border-color: #10B981; color: #0E6E4A; background: #F0FDF4; }
 .od-icon-btn.del:hover { border-color: #EF4444; color: #B23B3B; background: #FEF2F2; }
+/* An icon pair that swaps on hover: .hover-off shows at rest, .hover-on when pointed at */
+.od-icon-btn .hover-on { display: none; }
+.od-icon-btn:hover .hover-on, .od-icon-btn:focus-visible .hover-on { display: inline-block; }
+.od-icon-btn:hover .hover-off, .od-icon-btn:focus-visible .hover-off { display: none; }
 
 /* NOTES HISTORY OVERRIDES (history.css renders here) */
 #notesSection { display: contents; }

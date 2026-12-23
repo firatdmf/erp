@@ -6,9 +6,9 @@
 
   Expects: kind ("contact" / "company" / "supplier"), record, open_tasks.
 {% endcomment %}
-<!-- Group: upcoming tasks -->
-<div class="od-attach-group">
-  <div class="od-group-head" role="button" tabindex="0" aria-expanded="true"
+<!-- Group: upcoming tasks — closed while there are none; adding one opens it -->
+<div class="od-attach-group{% if not open_tasks %} collapsed{% endif %}">
+  <div class="od-group-head" role="button" tabindex="0" aria-expanded="{% if open_tasks %}true{% else %}false{% endif %}"
        onclick="toggleAttachGroup(this)"
        onkeydown="if(event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleAttachGroup(this); }">
     <span class="od-group-ico green"><i class="fa fa-check-circle"></i></span>

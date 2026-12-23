@@ -18087,3 +18087,6 @@ msgstr "Bağlantıyı kaldır"
 
 msgid "Failed to unlink contact"
 msgstr "Kişinin bağlantısı kaldırılamadı"
+
+msgid "Search for a contact, or create a new one…"
+msgstr "Bir kişi arayın ya da yenisini oluşturun…"

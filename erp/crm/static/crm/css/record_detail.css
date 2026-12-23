@@ -609,11 +609,21 @@
 .od-contact-name { font: 700 13px var(--font-sans); color: var(--ink); }
 .od-contact-sub { font: 500 11.5px var(--font-sans); color: var(--gray-500); }
 
-/* FIND AN EXISTING CONTACT */
+/* FIND OR CREATE A CONTACT */
 .od-search-results {
   max-height: 280px; overflow-y: auto; margin-top: 10px;
   background: white; border-radius: 8px;
 }
+.od-search-results:empty { margin-top: 0; }
+.od-create-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 8px;
+  padding: 10px 12px; border: 1px dashed #C5CCD3; border-radius: 8px;
+  background: white; color: var(--nejum-teal-700); cursor: pointer; text-align: left;
+  font: 600 13px var(--font-sans); transition: all 140ms;
+}
+.od-create-row[hidden] { display: none; }
+.od-create-row:hover { border-color: var(--nejum-teal-500); background: #F0FDFA; }
+.od-create-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* EMAIL FOLLOW-UP CAMPAIGN */
 .od-camp-grid { display: flex; flex-direction: column; gap: 10px; }

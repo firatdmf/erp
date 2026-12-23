@@ -121,24 +121,27 @@ follow-up email campaign while it is still a prospect.
 
         <section class="od-card od-attached-card attach-card">
 
-          <!-- Contact Attach Panel: link a contact CRM already has. A new
-               one is made in the Add a Contact sidebar. -->
+          <!-- Contact Attach Panel: link a contact CRM already has, or
+               create one in the Add a Contact sidebar, already linked. -->
           <div id="attachContactSection" class="od-attach-panel attach-form-section" style="display: none;">
             <div class="od-attach-head attach-form-header">
-              <span><i class="fa fa-search"></i>{% trans "Find existing" %}</span>
+              <span><i class="fa fa-user-plus"></i>{% trans "Contact" %}</span>
               <button type="button" class="od-text-btn btn-text" onclick="toggleAttachSection('contact')">
                 {% trans "Cancel" %}
               </button>
             </div>
             <input type="text" id="contactSearchInput" hx-get="{% url 'crm:search_contacts_only' %}"
                    hx-target="#contactSearchResults" hx-trigger="keyup changed delay:500ms" name="search_term"
-                   placeholder="{% trans 'Search and add existing contact...' %}" class="form-input" autocomplete="off" />
+                   placeholder="{% trans 'Search for a contact, or create a new one…' %}" class="form-input" autocomplete="off" />
             <div id="contactSearchResults" class="searchResults od-search-results"></div>
+            <button type="button" class="od-create-row" id="contactCreateRow" onclick="createContactFromSearch()" hidden>
+              <i class="fa fa-plus"></i><span>{% trans "Add new contact" %}</span>
+            </button>
           </div>
 
-          <!-- Group: linked contacts -->
-          <div class="od-attach-group">
-            <div class="od-group-head" role="button" tabindex="0" aria-expanded="true"
+          <!-- Group: linked contacts — closed while there are none; linking one opens it -->
+          <div class="od-attach-group{% if not contacts %} collapsed{% endif %}">
+            <div class="od-group-head" role="button" tabindex="0" aria-expanded="{% if contacts %}true{% else %}false{% endif %}"
                  onclick="toggleAttachGroup(this)"
                  onkeydown="if(event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleAttachGroup(this); }">
               <span class="od-group-ico amber"><i class="fa fa-users"></i></span>
@@ -413,8 +416,25 @@ follow-up email campaign while it is still a prospect.
     if (section) section.style.display = 'none';
     document.getElementById('contactSearchInput').value = '';
     document.getElementById('contactSearchResults').innerHTML = '';
+    document.getElementById('contactCreateRow').hidden = true;
     return refreshFromPage(['contactsList']).then(() => expandAttachGroup('contactsList'));
   }
+
+  // No match, or a new person: create the contact in the sidebar, already
+  // linked to this company, with what was typed as its name.
+  function createContactFromSearch() {
+    const typed = document.getElementById('contactSearchInput').value.trim();
+    document.getElementById('attachContactSection').style.display = 'none';
+    openMainContactSidebar({id: {{ company.id }}, name: '{{ company.name|escapejs }}'});
+    document.getElementById('id_main_contact_name').value = typed;
+  }
+
+  // "Add new contact" shows only once a typed name has found nobody.
+  document.getElementById('contactSearchResults').addEventListener('htmx:afterSwap', function () {
+    const typed = document.getElementById('contactSearchInput').value.trim();
+    document.getElementById('contactCreateRow').hidden =
+      !typed || !!this.querySelector('.contact-result-item');
+  });
 
   // Link an existing contact: a click on a search result
   document.addEventListener('click', function (e) {

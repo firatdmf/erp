@@ -176,7 +176,7 @@ class StorefrontStock(TestCase):
                          ("Tekirdağ", "TR", True))
         self.assertContains(self.client.get(reverse("operating:warehouse_edit",
                                                     args=[self.factory.pk])),
-                            '<option value="TR" selected>')
+                            'name="country" id="id_country" aria-label="Country" placeholder="Country" value="TR" data-country-picker')
         # An unticked box posts nothing: that is "off".
         self.client.post(reverse("operating:warehouse_edit", args=[self.factory.pk]), form)
         self.factory.refresh_from_db()

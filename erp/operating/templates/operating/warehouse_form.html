@@ -297,22 +297,17 @@
         </div>
         <div class="wh-store-name">
           <label>{% trans "Shown to customers as" %}</label>
-          {# A code from the list, as the storefront stores countries — see operating/countries.py. #}
-          {% country_choices as countries %}
+          {# The CRM's pickers (erp/js/country_phone.js): the country as its code, as the storefront stores countries (operating/countries.py); the city from the country's list. #}
           <div class="wh-store-place">
-            <input type="text" name="city" id="id_city" maxlength="100" aria-label="{% trans 'City' %}" placeholder="{% trans 'City' %}" value="{{ warehouse.city|default:'' }}">
-            <select name="country" id="id_country" aria-label="{% trans 'Country' %}">
-              <option value="">{% trans "Country" %}</option>
-              {% for code, name in countries %}
-                <option value="{{ code }}" {% if warehouse.country == code %}selected{% endif %}>{{ name }}</option>
-              {% endfor %}
-            </select>
+            <input type="text" name="country" id="id_country" aria-label="{% trans 'Country' %}" placeholder="{% trans 'Country' %}" value="{{ warehouse.country|default:'' }}" data-country-picker>
+            <input type="text" name="city" id="id_city" maxlength="100" aria-label="{% trans 'City' %}" placeholder="{% trans 'City' %}" value="{{ warehouse.city|default:'' }}" data-city-picker data-no-country="{% trans 'Pick a country first' %}">
           </div>
           <div class="hint">{% trans "Where the storefront says this stock stands. Left blank, it shows the warehouse name." %}</div>
         </div>
         {# Shipping reach (operating/shipping.py): where this warehouse's goods may be sent. #}
         <div class="wh-store-name" id="wh-reach">
           <label>{% trans "Shipping reach" %}</label>
+          {% country_choices as countries %}
           <div class="wh-reach-modes" role="radiogroup">
             {% for value, label in ships_to_choices %}
               <label><input type="radio" name="ships_to" value="{{ value }}" {% if warehouse.ships_to|default:"everywhere" == value %}checked{% endif %}> {{ label }}</label>

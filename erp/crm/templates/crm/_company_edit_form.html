@@ -18,11 +18,6 @@
     <input type="hidden" name="emails_data" id="emails_data">
   </div>
 
-  <div class="form-group">
-    <label>{% trans "Phone numbers" %}</label>
-    <div id="edit_phones_container"></div>
-    <input type="hidden" name="phones_data" id="phones_data">
-  </div>
 
   <div class="form-group">
     <label for="id_edit_company_website">{% trans "Website" %}</label>
@@ -39,7 +34,7 @@
     </select>
   </div>
 
-  {% include "crm/_address_fields.html" with prefix="id_edit_company" record=company %}
+  {% include "crm/_address_fields.html" with prefix="id_edit_company" record=company phones_box="edit_phones_container" phones_field="phones_data" %}
 
   <div class="form-group">
     <label for="id_edit_company_bg">{% trans "Background info" %}</label>

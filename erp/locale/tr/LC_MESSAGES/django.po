@@ -18159,3 +18159,19 @@ msgstr "%(new)s bu siparişin müşterisi yapılsın mı?"
 
 msgid "Placed online by the customer, so its customer can't be changed."
 msgstr "Müşteri tarafından internetten verildi, bu yüzden müşterisi değiştirilemez."
+
+#: erp/templates/base.html
+msgid "Add email"
+msgstr "E-posta ekle"
+
+#: erp/templates/base.html
+msgid "Add phone"
+msgstr "Telefon ekle"
+
+#: erp/templates/base.html
+msgid "Remove email"
+msgstr "E-postayı kaldır"
+
+#: erp/templates/base.html
+msgid "Remove phone"
+msgstr "Telefonu kaldır"

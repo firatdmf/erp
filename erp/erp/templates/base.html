@@ -140,8 +140,7 @@
       outline: none !important;
     }
 
-    .btn-remove-field,
-    .btn-add-field {
+    .btn-remove-field {
       width: 28px !important;
       height: 28px !important;
       min-width: 28px !important;
@@ -158,14 +157,6 @@
       flex-shrink: 0 !important;
       padding: 0 !important;
       line-height: 1 !important;
-    }
-
-    .btn-add-field:hover {
-      background: #f0fdf4 !important;
-      border-color: #86efac !important;
-      color: #16a34a !important;
-      transform: scale(1.1);
-      box-shadow: 0 2px 8px rgba(34, 197, 94, 0.2);
     }
 
     .btn-remove-field:hover {
@@ -827,11 +818,6 @@
             <input type="hidden" name="emails_data" id="emails_data">
           </div>
 
-          <div class="form-group">
-            <label>{% trans "Phone numbers" %}</label>
-            <div id="company_phones_container"></div>
-            <input type="hidden" name="phones_data" id="phones_data">
-          </div>
 
           <div class="form-group">
             <label for="id_company_website">{% trans "Website" %}</label>
@@ -843,7 +829,7 @@
             <textarea name="backgroundInfo" id="id_company_background" class="form-textarea" rows="2"></textarea>
           </div>
 
-          {% include "crm/_address_fields.html" with prefix="id_company" %}
+          {% include "crm/_address_fields.html" with prefix="id_company" phones_box="company_phones_container" phones_field="phones_data" %}
 
           <div class="form-group">
             <label for="id_company_group">{% trans "Group" %}</label>
@@ -1030,18 +1016,13 @@
             <input type="hidden" name="emails_data" id="contact_emails_data">
           </div>
 
-          <div class="form-group">
-            <label>{% trans "Phone numbers" %}</label>
-            <div id="main_contact_phones_container"></div>
-            <input type="hidden" name="phones_data" id="contact_phones_data">
-          </div>
 
           <div class="form-group">
             <label for="id_main_contact_job">{% trans "Job Title" %}</label>
             <input type="text" name="job_title" id="id_main_contact_job" class="form-input">
           </div>
 
-          {% include "crm/_address_fields.html" with prefix="id_main_contact" %}
+          {% include "crm/_address_fields.html" with prefix="id_main_contact" phones_box="main_contact_phones_container" phones_field="contact_phones_data" %}
 
           <!-- The company the contact is being added to. Shown only
                when the sidebar was opened from that company's page. -->
@@ -2090,6 +2071,17 @@
     }
 
     // Dynamic Email/Phone Management
+    // A list of emails or phone numbers: each row has its own minus, and
+    // one "Add email" / "Add phone" button under the list adds a row.
+    const DYNAMIC_ADD_LABELS = {
+      email: "{{ _('Add email')|escapejs }}",
+      phone: "{{ _('Add phone')|escapejs }}"
+    };
+    const DYNAMIC_REMOVE_LABELS = {
+      email: "{{ _('Remove email')|escapejs }}",
+      phone: "{{ _('Remove phone')|escapejs }}"
+    };
+
     function initDynamicFields(containerId, hiddenFieldId, type, existingData = []) {
       const container = document.getElementById(containerId);
       if (!container) return;
@@ -2097,67 +2089,56 @@
       container.innerHTML = '';
       container.className = 'dynamic-field-container';
 
-      // Add existing data
-      if (existingData && existingData.length > 0) {
-        existingData.forEach((value, index) => {
-          addDynamicField(containerId, hiddenFieldId, type, value, index);
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'multi-add-btn dynamic-field-add';
+      add.innerHTML = '<i class="fas fa-plus"></i> ';
+      add.appendChild(document.createTextNode(DYNAMIC_ADD_LABELS[type] || ''));
+      add.onclick = () => {
+        const row = addDynamicField(containerId, hiddenFieldId, type);
+        // After the phone box has been built around the new input.
+        setTimeout(() => {
+          const field = row && row.querySelector('.cp-phone-number, .dynamic-field-input');
+          if (field) field.focus();
         });
-      } else {
-        // Add first empty field with + button
-        addDynamicField(containerId, hiddenFieldId, type, '', 0);
-      }
+      };
+      container.appendChild(add);
+
+      // A record with none starts with one empty row to type into.
+      const values = (existingData && existingData.length) ? existingData : [''];
+      values.forEach(value => addDynamicField(containerId, hiddenFieldId, type, value));
     }
 
-    function addDynamicField(containerId, hiddenFieldId, type, value = '', index = null) {
+    function addDynamicField(containerId, hiddenFieldId, type, value = '') {
       const container = document.getElementById(containerId);
-      if (!container) return;
-
-      // Get actual field count (exclude the + button)
-      const fieldCount = container.querySelectorAll('.dynamic-field-wrapper').length;
-      const placeholder = type === 'email' ? 'email@example.com' : '+1234567890';
+      if (!container) return null;
 
       const fieldWrapper = document.createElement('div');
       fieldWrapper.className = 'dynamic-field-wrapper';
 
-      // Create input wrapper
       const inputWrapper = document.createElement('div');
       inputWrapper.className = 'dynamic-field-input-wrapper';
-      inputWrapper.innerHTML = `
-          <input 
-            type="${type === 'email' ? 'email' : 'text'}" 
-            class="dynamic-field-input" 
-            placeholder="${placeholder}" 
-            value="${value}"
-            onchange="updateHiddenField('${containerId}', '${hiddenFieldId}')"
-          />
-        `;
-
+      const input = document.createElement('input');
+      input.type = type === 'email' ? 'email' : 'text';
+      input.className = 'dynamic-field-input';
+      input.placeholder = type === 'email' ? 'email@example.com' : '+1234567890';
+      input.value = value || '';
+      input.addEventListener('change', () => updateHiddenField(containerId, hiddenFieldId));
+      inputWrapper.appendChild(input);
       fieldWrapper.appendChild(inputWrapper);
 
-      // Create button
       const button = document.createElement('button');
       button.type = 'button';
-
-      if (fieldCount === 0) {
-        // First field has + button
-        button.className = 'btn-add-field';
-        button.innerHTML = '<i class="fas fa-plus"></i>';
-        button.onclick = () => addDynamicField(containerId, hiddenFieldId, type);
-        button.title = `Add ${type}`;
-      } else {
-        // Other fields have - button
-        button.className = 'btn-remove-field';
-        button.innerHTML = '<i class="fas fa-minus"></i>';
-        button.onclick = () => removeDynamicField(button, containerId, hiddenFieldId);
-        button.title = `Remove ${type}`;
-      }
-
+      button.className = 'btn-remove-field';
+      button.innerHTML = '<i class="fas fa-minus"></i>';
+      button.title = DYNAMIC_REMOVE_LABELS[type] || '';
+      button.onclick = () => removeDynamicField(button, containerId, hiddenFieldId);
       fieldWrapper.appendChild(button);
 
-      container.appendChild(fieldWrapper);
-
-      // Update hidden field
+      // Rows go above the add button.
+      container.insertBefore(fieldWrapper, container.querySelector('.dynamic-field-add'));
       updateHiddenField(containerId, hiddenFieldId);
+      return fieldWrapper;
     }
 
     function removeDynamicField(button, containerId, hiddenFieldId) {

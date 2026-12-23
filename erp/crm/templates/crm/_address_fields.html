@@ -1,14 +1,30 @@
 {% load i18n %}{% comment %}
-A CRM record's postal address, as every contact and company form asks it,
-laid out like an address label: two street lines, then city beside state,
-then postal code beside country.
+A CRM record's country, phone numbers and postal address, as every contact
+and company form asks them: country first, since it decides the cities, the
+state box and the calling code a new phone number starts with; the phone
+numbers beside it; then two street lines and city, state, postal code.
 
-  {% include "crm/_address_fields.html" with prefix="id_edit_contact" record=contact %}
+  {% include "crm/_address_fields.html" with prefix="id_edit_contact" record=contact phones_box="edit_phones_container" phones_field="contact_phones_data" %}
 
-`record` is left out on a form for a new record. The state box shows only
-for a country whose addresses carry a state (operating/states.py); without
-it the city takes the whole row. The pickers are erp/js/country_phone.js.
+`record` is left out on a form for a new record. The phone list is the
+form's own dynamic-field widget (initDynamicFields), which fills
+`phones_box` and writes `phones_field`. The state box shows only for a
+country whose addresses carry a state (operating/states.py). The pickers
+are erp/js/country_phone.js.
 {% endcomment %}
+<div class="cp-address-row">
+  <div class="form-group cp-country-group">
+    <label for="{{ prefix }}_country">{% trans "Country" %}</label>
+    <input type="text" name="country" id="{{ prefix }}_country" class="form-input"
+           value="{{ record.country|default:'' }}" data-country-picker>
+  </div>
+  <div class="form-group cp-phones-group">
+    <label>{% trans "Phone numbers" %}</label>
+    <div id="{{ phones_box }}"></div>
+    <input type="hidden" name="phones_data" id="{{ phones_field }}">
+  </div>
+</div>
+
 <div class="form-group">
   <label for="{{ prefix }}_address">{% trans "Address line 1" %}</label>
   <input type="text" name="address" id="{{ prefix }}_address" class="form-input" maxlength="255"
@@ -34,17 +50,9 @@ it the city takes the whole row. The pickers are erp/js/country_phone.js.
            value="{{ record.state|default:'' }}" data-state-picker
            data-placeholder="{% trans 'Choose…' %}">
   </div>
-</div>
-
-<div class="cp-address-row">
-  <div class="form-group">
+  <div class="form-group cp-postal-group">
     <label for="{{ prefix }}_postal_code">{% trans "Postal code" %}</label>
     <input type="text" name="postal_code" id="{{ prefix }}_postal_code" class="form-input" maxlength="20"
            value="{{ record.postal_code|default:'' }}" autocomplete="postal-code">
-  </div>
-  <div class="form-group">
-    <label for="{{ prefix }}_country">{% trans "Country" %}</label>
-    <input type="text" name="country" id="{{ prefix }}_country" class="form-input"
-           value="{{ record.country|default:'' }}" data-country-picker>
   </div>
 </div>

@@ -578,6 +578,9 @@
     var dial = (parsed && parsed.country) || formCountry(input);
     var digits = parsed ? parsed.nationalNumber : original.replace(/\D/g, '');
     var touched = false;
+    // A calling code chosen by hand (a WhatsApp number from another
+    // country) is kept when the form's country changes.
+    var picked = false;
     // A stored number that does not parse ("66465958") is shown as it is,
     // with no calling code in front of it, until someone edits it.
     var unread = !!original && !parsed;
@@ -648,6 +651,7 @@
         var intl = L.parsePhoneNumberFromString(text);
         if (intl && intl.country) {
           dial = intl.country;
+          picked = true;
           digits = intl.nationalNumber;
           shown(); send();
           return;
@@ -673,6 +677,7 @@
 
     function choose(c) {
       dial = c;
+      picked = true;
       closeList();
       shown();
       if (digits) send();
@@ -746,6 +751,15 @@
         }
         if (found >= 0) setActive(found);
       }
+    });
+
+    // An empty box whose code nobody chose follows the form's country.
+    var form = input.closest('form');
+    var countryInput = form && form.querySelector('input[name="country"]');
+    if (countryInput) countryInput.addEventListener('change', function () {
+      if (digits || unread || picked) return;
+      dial = formCountry(input);
+      shown();
     });
 
     // Untouched, the stored number goes back as it was, even one that

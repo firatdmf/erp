@@ -270,20 +270,58 @@ class SplitCurrencyClash(ValueError):
     """An order split across books would end up in two currencies."""
 
 
+def account_for(book, *, company=None, contact=None, currency=None):
+    """A CRM record's account in `book`, or None — found, never made.
+
+    A record holds one account per currency in a book. Given a currency,
+    the account kept in it, when the record has one; otherwise (or with
+    no currency given) its main account, the oldest — the one it had
+    before it ever traded in a second currency. `currency` is a
+    CurrencyCategory or its pk."""
+    if company is not None:
+        accounts = CurrentAccount.objects.filter(book=book, company=company)
+    elif contact is not None:
+        accounts = CurrentAccount.objects.filter(book=book, contact=contact)
+    else:
+        return None
+    currency_id = getattr(currency, "pk", currency)
+    if currency_id:
+        in_currency = accounts.filter(default_currency_id=currency_id).order_by("pk").first()
+        if in_currency is not None:
+            return in_currency
+    return accounts.order_by("pk").first()
+
+
+def sibling_accounts(account):
+    """The other accounts the same CRM record holds in the same book —
+    one per currency. Empty for an account with no CRM link."""
+    field = account.crm_link_field if account.crm_link_field in ("company", "contact") else None
+    if field is None:
+        return CurrentAccount.objects.none()
+    return (CurrentAccount.objects
+            .filter(book_id=account.book_id, is_active=True,
+                    **{f"{field}_id": getattr(account, f"{field}_id")})
+            .exclude(pk=account.pk)
+            .select_related("default_currency")
+            .order_by("pk"))
+
+
 def existing_customer_account(*, book, company=None, contact=None, retail=False,
-                              personally=False):
+                              personally=False, currency=None):
     """The account a customer already has in `book`, or None — found, never
     made. Same precedence as get_or_create_current_account_for_order: the
     company (the contact's own company included, unless `personally`), then
-    the contact; a retail order's is the book's shared retail account."""
+    the contact; a retail order's is the book's shared retail account.
+    With `currency`, the record's account in that currency if it has one
+    (see account_for)."""
     if retail:
         return CurrentAccount.objects.filter(book=book, code=RETAIL_CURRENT_ACCOUNT_CODE).first()
     company = company or (getattr(contact, "company", None)
                           if contact and not personally else None)
     if company:
-        return CurrentAccount.objects.filter(book=book, company=company).first()
+        return account_for(book, company=company, currency=currency)
     if contact:
-        return CurrentAccount.objects.filter(book=book, contact=contact).first()
+        return account_for(book, contact=contact, currency=currency)
     return None
 
 
@@ -359,9 +397,9 @@ def get_or_create_current_account_for_order(order, *, member=None, book=None) ->
       3. Else if order.contact → use contact's current account.
       4. Else → return None (web_client / no customer = skip).
 
-    The CurrentAccount unique-constraints (one current account per book+entity)
-    guarantee idempotency: calling this multiple times for the same
-    customer reuses the existing row.
+    A record holds one account per currency in a book: the order's
+    currency picks the one kept in it, else the record's main account
+    (account_for). Calling this again for the same customer reuses it.
 
     Pass `book` when the caller knows which one this order belongs to —
     an order split across books does, and each half must bill the account
@@ -374,11 +412,14 @@ def get_or_create_current_account_for_order(order, *, member=None, book=None) ->
         getattr(contact, "company", None) if contact and not personally else None
     )
 
+    currency = getattr(order, "currency_id", None)
     if company:
-        return get_or_create_current_account_for_company(company, member=member, book=book)
+        return get_or_create_current_account_for_company(
+            company, member=member, book=book, currency=currency)
 
     if contact:
-        return get_or_create_current_account_for_contact(contact, member=member, book=book)
+        return get_or_create_current_account_for_contact(
+            contact, member=member, book=book, currency=currency)
 
     return None
 
@@ -394,16 +435,18 @@ def _crm_country(*records):
     return ""
 
 
-def get_or_create_current_account_for_contact(contact, *, member=None, book=None) -> CurrentAccount:
+def get_or_create_current_account_for_contact(contact, *, member=None, book=None,
+                                              currency=None) -> CurrentAccount:
     """Find (or create) the contact's current account — every B2B contact gets one
-    so orders/invoices can post against it. Idempotent via the
-    uniq_current_account_book_contact constraint (one current account per book+contact).
+    so orders/invoices can post against it. Found with account_for: the one
+    in `currency` if the contact has it, else their main one; made only when
+    they have none in the book.
 
     Pass `book` when the caller already knows which one — a book-scoped
     page does, and must not silently create the account somewhere else
     because that happens to be the member's working book."""
     book = book or get_default_book(member)
-    current_account = CurrentAccount.objects.filter(book=book, contact=contact).first()
+    current_account = account_for(book, contact=contact, currency=currency)
     if current_account:
         return current_account
     return CurrentAccount.objects.create(
@@ -416,14 +459,16 @@ def get_or_create_current_account_for_contact(contact, *, member=None, book=None
     )
 
 
-def get_or_create_current_account_for_company(company, *, member=None, book=None) -> CurrentAccount:
+def get_or_create_current_account_for_company(company, *, member=None, book=None,
+                                              currency=None) -> CurrentAccount:
     """Find (or create) the company's current account — every B2B company gets one
-    so orders/invoices can post against it. Idempotent via the
-    uniq_current_account_book_company constraint (one current account per book+company).
+    so orders/invoices can post against it. Found with account_for: the one
+    in `currency` if the company has it, else its main one; made only when
+    it has none in the book.
 
     Pass `book` when the caller already knows which one."""
     book = book or get_default_book(member)
-    current_account = CurrentAccount.objects.filter(book=book, company=company).first()
+    current_account = account_for(book, company=company, currency=currency)
     if current_account:
         return current_account
     return CurrentAccount.objects.create(
@@ -1164,7 +1209,7 @@ def conversion_facts(obj):
 def combined_statement(accounts):
     """Several of one customer's accounts read as a single statement.
 
-    A customer holds at most one account per book, and which book an
+    A customer holds at most one account per book and currency, and which book an
     order shipped from is our arrangement rather than theirs: Tatyana
     Varşova holds one account in Laleli and another, under a different
     code, in Ergene, is owed money by one and owes money to the other,

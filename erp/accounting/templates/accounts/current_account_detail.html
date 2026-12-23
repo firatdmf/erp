@@ -868,9 +868,10 @@
         const k = KIND[r.kind] || {icon: 'circle', label: r.kind};
         const sub = r.sub ? '<small>' + esc(r.sub) + '</small>' : '';
         if (r.taken) {
-          // Not selectable — one CRM record holds one account per book.
+          // Not selectable — one CRM record holds one account per book
+          // per currency.
           return '<div class="cd-crm-res taken" title="' +
-            esc('{% trans "Already linked to another account in this book" %}') + '">' +
+            esc('{% trans "Already has an account in this currency in this book" %}') + '">' +
             '<i data-lucide="' + k.icon + '"></i>' +
             '<span class="t"><b>' + esc(r.label) + '</b>' + sub + '</span>' +
             '<a class="held" href="' + esc(r.taken.url) + '" title="' + esc(r.taken.name) + '">' +

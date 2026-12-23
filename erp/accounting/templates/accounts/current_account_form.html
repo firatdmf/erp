@@ -226,7 +226,7 @@
               <select disabled><option>{{ current_account.default_currency.code }} — {{ current_account.default_currency.name }}</option></select>
               <span class="hint">{% trans "The currency of an account can't be changed once it has movements or invoices." %}</span>
             {% else %}
-            <select name="default_currency" required>
+            <select name="default_currency" id="cf-currency" required>
               {% for c in currencies %}<option value="{{ c.id }}" {% if current_account %}{% if current_account.default_currency_id == c.id %}selected{% endif %}{% elif default_currency_id == c.id %}selected{% endif %}>{{ c.code }} — {{ c.name }}</option>{% endfor %}
             </select>
             <span class="hint">{% trans "Choose carefully: it can't be changed once the account has movements or invoices." %}</span>
@@ -440,9 +440,10 @@
         var k = KIND[r.kind] || {icon: 'circle', label: r.kind};
         var sub = r.sub ? '<small>' + esc(r.sub) + '</small>' : '';
         if (r.taken) {
-          // One CRM record holds one account per book — open that one.
+          // One CRM record holds one account per book per currency —
+          // open that one.
           return '<div class="cf-crm-res taken" title="' +
-            esc('{% trans "Already linked to another account in this book" %}') + '">' +
+            esc('{% trans "Already has an account in this currency in this book" %}') + '">' +
             '<i data-lucide="' + k.icon + '"></i>' +
             '<span class="t"><b>' + esc(r.label) + '</b>' + sub + '</span>' +
             '<a class="held" href="' + esc(r.taken.url) + '" title="' + esc(r.taken.name) + '">' +
@@ -462,7 +463,9 @@
       var q = input.value.trim();
       if (!q) { box.hidden = true; box.innerHTML = ''; return; }
       var mine = ++token;
-      fetch(url + '?q=' + encodeURIComponent(q),
+      var cur = document.getElementById('cf-currency');
+      fetch(url + '?q=' + encodeURIComponent(q) +
+            (cur ? '&currency=' + encodeURIComponent(cur.value) : ''),
             {headers: {'X-Requested-With': 'XMLHttpRequest'}})
         .then(function (r) { return r.json(); })
         .then(function (d) { if (mine === token) render(d.results || []); })
@@ -480,6 +483,12 @@
     input.addEventListener('input', function () {
       clearTimeout(timer);
       timer = setTimeout(search, 250);
+    });
+    // Whether a record is taken depends on the currency: it may hold
+    // one account in each.
+    var curSelect = document.getElementById('cf-currency');
+    if (curSelect) curSelect.addEventListener('change', function () {
+      if (!box.hidden) search();
     });
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); search(); }

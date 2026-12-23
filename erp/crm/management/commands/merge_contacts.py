@@ -71,16 +71,20 @@ class Command(BaseCommand):
             except Contact.DoesNotExist:
                 raise CommandError(f"No contact #{dup_id}")
 
-            # One contact may hold only one account per book, so a genuine
-            # clash here means these are not the same person after all.
-            survivor_books = set(
-                CurrentAccount.objects.filter(contact=survivor).values_list("book_id", flat=True))
-            clashes = CurrentAccount.objects.filter(
-                contact=dup, book_id__in=survivor_books)
-            if clashes.exists():
+            # One contact may hold only one account per book per currency,
+            # so a genuine clash here means these are not the same person
+            # after all — or two accounts to merge first.
+            survivor_slots = set(
+                CurrentAccount.objects.filter(contact=survivor)
+                .values_list("book_id", "default_currency_id"))
+            clashes = sorted(
+                slot for slot in CurrentAccount.objects.filter(contact=dup)
+                .values_list("book_id", "default_currency_id")
+                if slot in survivor_slots)
+            if clashes:
                 raise CommandError(
-                    f"#{dup_id} and #{survivor.pk} both hold an account in book(s) "
-                    f"{sorted(set(clashes.values_list('book_id', flat=True)))} — "
+                    f"#{dup_id} and #{survivor.pk} both hold an account in the same "
+                    f"book and currency (book, currency id): {clashes} — "
                     f"merge those accounts first, or they are different people."
                 )
 

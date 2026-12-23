@@ -96,6 +96,16 @@
   .pf-fx-note { margin-left: .4rem; font-size: .74rem; font-weight: 400; color: #8A96A6; }
   .pf-fx-diff { margin-top: .45rem; font-size: .8rem; line-height: 1.45; border-radius: 8px;
                 padding: .5rem .7rem; border: 1px solid; }
+  .pf-sibling { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap;
+                margin-top: 12px; padding: .6rem .8rem; border-radius: 8px; font-size: .82rem;
+                color: #92400E; background: #FFFBEB; border: 1px solid #FDE68A; }
+  .pf-sibling > i { width: 16px; height: 16px; flex: none; }
+  .pf-sibling > span { flex: 1 1 14rem; line-height: 1.4; }
+  .pf-sibling-btn { display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .7rem;
+                    border-radius: 6px; border: 1px solid #F59E0B; background: #fff; color: #92400E;
+                    font-weight: 600; font-size: .8rem; cursor: pointer; }
+  .pf-sibling-btn:hover { background: #FEF3C7; }
+  .pf-sibling-btn i { width: 14px; height: 14px; }
   .pf-fx-diff.gain { color: #0E6E4A; background: #ECFDF5; border-color: #A7F3D0; }
   .pf-fx-diff.loss { color: #B91C1C; background: #FEF2F2; border-color: #FECACA; }
   @media (max-width: 720px) {
@@ -240,12 +250,12 @@
               <div class="pf-f">
                 <label>{% trans "Method" %}</label>
                 <select name="method" id="paymentMethod">
-                  {% for v,l in method_choices %}<option value="{{ v }}" {% if payment %}{% if payment.method == v %}selected{% endif %}{% elif v == 'cash' %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                  {% for v,l in method_choices %}<option value="{{ v }}" {% if payment %}{% if payment.method == v %}selected{% endif %}{% elif draft.method %}{% if draft.method == v %}selected{% endif %}{% elif v == 'cash' %}selected{% endif %}>{{ l }}</option>{% endfor %}
                 </select>
               </div>
               <div class="pf-f">
                 <label>{% trans "Date" %}</label>
-                <input type="date" name="date" id="paymentDate" value="{{ payment.date|date:'Y-m-d' }}" required>
+                <input type="date" name="date" id="paymentDate" value="{% if payment %}{{ payment.date|date:'Y-m-d' }}{% else %}{{ draft.date|default:'' }}{% endif %}" required>
               </div>
             </div>
 
@@ -254,13 +264,13 @@
                 <label>{% trans "Amount" %}</label>
                 {# unlocalized: a number input only accepts a dot decimal, never 1234,56 #}
                 <input type="number" step="0.01" name="amount" id="paymentAmount" required min="0.01"
-                       value="{% if payment %}{{ payment.amount|unlocalize }}{% endif %}"
+                       value="{% if payment %}{{ payment.amount|unlocalize }}{% elif draft.amount %}{{ draft.amount }}{% endif %}"
                        placeholder="{{ 0|floatformat:2 }}">
               </div>
               <div class="pf-f">
                 <label>{% trans "Currency" %}</label>
                 <select name="currency" id="paymentCurrency">
-                  {% for c in currencies %}<option value="{{ c.id }}" {% if payment %}{% if payment.currency_id == c.id %}selected{% endif %}{% elif prefilled_current_account and prefilled_current_account.default_currency_id == c.id %}selected{% endif %}>{{ c.code }}</option>{% endfor %}
+                  {% for c in currencies %}<option value="{{ c.id }}" {% if payment %}{% if payment.currency_id == c.id %}selected{% endif %}{% elif draft.currency %}{% if draft.currency == c.id %}selected{% endif %}{% elif prefilled_current_account and prefilled_current_account.default_currency_id == c.id %}selected{% endif %}>{{ c.code }}</option>{% endfor %}
                 </select>
               </div>
               <div class="pf-f">
@@ -268,11 +278,29 @@
                 <select name="cash_account" id="paymentCashAccount">
                   <option value="">{% trans "— Select —" %}</option>
                   {% for ca in cash_accounts %}
-                    <option value="{{ ca.id }}" data-currency="{{ ca.currency_id }}" {% if payment and payment.cash_account_id == ca.id %}selected{% endif %}>{{ ca.label }} ({{ ca.currency.code }}) · {{ ca.book.name }}</option>
+                    <option value="{{ ca.id }}" data-currency="{{ ca.currency_id }}" {% if payment and payment.cash_account_id == ca.id or not payment and draft.cash_account == ca.id %}selected{% endif %}>{{ ca.label }} ({{ ca.currency.code }}) · {{ ca.book.name }}</option>
                   {% endfor %}
                 </select>
               </div>
             </div>
+
+            {% if prefilled_current_account and not payment %}
+            {% comment %}
+              The same customer keeps an account in the currency being
+              paid: offered as one click, which reopens the form on that
+              account with everything typed so far. Filled by the script
+              below; hidden while the currency is the account's own or the
+              customer has no account in it.
+            {% endcomment %}
+            <div class="pf-sibling" id="siblingHint" hidden>
+              <i data-lucide="arrow-right-left"></i>
+              <span id="siblingText"></span>
+              <button type="button" class="pf-sibling-btn" id="siblingBtn">
+                <i data-lucide="arrow-right-left"></i>
+                <span id="siblingBtnText"></span>
+              </button>
+            </div>
+            {% endif %}
 
             {% if mirror_book %}
             {% comment %}
@@ -339,7 +367,7 @@
             <div class="pf-row wide">
               <div class="pf-f">
                 <label>{% trans "Description" %}</label>
-                <input type="text" name="description" maxlength="300" value="{{ payment.description|default:'' }}" placeholder="{% trans 'What is this payment / collection about?' %}">
+                <input type="text" name="description" maxlength="300" value="{% if payment %}{{ payment.description|default:'' }}{% else %}{{ draft.description|default:'' }}{% endif %}" placeholder="{% trans 'What is this payment / collection about?' %}">
               </div>
             </div>
           </div>
@@ -354,7 +382,7 @@
             </div>
             <div class="pf-row wide">
               <div class="pf-f">
-                <textarea name="notes" placeholder="{% trans 'Internal note about this payment...' %}">{{ payment.notes|default:'' }}</textarea>
+                <textarea name="notes" placeholder="{% trans 'Internal note about this payment...' %}">{% if payment %}{{ payment.notes|default:'' }}{% else %}{{ draft.notes|default:'' }}{% endif %}</textarea>
               </div>
             </div>
           </div>
@@ -429,6 +457,46 @@
 })();
 
 if (window.lucide) lucide.createIcons();
+
+  // A payment in a currency the customer keeps a separate account for, in
+  // this book, belongs on that account: say so, and move it there in one
+  // click. The form reopens on that account with what was typed so far
+  // (PaymentCreate reads it back as the draft).
+  (function () {
+    var SIBLINGS = {{ sibling_accounts|default:"{}"|safe }};
+    var hint = document.getElementById('siblingHint');
+    var currencySel = document.getElementById('paymentCurrency');
+    var form = currencySel && currencySel.form;
+    if (!hint || !currencySel || !form) return;
+    var OWN = '{{ prefilled_current_account.default_currency_id|default:""|unlocalize }}';
+    var TEXT = '{% trans "This customer keeps a %(currency)s account in this book: %(code)s (%(name)s). A %(currency)s payment belongs there." as t %}{{ t|escapejs }}';
+    var BTN = '{% trans "Post to %(code)s (%(currency)s)" as b %}{{ b|escapejs }}';
+    function fill(tpl, words) { return tpl.replace(/%\((\w+)\)s/g, function (_m, k) { return words[k]; }); }
+
+    var current = null;
+    function check() {
+      var sib = currencySel.value !== OWN ? SIBLINGS[currencySel.value] : null;
+      current = sib || null;
+      hint.hidden = !sib;
+      if (!sib) return;
+      document.getElementById('siblingText').textContent = fill(TEXT, sib);
+      document.getElementById('siblingBtnText').textContent = fill(BTN, sib);
+    }
+
+    document.getElementById('siblingBtn').addEventListener('click', function () {
+      if (!current) return;
+      var params = new URLSearchParams();
+      ['type', 'method', 'date', 'amount', 'currency', 'cash_account', 'description', 'notes']
+        .forEach(function (name) {
+          var el = form.elements[name];
+          if (el && el.value) params.set(name, el.value);
+        });
+      window.location.href = current.url + '&' + params.toString();
+    });
+
+    currencySel.addEventListener('change', check);
+    check();
+  })();
 
   // The cash account has to be in the currency being collected — an
   // account carries one currency and the payment lands in it whole. So

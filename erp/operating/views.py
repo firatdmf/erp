@@ -2637,7 +2637,7 @@ def _split_currency_at_edit(order, foreign_groups):
         check_split_currency(existing_customer_account(
             book=book, company=order.company, contact=order.contact,
             retail=order.is_retail_order,
-            personally=order.charge_contact_personally), currency)
+            personally=order.charge_contact_personally, currency=currency), currency)
     return currency
 
 
@@ -4326,7 +4326,7 @@ def _new_customer_currency_clash(new_customer, currency, groups):
     if not company:
         return None
     for book, _lines in groups:
-        account = existing_customer_account(book=book, company=company)
+        account = existing_customer_account(book=book, company=company, currency=currency)
         if (account and account.default_currency_id != currency.pk
                 and account.currency_is_locked):
             from django.utils.translation import gettext as _
@@ -8332,10 +8332,10 @@ class OrderAnalytics(LoginRequiredMixin, View):
         cont_ids = [c["id"] for c in top_customers if c["kind"] == "contact"]
         current_account_by_company, current_account_by_contact = {}, {}
         if comp_ids:
-            for ca in CurrentAccount.objects.filter(company_id__in=comp_ids).select_related("default_currency"):
+            for ca in CurrentAccount.objects.filter(company_id__in=comp_ids).select_related("default_currency").order_by("pk"):
                 current_account_by_company.setdefault(ca.company_id, ca)
         if cont_ids:
-            for ca in CurrentAccount.objects.filter(contact_id__in=cont_ids).select_related("default_currency"):
+            for ca in CurrentAccount.objects.filter(contact_id__in=cont_ids).select_related("default_currency").order_by("pk"):
                 current_account_by_contact.setdefault(ca.contact_id, ca)
         for c in top_customers:
             ca = current_account_by_company.get(c["id"]) if c["kind"] == "company" else \

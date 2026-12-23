@@ -383,7 +383,9 @@ class TheCardOnTheCrmPage(CombinedStatementBase):
         r = self.client.get(reverse("crm:contact_detail", args=[fadime.pk]))
         self.assertEqual(r.context["current_account_accounts"], [account])
         self.assertContains(r, f'value="{account.pk}"')
-        self.assertContains(r, "C-2 · Akdas Gardinen")
+        # The currency beside the code: a record may hold one account
+        # per currency in a book.
+        self.assertContains(r, "C-2 · USD · Akdas Gardinen")
 
     def test_a_colleagues_own_account_stays_off_the_contact_page(self):
         company = Company.objects.create(name="Akdas Gardinen")

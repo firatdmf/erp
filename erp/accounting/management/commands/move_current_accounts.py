@@ -5,7 +5,7 @@ a column on the account: its movements, invoices, payments and checks each
 carry their own book, and the book takes part in four unique constraints —
 
     (book, code)             on CurrentAccount
-    (book, contact/company/supplier)  one account per book per CRM entity
+    (book, contact/company, currency)  one account per book per currency per CRM record
     (book, series, number)   on Invoice
     (book, number)           on Payment
 
@@ -108,11 +108,12 @@ class Command(BaseCommand):
             for field in ("contact_id", "company_id"):
                 val = getattr(a, field)
                 if val and (CurrentAccount.objects
-                            .filter(book_id=target, **{field: val})
+                            .filter(book_id=target, default_currency_id=a.default_currency_id,
+                                    **{field: val})
                             .exclude(pk=a.pk).exists()):
                     problems.append(
                         f"#{a.id} {a.name[:24]}: {field}={val} already has an "
-                        f"account in book {target} — merge them first")
+                        f"account in this currency in book {target} — merge them first")
 
             # Invoice and payment numbers collide for the same reason account
             # codes do — each book ran its own sequence — so they are

@@ -73,17 +73,19 @@ def _quotes_for(request):
 
 def _customer_currency(quote):
     """The currency the customer's account in the quote's book is kept
-    in, if they have one — the default a quote prices in."""
+    in, if they have one — the default a quote prices in. A customer with
+    accounts in several currencies: their main (oldest) one."""
+    from accounting.services_accounts import account_for
     if quote.book_id is None:
         return None
     account = None
     if quote.company_id:
-        account = CurrentAccount.objects.filter(book=quote.book, company_id=quote.company_id).first()
+        account = account_for(quote.book, company=quote.company)
     elif quote.contact_id:
         contact = quote.contact
         if contact.company_id:
-            account = CurrentAccount.objects.filter(book=quote.book, company_id=contact.company_id).first()
-        account = account or CurrentAccount.objects.filter(book=quote.book, contact_id=contact.pk).first()
+            account = account_for(quote.book, company=contact.company)
+        account = account or account_for(quote.book, contact=contact)
     return getattr(account, "default_currency", None)
 
 
@@ -771,7 +773,7 @@ def _check_split_currency(quote, groups):
         return
     for book, _parts in groups:
         account = existing_customer_account(book=book, company=quote.company,
-                                            contact=quote.contact)
+                                            contact=quote.contact, currency=quote.currency)
         try:
             check_split_currency(account, quote.currency)
         except SplitCurrencyClash as exc:

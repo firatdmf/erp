@@ -36,6 +36,7 @@ from .models import (
     CurrentAccountSettings,
     Payment,
 )
+from .services_accounts import sibling_accounts
 from .services_posting import payment_preview
 
 
@@ -342,6 +343,55 @@ def _initial_payment_type(requested, current_account):
     return requested
 
 
+def _payment_draft(params):
+    """What was typed on the form before it was reopened on another
+    account (the "post it to their other-currency account" switch), so
+    nothing has to be typed twice. Only well-formed values are kept;
+    anything else is simply left for the form's own default."""
+    draft = {}
+    method = params.get("method")
+    if method in dict(Payment.METHOD_CHOICES):
+        draft["method"] = method
+    try:
+        typed_date = parse_date(params.get("date") or "")
+    except ValueError:
+        typed_date = None
+    if typed_date:
+        draft["date"] = typed_date.isoformat()
+    raw_amount = params.get("amount") or ""
+    try:
+        amount = Decimal(raw_amount)
+        if amount.is_finite() and amount > 0:
+            draft["amount"] = format(amount, "f")
+    except (InvalidOperation, ValueError):
+        pass
+    for key in ("currency", "cash_account"):
+        value = params.get(key) or ""
+        if value.isdigit():
+            draft[key] = int(value)
+    for key, limit in (("description", 300), ("notes", 5000)):
+        value = (params.get(key) or "").strip()
+        if value:
+            draft[key] = value[:limit]
+    return draft
+
+
+def _sibling_context(current_account, book):
+    """The same customer's accounts in other currencies in this book,
+    keyed by currency id, for the form's "post it there instead" switch.
+    JSON "{}" when there are none."""
+    if current_account is None:
+        return "{}"
+    base = reverse("accounts:payment_create", kwargs={"book_id": book.pk})
+    return json.dumps({
+        str(a.default_currency_id): {
+            "code": a.code, "name": a.name, "currency": a.default_currency.code,
+            "url": f"{base}?account={a.pk}",
+        }
+        for a in sibling_accounts(current_account)
+    })
+
+
 @method_decorator(login_required, name="dispatch")
 class PaymentCreate(View):
     template_name = "accounts/payment_form.html"
@@ -382,6 +432,8 @@ class PaymentCreate(View):
             "account_currency": _fx_account_context(prefilled_current_account),
             "payment_preview": payment_preview(),
             "cash_methods": sorted(Payment.CASH_METHODS),
+            "draft": _payment_draft(request.GET) if prefilled_current_account else {},
+            "sibling_accounts": _sibling_context(prefilled_current_account, request.book),
             **_mirror_context(prefilled_current_account),
         })
 

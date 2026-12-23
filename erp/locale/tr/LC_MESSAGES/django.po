@@ -18003,3 +18003,26 @@ msgstr "%(name)s hakkında bir not yazın"
 #: crm/templates/crm/components/_note_composer.html
 msgid "Save note"
 msgstr "Notu kaydet"
+
+#, python-format
+msgid "%(name)s already has account %(code)s (%(account)s) in this book in %(currency)s."
+msgstr "%(name)s kaydının bu defterde zaten %(currency)s cinsinden %(code)s (%(account)s) hesabı var."
+
+#, python-format
+msgid "%(name)s already has account %(code)s in %(currency)s in this book."
+msgstr "%(name)s kaydının bu defterde zaten %(currency)s cinsinden %(code)s hesabı var."
+
+#, python-format
+msgid "%(name)s is already linked to account %(code)s (%(account)s) in %(currency)s in this book. A CRM record holds one account per currency — if these two are the same customer, the balances belong on one of them."
+msgstr "%(name)s bu defterde zaten %(currency)s cinsinden %(code)s (%(account)s) hesabına bağlı. Bir CRM kaydının her para birimi için tek bir hesabı olur — bu ikisi aynı müşteriyse, bakiyeler tek bir hesapta toplanmalı."
+
+msgid "Already has an account in this currency in this book"
+msgstr "Bu defterde bu para biriminde zaten bir hesabı var"
+
+#, python-format
+msgid "This customer keeps a %(currency)s account in this book: %(code)s (%(name)s). A %(currency)s payment belongs there."
+msgstr "Bu müşterinin bu defterde bir %(currency)s hesabı var: %(code)s (%(name)s). %(currency)s ödeme oraya işlenmeli."
+
+#, python-format
+msgid "Post to %(code)s (%(currency)s)"
+msgstr "%(code)s (%(currency)s) hesabına işle"

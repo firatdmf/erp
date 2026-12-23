@@ -35,6 +35,7 @@ from .models import (
     CurrentAccount, CurrentAccountMovement, CurrentAccountSettings, CurrentAccountTransfer, Payment, Invoice,
 )
 from .forms import CurrentAccountTransferForm
+from .services_accounts import sibling_accounts
 
 
 # ---------------------------------------------------------------------------
@@ -447,27 +448,29 @@ class CurrentAccountCreate(View):
             if linked is None:
                 messages.error(request, _g("That CRM record no longer exists."))
                 return redirect("accounts:create", book_id=request.book.pk)
-            # The get_or_create_* services below would hand back the
-            # holder, and the fields further down would overwrite it.
+            # A record holds one account per currency in a book: one in
+            # the picked currency already is the account asked for.
             holder = CurrentAccount.objects.filter(
-                book=request.book, **{link_kind: linked}).first()
+                book=request.book, default_currency_id=currency_id or None,
+                **{link_kind: linked}).first()
             if holder is not None:
                 messages.error(
                     request,
-                    _g("%(name)s already has account %(code)s (%(account)s) in this book.")
-                    % {"name": str(linked), "code": holder.code, "account": holder.name},
+                    _g("%(name)s already has account %(code)s (%(account)s) in this book "
+                       "in %(currency)s.")
+                    % {"name": str(linked), "code": holder.code, "account": holder.name,
+                       "currency": holder.default_currency.code},
                 )
                 return redirect("accounts:detail", pk=holder.pk)
             entity_type = link_kind
 
         try:
             if linked is not None:
-                creator = {
-                    "company": get_or_create_current_account_for_company,
-                    "contact": get_or_create_current_account_for_contact,
-                }[link_kind]
-                current_account = creator(linked, member=member, book=request.book)
-                current_account.name = name
+                # A new account even when the record has one in another
+                # currency: this is its account in the picked one.
+                current_account = CurrentAccount(
+                    book=request.book, type="customer", created_by=member,
+                    name=name, **{link_kind: linked})
             elif entity_type == "company":
                 if Company.objects.of_book(request.book).filter(name__iexact=name).exists():
                     messages.error(request, _g("A company with this name already exists."))
@@ -592,6 +595,14 @@ class CurrentAccountEdit(View):
                 messages.error(request, _g(
                     "The currency of an account can't be changed once it has movements or invoices."))
                 return redirect("accounts:edit", pk=current_account.pk)
+            sibling = sibling_accounts(current_account).filter(
+                default_currency_id=currency_id).first()
+            if sibling is not None:
+                messages.error(request, _g(
+                    "%(name)s already has account %(code)s in %(currency)s in this book.")
+                    % {"name": str(current_account.crm_link), "code": sibling.code,
+                       "currency": sibling.default_currency.code})
+                return redirect("accounts:edit", pk=current_account.pk)
             current_account.default_currency_id = int(currency_id)
 
         current_account.save()
@@ -672,9 +683,11 @@ def _rename_record(record, name):
 _CRM_SEARCH_LIMIT = 8
 
 
-def _crm_candidates(book, q, exclude=None):
+def _crm_candidates(book, q, exclude=None, currency=None):
     """CRM records matching `q`, each saying which account in `book`
-    already holds it (see CurrentAccountCrmSearch)."""
+    already holds it in `currency` (see CurrentAccountCrmSearch) — a
+    record holds one account per currency, so one in another currency
+    leaves it free. Without a currency, any account holds it."""
     from crm.models import Company, Contact
 
     q = (q or "").strip()
@@ -701,6 +714,8 @@ def _crm_candidates(book, q, exclude=None):
             continue
         # One query per kind, not one per row.
         holders_qs = CurrentAccount.objects.filter(book=book, **{f"{kind}__in": rows})
+        if currency:
+            holders_qs = holders_qs.filter(default_currency_id=currency)
         if exclude is not None:
             holders_qs = holders_qs.exclude(pk=exclude.pk)
         holders = {getattr(c, f"{kind}_id"): c for c in holders_qs}
@@ -727,8 +742,9 @@ class CurrentAccountCrmSearch(View):
     Matched with the same Turkish fold the account list searches by, so
     "gurhan" finds "GÜRHAN" from a keyboard that cannot type Ü.
 
-    Every candidate says whether it is already spoken for IN THIS BOOK.
-    A CRM record holds at most one account per book (the uniq_current_account_book_*
+    Every candidate says whether it is already spoken for IN THIS BOOK, in
+    this account's currency. A CRM record holds at most one account per
+    book per currency (the uniq_current_account_book_*_currency
     constraints), so offering a taken one could only end in an
     IntegrityError at save time. Naming the account that holds it is more
     useful than hiding it anyway: that account is usually the duplicate
@@ -738,17 +754,21 @@ class CurrentAccountCrmSearch(View):
     def get(self, request, pk):
         current_account = get_object_or_404(CurrentAccount, pk=pk)
         return JsonResponse({"results": _crm_candidates(
-            current_account.book, request.GET.get("q"), exclude=current_account)})
+            current_account.book, request.GET.get("q"), exclude=current_account,
+            currency=current_account.default_currency_id)})
 
 
 @method_decorator(login_required, name="dispatch")
 class CurrentAccountCreateCrmSearch(View):
     """The same candidates for the new-account form, which has no account
-    yet — only the book it will land in."""
+    yet — only the book it will land in and the currency picked on it."""
 
     def get(self, request):
+        currency = request.GET.get("currency") or None
+        if currency is not None and not str(currency).isdigit():
+            currency = None
         return JsonResponse({"results": _crm_candidates(
-            request.book, request.GET.get("q"))})
+            request.book, request.GET.get("q"), currency=currency)})
 
 
 @method_decorator(login_required, name="dispatch")
@@ -798,19 +818,22 @@ class CurrentAccountCrmLink(View):
 
         # Checked before saving rather than caught afterwards: a
         # constraint violation would say "duplicate key value violates
-        # uniq_current_account_book_company", and the reader needs the account's
+        # uniq_current_account_book_company_currency", and the reader needs the account's
         # code, which is the thing they were actually looking for.
         holder = (CurrentAccount.objects
-                  .filter(book=current_account.book, **{kind: obj})
+                  .filter(book=current_account.book,
+                          default_currency_id=current_account.default_currency_id,
+                          **{kind: obj})
                   .exclude(pk=current_account.pk).first())
         if holder is not None:
             messages.error(
                 request,
                 _g("%(name)s is already linked to account %(code)s (%(account)s) "
-                   "in this book. An account and a CRM record go together one "
-                   "to one — if these two are the same customer, the balances "
-                   "belong on one of them.")
-                % {"name": str(obj), "code": holder.code, "account": holder.name},
+                   "in %(currency)s in this book. A CRM record holds one account "
+                   "per currency — if these two are the same customer, the "
+                   "balances belong on one of them.")
+                % {"name": str(obj), "code": holder.code, "account": holder.name,
+                   "currency": holder.default_currency.code},
             )
             return redirect("accounts:detail", pk=current_account.pk)
 

@@ -15,7 +15,7 @@
   {% comment %}
     Pick accounts, print or export — the same gesture as Order
     history, because it answers the same question. A client holds
-    one account per book, which is OUR arrangement:
+    one account per book per currency, which is OUR arrangement:
     picking both and printing gives them the single statement they
     would recognise, with no book named on it. See
     accounting.views_accounts.CurrentAccountStatementPrintCombined.
@@ -49,7 +49,7 @@
         <a class="od-order-row" href="{% url 'accounts:detail' a.pk %}">
           <div class="od-order-id">
             <div class="od-order-num">{{ a.book.name }}</div>
-            <div class="od-order-date">{{ a.code }}{% if a.held_by_company %} · {{ a.company.name }}{% endif %}</div>
+            <div class="od-order-date">{{ a.code }} · {{ a.default_currency.code }}{% if a.held_by_company %} · {{ a.company.name }}{% endif %}</div>
           </div>
           <span class="ord-status {% if a.cached_balance > 0 %}pending{% elif a.cached_balance < 0 %}cancelled{% else %}completed{% endif %}">
             <span class="ord-status-dot"></span>{{ a.balance_label }}

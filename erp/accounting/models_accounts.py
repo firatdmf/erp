@@ -116,14 +116,20 @@ class CurrentAccount(models.Model):
             models.Index(fields=["book", "type"]),
         ]
         constraints = [
-            # At most one current account per (book, contact/company/supplier).
+            # At most one current account per (book, CRM record, currency).
+            # A customer who trades in dollars and in euros keeps two
+            # accounts under ONE record, rather than two records named
+            # "(USD)" and "(EUR)" standing for the same person. Which of
+            # them a document lands on is services_accounts.account_for.
             # Partial unique indexes (Postgres-only — works on our stack).
             models.UniqueConstraint(
-                fields=["book", "contact"], name="uniq_current_account_book_contact",
+                fields=["book", "contact", "default_currency"],
+                name="uniq_current_account_book_contact_currency",
                 condition=models.Q(contact__isnull=False),
             ),
             models.UniqueConstraint(
-                fields=["book", "company"], name="uniq_current_account_book_company",
+                fields=["book", "company", "default_currency"],
+                name="uniq_current_account_book_company_currency",
                 condition=models.Q(company__isnull=False),
             ),
         ]

@@ -5515,11 +5515,29 @@ class OrderList(ListView):
         # One book's orders. An Order carries no book of its own; the
         # link is its current account, which is where the sale actually posts, so
         # the book of the account is the book of the order.
-        return qs.filter(current_account__book=self.request.book)
+        qs = qs.filter(current_account__book=self.request.book)
+        # ?account=<id>: one customer's orders, as the account page's
+        # "All" opens them.
+        account = (self.request.GET.get("account") or "").strip()
+        if account.isdigit():
+            qs = qs.filter(current_account_id=int(account))
+        return qs
+
+    def _filter_account(self):
+        from accounting.models_accounts import CurrentAccount
+        account = (self.request.GET.get("account") or "").strip()
+        if not account.isdigit():
+            return None
+        return CurrentAccount.objects.filter(pk=int(account), book=self.request.book).first()
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        
+        # The account the list is narrowed to, named above it with a way
+        # out; the month links carry it along.
+        filter_account = self._filter_account()
+        context['filter_account'] = filter_account
+        context['account_q'] = f"account={filter_account.pk}&" if filter_account else ""
+
         # Use the already-evaluated list to share prefetch cache across tabs
         all_orders = list(context.get('orders', []))
 

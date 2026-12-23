@@ -49,6 +49,14 @@
   /* Which period the list shows, under the title */
   .ord-period { margin-top: 6px; font: 500 13px var(--font-sans); color: var(--gray-600); }
   .ord-period b { color: #0F1419; font-weight: 700; }
+  /* The one account the list is narrowed to, and the way back to all. */
+  .ord-account-chip { display:inline-flex; align-items:center; gap:4px; margin-left:10px; padding:2px 4px 2px 10px;
+                      background:#E5F1F0; border-radius:999px; color:#005354; font:600 12px var(--font-sans); }
+  .ord-account-chip .code { font:500 11px ui-monospace, monospace; color:#4B5563; }
+  .ord-account-chip a { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px;
+                        border-radius:50%; color:#005354; text-decoration:none; }
+  .ord-account-chip a:hover { background:#C8E3E1; }
+  .ord-account-chip a i { margin:0; }
   .ord-period i { font-size: 11px; margin-right: 5px; color: var(--nejum-teal-600); }
   /* ‹ › one month back or forward, either side of the month's name */
   .ord-period-step {
@@ -424,8 +432,15 @@
       {# Which orders the list is showing: the period, or — while the search box holds a query — everything. #}
       <div class="ord-period">
         <span id="ord-period-shown"><i class="fa fa-calendar"></i>
-          {% if period_start %}{% if prev_month %}<a href="?month={{ prev_month|date:'Y-m' }}" class="ord-period-step" data-keep-tab title="{{ prev_month|date:'F Y' }}" aria-label="{% trans 'Previous month' %}"><i class="fa fa-chevron-left"></i></a>{% else %}<span class="ord-period-step off"><i class="fa fa-chevron-left"></i></span>{% endif %}<b>{{ period_start|date:"F Y" }}</b>{% if next_month %}<a href="?month={{ next_month|date:'Y-m' }}" class="ord-period-step" data-keep-tab title="{{ next_month|date:'F Y' }}" aria-label="{% trans 'Next month' %}"><i class="fa fa-chevron-right"></i></a>{% else %}<span class="ord-period-step off"><i class="fa fa-chevron-right"></i></span>{% endif %}{% if carried_count %} · {% blocktrans count n=carried_count %}plus {{ n }} open order from earlier{% plural %}plus {{ n }} open orders from earlier{% endblocktrans %}{% endif %}{% else %}<b>{% trans "All time" %}</b>{% endif %}
+          {% if period_start %}{% if prev_month %}<a href="?{{ account_q }}month={{ prev_month|date:'Y-m' }}" class="ord-period-step" data-keep-tab title="{{ prev_month|date:'F Y' }}" aria-label="{% trans 'Previous month' %}"><i class="fa fa-chevron-left"></i></a>{% else %}<span class="ord-period-step off"><i class="fa fa-chevron-left"></i></span>{% endif %}<b>{{ period_start|date:"F Y" }}</b>{% if next_month %}<a href="?{{ account_q }}month={{ next_month|date:'Y-m' }}" class="ord-period-step" data-keep-tab title="{{ next_month|date:'F Y' }}" aria-label="{% trans 'Next month' %}"><i class="fa fa-chevron-right"></i></a>{% else %}<span class="ord-period-step off"><i class="fa fa-chevron-right"></i></span>{% endif %}{% if carried_count %} · {% blocktrans count n=carried_count %}plus {{ n }} open order from earlier{% plural %}plus {{ n }} open orders from earlier{% endblocktrans %}{% endif %}{% else %}<b>{% trans "All time" %}</b>{% endif %}
         </span>
+        {% if filter_account %}
+        <span class="ord-account-chip">
+          <i class="fa fa-user"></i>{{ filter_account.name }} <span class="code">{{ filter_account.code }}</span>
+          <a href="?{% if not period_start %}month=all{% elif not period_is_current %}month={{ period_month }}{% endif %}"
+             title="{% trans 'Show every account' %}" aria-label="{% trans 'Show every account' %}"><i class="fa fa-times"></i></a>
+        </span>
+        {% endif %}
         <span id="ord-period-search" style="display:none"><i class="fa fa-search"></i>
           <b>{% trans "Search results across all time" %}</b>
         </span>
@@ -435,9 +450,9 @@
       <div class="ord-period-pick">
         <button type="button" class="ord-btn ghost" id="ord-filter-btn" aria-expanded="false"><i class="fa fa-filter"></i>{% trans "Filter" %}</button>
         <div class="ord-period-menu" id="ord-filter-menu">
-          <a href="?"{% if period_is_current %} class="on"{% endif %}>{% trans "This month" %}</a>
-          <a href="?month={{ last_month }}"{% if period_month == last_month %} class="on"{% endif %}>{% trans "Last month" %}</a>
-          <a href="?month=all"{% if not period_start %} class="on"{% endif %}>{% trans "All time" %}</a>
+          <a href="?{{ account_q }}"{% if period_is_current %} class="on"{% endif %}>{% trans "This month" %}</a>
+          <a href="?{{ account_q }}month={{ last_month }}"{% if period_month == last_month %} class="on"{% endif %}>{% trans "Last month" %}</a>
+          <a href="?{{ account_q }}month=all"{% if not period_start %} class="on"{% endif %}>{% trans "All time" %}</a>
           <label>{% trans "Month" %}
             <input type="month" id="ord-month-input" value="{{ period_month }}">
           </label>
@@ -869,8 +884,8 @@
   {# The way on to older orders, where the reader runs out of this month's. #}
   {% if prev_month %}
   <div class="ord-more" id="ord-more">
-    <a href="?month={{ prev_month|date:'Y-m' }}" class="ord-btn ghost" data-keep-tab><i class="fa fa-arrow-down"></i>{% blocktrans with month=prev_month|date:"F Y" %}Show {{ month }}{% endblocktrans %}</a>
-    <a href="?month=all" class="ord-btn ghost" data-keep-tab>{% trans "All time" %}</a>
+    <a href="?{{ account_q }}month={{ prev_month|date:'Y-m' }}" class="ord-btn ghost" data-keep-tab><i class="fa fa-arrow-down"></i>{% blocktrans with month=prev_month|date:"F Y" %}Show {{ month }}{% endblocktrans %}</a>
+    <a href="?{{ account_q }}month=all" class="ord-btn ghost" data-keep-tab>{% trans "All time" %}</a>
   </div>
   {% endif %}
 </div>
@@ -976,7 +991,7 @@
       btn.setAttribute('aria-expanded', 'false');
     });
     if (month) month.addEventListener('change', () => {
-      if (month.value) window.location.search = '?month=' + month.value;
+      if (month.value) window.location.search = '?{{ account_q|escapejs }}month=' + month.value;
     });
   })();
 

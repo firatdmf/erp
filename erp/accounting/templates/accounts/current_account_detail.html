@@ -96,8 +96,17 @@
   .cd-type.other    .cd-type-dot { background: var(--gray-500); }
 
   /* Body grid */
-  .cd-grid { display:grid; grid-template-columns: 1fr 360px; gap: 20px; align-items: flex-start; }
-  @media (max-width: 1100px) { .cd-grid { grid-template-columns: 1fr; } }
+  /* Two rows, so the ledger and the recent orders start level: the
+     balance and quick actions beside the general info, then the ledger
+     beside the orders and the rest of the side cards. */
+  .cd-grid { display:grid; grid-template-columns: 1fr 360px; gap: 14px 20px; align-items: start;
+             grid-template-areas: "main-top side-top" "main-bottom side-bottom"; }
+  .cd-main-top { grid-area: main-top; }
+  .cd-main-bottom { grid-area: main-bottom; }
+  .cd-side-top { grid-area: side-top; }
+  .cd-side-bottom { grid-area: side-bottom; }
+  @media (max-width: 1100px) { .cd-grid { grid-template-columns: 1fr;
+    grid-template-areas: "main-top" "main-bottom" "side-top" "side-bottom"; } }
 
   .cd-card { background: white; border: 1px solid #E2E8EE; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,31,0.03); overflow: hidden; }
   .cd-card + .cd-card { margin-top: 14px; }
@@ -253,6 +262,23 @@
   .cd-tbl .ord-st-done      { background: #DCFCE7; color: #166534; border: 1px solid #BBF7D0; }
   .cd-tbl .ord-st-cancelled { background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; }
 
+  /* Recent orders sit in the 360px side column, so each order is a small
+     card at every width: number · total / date · items / status. */
+  .cd-tbl.ord, .cd-tbl.ord tbody { display: block; border: 0; border-radius: 0; box-shadow: none; }
+  .cd-tbl.ord thead { display: none; }
+  .cd-tbl.ord tbody tr { display: grid; gap: 4px 12px; padding: 11px 22px; border-bottom: 1px solid #EEF1F5; align-items: baseline;
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "no total" "date items" "st st"; }
+  .cd-tbl.ord tbody tr:last-child { border-bottom: none; }
+  .cd-tbl.ord tbody td { padding: 0; border: none; min-width: 0; }
+  .cd-tbl.ord td[data-label]::before { content: attr(data-label) " "; font: 600 10px var(--font-sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gray-500); }
+  .cd-tbl.ord .o-no    { grid-area: no; }
+  .cd-tbl.ord .o-date  { grid-area: date; }
+  .cd-tbl.ord .o-st    { grid-area: st; }
+  .cd-tbl.ord .o-items { grid-area: items; text-align: right; font-weight: 500; color: var(--gray-600); font-size: 12px; }
+  .cd-tbl.ord .o-total { grid-area: total; }
+  .cd-tbl.ord .ord-st { white-space: normal; }
+  @media (max-width: 640px) { .cd-tbl.ord tbody tr { padding: 11px 16px; } }
+
   /* Empty state inside card */
   .cd-empty { padding: 40px 20px; text-align: center; color: var(--gray-500); font: 500 13px var(--font-sans); }
   .cd-empty a { color: var(--nejum-teal-700); text-decoration: none; font-weight: 600; }
@@ -300,15 +326,6 @@
     .cd-tbl.mv .mv-amt  { grid-area: amt; }
     .cd-tbl.mv .mv-bal  { grid-area: bal; font-weight: 500; color: var(--gray-600); font-size: 12px; }
 
-    /* Orders: number · total / date · items / status */
-    .cd-tbl.ord tbody tr { grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "no total" "date items" "st st"; }
-    .cd-tbl.ord .o-no    { grid-area: no; }
-    .cd-tbl.ord .o-date  { grid-area: date; }
-    .cd-tbl.ord .o-st    { grid-area: st; }
-    .cd-tbl.ord .o-items { grid-area: items; font-weight: 500; color: var(--gray-600); font-size: 12px; }
-    .cd-tbl.ord .o-total { grid-area: total; }
-    .cd-tbl .ord-st { white-space: normal; }
   }
 </style>
 <style>
@@ -500,8 +517,8 @@
   <!-- GRID: main + side -->
   <div class="cd-grid">
 
-    <!-- MAIN -->
-    <div>
+    <!-- MAIN, top: balance and quick actions -->
+    <div class="cd-main-top">
       <!-- Balance hero -->
       <div class="cd-card">
         <div class="cd-balance">
@@ -574,6 +591,45 @@
         </div>
       </div>
 
+    </div>
+
+    <!-- MAIN, bottom: the ledger, level with the recent orders -->
+    <div class="cd-main-bottom">
+      <!-- Ledger: the account's statement -->
+      <div class="cd-card">
+        <div class="cd-sect" style="padding-bottom: 4px;">
+          <div class="cd-sect-h">
+            <span class="ico"><i data-lucide="list"></i></span>
+            <h3>{% trans "Movements" %}</h3>
+          </div>
+        </div>
+        <div id="ledger">
+          {% include "accounts/_current_account_ledger.html" %}
+        </div>
+      </div>
+    </div>
+
+    <!-- SIDE, top: beside the balance -->
+    <div class="cd-side-top">
+      <!-- General info -->
+      <div class="cd-card">
+        <div class="cd-sect">
+          <div class="cd-sect-h">
+            <span class="ico"><i data-lucide="info"></i></span>
+            <h3>{% trans "General Info" %}</h3>
+          </div>
+          <div class="cd-info">
+            <div class="row"><div class="lbl">{% trans "Currency" %}</div><div class="val">{{ current_account.default_currency.code }}</div></div>
+            <div class="row"><div class="lbl">{% trans "Payment Term" %}</div><div class="val">{{ current_account.payment_term_days }} {% trans "days" %}</div></div>
+            <div class="row"><div class="lbl">{% trans "Credit Limit" %}</div><div class="val">{{ current_account.credit_limit|money_in:current_account.display_currency_symbol }}</div></div>
+            <div class="row"><div class="lbl">{% trans "Discount" %}</div><div class="val">%{{ current_account.discount_rate }}</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SIDE, bottom: recent orders first, so they start level with the ledger -->
+    <div class="cd-side-bottom">
       <!-- Recent orders -->
       {% if recent_orders and sees_orders %}
       <div class="cd-card">
@@ -581,7 +637,7 @@
           <div class="cd-sect-h">
             <span class="ico"><i data-lucide="shopping-cart"></i></span>
             <h3>{% trans "Recent Orders" %}</h3>
-            <a href="{% url 'operating:order_list' %}" class="all">{% trans "All" %} →</a>
+            <a href="{% url 'operating:order_list_scoped' current_account.book.pk %}?account={{ current_account.pk }}&month=all" class="all">{% trans "All" %} →</a>
           </div>
         </div>
         <table class="cd-tbl ord">
@@ -621,38 +677,6 @@
         </table>
       </div>
       {% endif %}
-
-      <!-- Ledger: the account's statement -->
-      <div class="cd-card">
-        <div class="cd-sect" style="padding-bottom: 4px;">
-          <div class="cd-sect-h">
-            <span class="ico"><i data-lucide="list"></i></span>
-            <h3>{% trans "Movements" %}</h3>
-          </div>
-        </div>
-        <div id="ledger">
-          {% include "accounts/_current_account_ledger.html" %}
-        </div>
-      </div>
-    </div>
-
-    <!-- SIDE -->
-    <div>
-      <!-- General info -->
-      <div class="cd-card">
-        <div class="cd-sect">
-          <div class="cd-sect-h">
-            <span class="ico"><i data-lucide="info"></i></span>
-            <h3>{% trans "General Info" %}</h3>
-          </div>
-          <div class="cd-info">
-            <div class="row"><div class="lbl">{% trans "Currency" %}</div><div class="val">{{ current_account.default_currency.code }}</div></div>
-            <div class="row"><div class="lbl">{% trans "Payment Term" %}</div><div class="val">{{ current_account.payment_term_days }} {% trans "days" %}</div></div>
-            <div class="row"><div class="lbl">{% trans "Credit Limit" %}</div><div class="val">{{ current_account.credit_limit|money_in:current_account.display_currency_symbol }}</div></div>
-            <div class="row"><div class="lbl">{% trans "Discount" %}</div><div class="val">%{{ current_account.discount_rate }}</div></div>
-          </div>
-        </div>
-      </div>
 
       <!-- Tax info -->
       <div class="cd-card">

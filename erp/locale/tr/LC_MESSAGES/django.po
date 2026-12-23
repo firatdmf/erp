@@ -18195,3 +18195,7 @@ msgstr "İptal edilen kayıtlar bakiyeye sayılmaz."
 #: accounting/templates/accounts/_current_account_ledger.html
 msgid "Show them"
 msgstr "Göster"
+
+#: operating/templates/operating/order_list.html
+msgid "Show every account"
+msgstr "Tüm hesapları göster"

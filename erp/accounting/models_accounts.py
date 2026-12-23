@@ -1790,6 +1790,16 @@ class Payment(models.Model):
         "self", on_delete=models.SET_NULL, null=True, blank=True,
         related_name="mirrors",
     )
+    # Where the other book's half was entered, kept on it for good. The
+    # links above go when what they point at goes — a cancelled payment's
+    # movement is deleted, a deleted expense takes its mirror row along —
+    # and a half kept as cancelled must still say where it came from and
+    # stay locked. Set by services_mirror.sync_partner_payment.
+    entered_in_book = models.ForeignKey(
+        "accounting.Book", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+",
+    )
+    entered_as = models.CharField(max_length=300, blank=True, default="")
 
     description = models.CharField(max_length=300, blank=True)
     notes       = models.TextField(blank=True)
@@ -1848,12 +1858,16 @@ class Payment(models.Model):
     @property
     def is_mirror(self):
         """Whether this is the other book's half of a payment, expense or
-        dividend entered in its paired book — changed only through that."""
-        return bool(self.mirror_of_id) or self.original_movement is not None
+        dividend entered in its paired book — changed only through that,
+        and, once cancelled there, never again."""
+        return (bool(self.entered_in_book_id) or bool(self.mirror_of_id)
+                or self.original_movement is not None)
 
     @property
     def entered_in(self):
         """(book, what) for the other book's half, or None."""
+        if self.entered_in_book_id:
+            return self.entered_in_book, self.entered_as
         if self.mirror_of_id:
             return self.mirror_of.book, self.mirror_of.number
         original = self.original_movement
@@ -1868,8 +1882,9 @@ class Payment(models.Model):
 
     @property
     def partner_payment(self):
-        """The other book's half of this payment, while it stands."""
-        return self.mirrors.filter(status="confirmed").first()
+        """The other book's half of this payment — cancelled with it, if
+        this one was cancelled."""
+        return self.mirrors.order_by("-pk").first()
 
     @property
     def ledger_sign(self):

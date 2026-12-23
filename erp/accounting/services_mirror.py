@@ -180,13 +180,26 @@ def sync_partner_payment(movement, mirror):
             post_movement(mirror)
         return None
 
+    if partner is None and terms["mirror_of"] is not None:
+        # Its cash account was cleared and is now named again: the half
+        # kept as cancelled comes back, number and all, rather than a
+        # second one beside it.
+        partner = (Payment.objects.filter(mirror_of=terms["mirror_of"], status="cancelled")
+                   .order_by("-pk").first())
+    if partner is not None and partner.status != "confirmed":
+        partner.status = "confirmed"
+        partner.posted_movement = mirror
+        partner.cash_account = None          # nothing of it is in any drawer now
     old_cash_id = partner.cash_account_id if partner else None
-    old_delta = partner.amount * Decimal(partner.cash_sign) if partner else ZERO
+    old_delta = partner.amount * Decimal(partner.cash_sign) if old_cash_id else ZERO
     if partner is None:
         from .views_payment import _next_payment_number
         partner = Payment(book=mirror.book, current_account=mirror.current_account,
                           number=_next_payment_number(mirror.book, terms["type"]),
                           status="confirmed", posted_movement=mirror)
+    original_book, entered_as = _entered_as(movement, terms)
+    partner.entered_in_book = original_book
+    partner.entered_as = entered_as[:300]
     partner.mirror_of = terms["mirror_of"]
     partner.type = terms["type"]
     partner.method = terms["method"]
@@ -209,16 +222,26 @@ def sync_partner_payment(movement, mirror):
     return partner
 
 
+def _entered_as(movement, terms):
+    """(book, what) the other book's half says it was entered as."""
+    if terms["mirror_of"] is not None:
+        return movement.book, terms["mirror_of"].number
+    return movement.book, (movement.reference or movement.description
+                           or movement.get_movement_type_display())
+
+
 def withdraw_partner_payment(partner):
-    """Take the other book's half back out of its cash and remove it: the
-    money did not go there after all, or the original is gone. Deleted,
-    as the mirror row it stands on is — it was never a document of its
-    own book, and the original keeps the record."""
+    """Take the other book's half back out of its cash: the money did not
+    go there after all, or the original was cancelled or deleted. Kept,
+    as cancelled, the way the original is — the other book's list shows
+    it was entered and taken back. It lets go of the mirror row, which
+    may be about to go; entered_in_book keeps it locked."""
     if partner.status == "confirmed":
         _shift_cash(partner.cash_account_id, -partner.amount * Decimal(partner.cash_sign))
     partner.status = "cancelled"
+    partner.posted_movement = None
+    partner.save(update_fields=["status", "posted_movement", "updated_at"])
     partner.sync_cash_entry()
-    partner.delete()
 
 
 def _shift_cash(cash_account_id, delta):

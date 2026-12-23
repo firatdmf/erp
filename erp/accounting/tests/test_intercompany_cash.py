@@ -119,11 +119,22 @@ class TheOriginalKeepsTheOtherHalfInStep(_Pair):
         original = self._payment(into=self.l_drawer)
         partner = original.partner_payment
         original.cancel()
-        self.assertFalse(Payment.objects.filter(pk=partner.pk).exists())
+        partner.refresh_from_db()
+        self.assertEqual(partner.status, "cancelled")
+        self.assertEqual(original.partner_payment, partner)
         self.assertEqual(self._balance(self.l_drawer), Decimal("100.00"))
         self.assertEqual(self._balance(self.e_drawer), Decimal("5000.00"))
         self.assertFalse(CashTransactionEntry.objects.filter(book=self.laleli).exists())
         self.assertEqual(self._cash_ledger(self.laleli), Decimal("0"))
+
+    def test_the_cancelled_half_still_says_where_it_came_from(self):
+        original = self._payment(into=self.l_drawer)
+        partner = original.partner_payment
+        original.cancel()
+        original.delete()
+        partner.refresh_from_db()
+        self.assertTrue(partner.is_mirror)
+        self.assertEqual(partner.entered_in, (self.ergene, original.number))
 
     def test_an_edited_amount_follows(self):
         original = self._payment(into=self.l_drawer)
@@ -139,9 +150,24 @@ class TheOriginalKeepsTheOtherHalfInStep(_Pair):
         original.mirror_cash_account = None
         original.save()
         original.resync_posted_movement()
-        self.assertIsNone(original.partner_payment)
+        self.assertEqual(original.partner_payment.status, "cancelled")
         self.assertEqual(self._balance(self.l_drawer), Decimal("100.00"))
         self.assertEqual(self._clearing(self.laleli), Decimal("1107.89"))
+
+    def test_naming_it_again_brings_the_same_half_back(self):
+        original = self._payment(into=self.l_drawer)
+        number = original.partner_payment.number
+        original.mirror_cash_account = None
+        original.save()
+        original.resync_posted_movement()
+        original.mirror_cash_account = self.l_drawer
+        original.save()
+        original.resync_posted_movement()
+        self.assertEqual(Payment.objects.filter(book=self.laleli).count(), 1)
+        partner = original.partner_payment
+        self.assertEqual((partner.number, partner.status), (number, "confirmed"))
+        self.assertEqual(self._balance(self.l_drawer), Decimal("1207.89"))
+        self.assertEqual(self._clearing(self.laleli), Decimal("0"))
 
     def test_the_other_half_cannot_be_cancelled_on_its_own(self):
         partner = self._payment(into=self.l_drawer).partner_payment
@@ -242,19 +268,42 @@ class AnExpenseThePairedAccountPaid(_Pair):
         unpost_expense(expense)
         expense.delete()
         self.assertEqual(self._balance(self.e_drawer), Decimal("5000.00"))
-        self.assertFalse(Payment.objects.exists())
+        partner = Payment.objects.get(book=self.ergene)
+        self.assertEqual(partner.status, "cancelled")
+        self.assertTrue(partner.is_mirror)
+        self.assertEqual(partner.entered_in, (self.laleli, "Rent"))
         self.assertFalse(CashTransactionEntry.objects.filter(book=self.ergene).exists())
+        self.assertEqual(self._cash_ledger(self.ergene), Decimal("0"))
 
     def test_an_edit_leaves_one_payment_at_the_new_figure(self):
         from accounting.models import EquityExpense
         from accounting.views import post_expense, unpost_expense
         expense = self._expense(cash=self.e_drawer)
-        unpost_expense(EquityExpense.objects.get(pk=expense.pk))
+        number = Payment.objects.get(book=self.ergene).number
+        unpost_expense(EquityExpense.objects.get(pk=expense.pk), keep_account_movement=True)
         expense.amount = Decimal("300.00")
         expense.save()
         post_expense(self.laleli, expense)
-        self.assertEqual(Payment.objects.filter(book=self.ergene).count(), 1)
+        partner = Payment.objects.get(book=self.ergene)
+        self.assertEqual((partner.number, partner.status, partner.amount),
+                         (number, "confirmed", Decimal("300.00")))
         self.assertEqual(self._balance(self.e_drawer), Decimal("4700.00"))
+        self.assertEqual(self._cash_ledger(self.ergene), Decimal("-300.00"))
+
+    def test_an_edit_onto_a_cash_account_takes_it_back(self):
+        from accounting.models import EquityExpense
+        from accounting.views import post_expense, unpost_expense
+        CashAccount.objects.filter(pk=self.l_drawer.pk).update(balance=Decimal("1000.00"))
+        expense = self._expense(cash=self.e_drawer)
+        unpost_expense(EquityExpense.objects.get(pk=expense.pk), keep_account_movement=True)
+        expense.paid_by_current_account = None
+        expense.mirror_cash_account = None
+        expense.cash_account = self.l_drawer
+        expense.save()
+        post_expense(self.laleli, expense)
+        self.assertEqual(Payment.objects.get(book=self.ergene).status, "cancelled")
+        self.assertEqual(self._balance(self.e_drawer), Decimal("5000.00"))
+        self.assertEqual(self._balance(self.l_drawer), Decimal("500.00"))
 
     def test_a_dividend_paid_by_the_pair_leaves_its_drawer_too(self):
         from accounting.models import EquityDivident
@@ -265,6 +314,53 @@ class AnExpenseThePairedAccountPaid(_Pair):
             amount=Decimal("200.00"), date=self.DAY)
         post_cash_outflow(self.laleli, dividend)
         self.assertEqual(self._balance(self.e_drawer), Decimal("4800.00"))
+
+    def test_the_edit_page_keeps_the_same_payment(self):
+        from accounting.models import EquityExpense, ExpenseCategory
+        user = get_user_model().objects.create_superuser("mirzael", password="pw")
+        user.member.books.set([self.ergene, self.laleli])
+        self.client.force_login(user)
+        expense = self._expense(cash=self.e_drawer)
+        expense.category = ExpenseCategory.objects.create(name="Rent")
+        expense.save()
+        number = Payment.objects.get(book=self.ergene).number
+        response = self.client.post(
+            reverse("accounting:edit_equity_expense", kwargs={"pk": self.laleli.pk,
+                                                               "expense_pk": expense.pk}),
+            {"book": self.laleli.pk, "category": expense.category_id, "amount": "250.00",
+             "date": "2026-12-22", "currency": self.usd.pk, "description": "Rent",
+             "paid_by_current_account": self.l_account.pk,
+             "mirror_cash_account": self.e_drawer.pk})
+        self.assertEqual(response.status_code, 302, getattr(response, "context", None)
+                         and response.context["form"].errors)
+        self.assertEqual(EquityExpense.objects.get(pk=expense.pk).amount, Decimal("250.00"))
+        partner = Payment.objects.get(book=self.ergene)
+        self.assertEqual((partner.number, partner.amount), (number, Decimal("250.00")))
+        self.assertEqual(self._balance(self.e_drawer), Decimal("4750.00"))
+
+    def test_the_dividend_edit_page_keeps_the_same_payment(self):
+        from accounting.models import EquityDivident
+        from accounting.views import post_cash_outflow
+        user = get_user_model().objects.create_superuser("mirzael", password="pw")
+        user.member.books.set([self.ergene, self.laleli])
+        self.client.force_login(user)
+        dividend = EquityDivident.objects.create(
+            book=self.laleli, paid_by_current_account=self.l_account,
+            mirror_cash_account=self.e_drawer, currency=self.usd,
+            amount=Decimal("200.00"), date=self.DAY)
+        post_cash_outflow(self.laleli, dividend)
+        number = Payment.objects.get(book=self.ergene).number
+        response = self.client.post(
+            reverse("accounting:edit_equity_dividend", kwargs={"pk": self.laleli.pk,
+                                                                "source_pk": dividend.pk}),
+            {"book": self.laleli.pk, "amount": "150.00", "date": "2026-12-22",
+             "currency": self.usd.pk, "paid_by_current_account": self.l_account.pk,
+             "mirror_cash_account": self.e_drawer.pk})
+        self.assertEqual(response.status_code, 302, getattr(response, "context", None)
+                         and response.context["form"].errors)
+        partner = Payment.objects.get(book=self.ergene)
+        self.assertEqual((partner.number, partner.amount), (number, Decimal("150.00")))
+        self.assertEqual(self._balance(self.e_drawer), Decimal("4850.00"))
 
 
 class TheExpenseFormAsks(_Pair):

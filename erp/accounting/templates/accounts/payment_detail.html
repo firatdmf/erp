@@ -219,7 +219,7 @@
             <div class="row"><div class="lbl">{% trans "Entered in" %}</div><div class="val">{% blocktrans with book=entered.0.name number=entered.1 %}{{ book }}, as {{ number }}. Change or cancel it there.{% endblocktrans %}</div></div>{% endwith %}
             {% elif payment.mirror_cash_account %}
             {% with partner=payment.partner_payment %}
-            <div class="row"><div class="lbl">{% blocktrans with book=payment.mirror_cash_account.book.name %}In {{ book }}{% endblocktrans %}</div><div class="val">{{ payment.mirror_cash_account.label }}{% if partner %} · {{ partner.number }}{% endif %}</div></div>
+            <div class="row"><div class="lbl">{% blocktrans with book=payment.mirror_cash_account.book.name %}In {{ book }}{% endblocktrans %}</div><div class="val">{{ payment.mirror_cash_account.label }}{% if partner %} · {{ partner.number }}{% if partner.status != "confirmed" %} ({{ partner.get_status_display }}){% endif %}{% endif %}</div></div>
             {% endwith %}
             {% endif %}
             {% if payment.posted_movement %}

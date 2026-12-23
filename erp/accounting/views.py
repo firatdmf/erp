@@ -967,7 +967,8 @@ def _post_paid_by_account(book, source, member, description):
     source's model (services_posting.CASH_CONTRA_BY_SOURCE), so the same
     `adjustment` lands on 5100 for an expense and 3300 for a dividend.
     """
-    return CurrentAccountMovement.objects.create(
+    content_type = ContentType.objects.get_for_model(source.__class__)
+    terms = dict(
         current_account=source.paid_by_current_account,
         book=book,
         date=source.date,
@@ -976,12 +977,34 @@ def _post_paid_by_account(book, source, member, description):
         # payable.
         amount=-abs(source.amount),
         currency=source.currency,
-        movement_type="adjustment",
-        source_type=ContentType.objects.get_for_model(source.__class__),
-        source_id=source.pk,
         description=description[:300],
-        created_by=member,
     )
+    # An edit that keeps the same account changes the row in place
+    # (unpost_* with keep_account_movement): on an inter-company account
+    # the other book's payment stands on its mirror and keeps its number.
+    movement = CurrentAccountMovement.objects.filter(
+        source_type=content_type, source_id=source.pk).first()
+    if movement is not None and movement.current_account_id == source.paid_by_current_account_id:
+        for field, value in terms.items():
+            setattr(movement, field, value)
+        # Derived again from the new amount and rate on save.
+        movement.amount_base = Decimal("0.00")
+        movement.save()
+        return movement
+    if movement is not None:
+        movement.delete()
+    return CurrentAccountMovement.objects.create(
+        movement_type="adjustment", source_type=content_type, source_id=source.pk,
+        created_by=member, **terms,
+    )
+
+
+def _drop_paid_by_account(source):
+    """The current account movement an equity row somebody else paid left
+    behind — when an edit moved it to a cash account."""
+    CurrentAccountMovement.objects.filter(
+        source_type=ContentType.objects.get_for_model(source.__class__), source_id=source.pk,
+    ).delete()
 
 
 def post_expense(book, expense, member=None):
@@ -995,6 +1018,7 @@ def post_expense(book, expense, member=None):
     about one entry at a time.
     """
     if expense.cash_account_id:
+        _drop_paid_by_account(expense)
         return handle_equity_transaction(
             book, expense.amount, expense.currency,
             expense, expense.pk, expense.cash_account,
@@ -1002,12 +1026,13 @@ def post_expense(book, expense, member=None):
     return handle_expense_on_account(book, expense, member)
 
 
-def unpost_expense(expense):
+def unpost_expense(expense, keep_account_movement=False):
     """Undo what post_expense did, reading the funding off the row given.
 
     Call it with the expense AS STORED, not as edited: it is the old cash
     account that has to be given the money back, and the old movement that
-    has to go.
+    has to go. An edit keeps the movement (keep_account_movement) for
+    post_expense to change in place or drop.
     """
     content_type = ContentType.objects.get_for_model(EquityExpense)
     if expense.cash_account_id:
@@ -1016,7 +1041,7 @@ def unpost_expense(expense):
         # balance. Giving money back cannot go negative, so nothing here
         # needs the validation CashAccount.save() would run.
         _reverse_cash_rows(expense)
-    else:
+    elif not keep_account_movement:
         # post_delete recomputes the account's balance — see
         # signals_accounts.recompute_after_delete.
         CurrentAccountMovement.objects.filter(
@@ -1316,10 +1341,13 @@ def post_cash_inflow(book, obj):
     )
 
 
-def unpost_cash_outflow(obj):
+def unpost_cash_outflow(obj, keep_account_movement=False):
     """Undo what post_cash_outflow did for a dividend: give the cash back,
-    or take back the movement on whoever paid it."""
+    or take back the movement on whoever paid it — kept on an edit, for
+    post_cash_outflow to change in place or drop."""
     if obj.paid_by_current_account_id:
+        if keep_account_movement:
+            return
         # post_delete recomputes the account's balance and drops the
         # journal entry — see signals_accounts.recompute_after_delete.
         CurrentAccountMovement.objects.filter(
@@ -1343,6 +1371,7 @@ def post_cash_outflow(book, obj, member=None):
         return
     obj.currency = obj.cash_account.currency
     obj.save()
+    _drop_paid_by_account(obj)
     try:
         handle_equity_transaction(
             book, obj.amount, obj.currency, obj, obj.pk, obj.cash_account,
@@ -1535,6 +1564,7 @@ class CashSourceEdit(CashSourcePage, generic.edit.UpdateView):
                 # Read from the database, not self.object: form validation
                 # has already written the edited values onto the instance.
                 stored = self.model.objects.get(pk=self.object.pk)
+                self.editing = True
                 self.unpost_entry(stored)
                 self.object = form.save(commit=False)
                 # The book comes from the URL, whatever the hidden field said.
@@ -1847,7 +1877,8 @@ class DividendSource:
     delete_confirm = _l("Delete this dividend? The cash it paid out goes back into the account.")
 
     def unpost_entry(self, obj):
-        unpost_cash_outflow(obj)
+        # An edit changes the row on the paying account in place.
+        unpost_cash_outflow(obj, keep_account_movement=getattr(self, "editing", False))
 
     def post_entry(self, book, obj):
         post_cash_outflow(book, obj, getattr(self.request.user, "member", None))
@@ -2323,7 +2354,7 @@ class EditEquityExpense(EquityExpensePage, generic.edit.UpdateView):
                 # this has to be read first, and from the database rather
                 # than from the instance being edited.
                 stored = EquityExpense.objects.get(pk=self.object.pk)
-                unpost_expense(stored)
+                unpost_expense(stored, keep_account_movement=True)
 
                 self.object = form.save(commit=False)
                 self.object.currency = form.cleaned_data.get("currency")

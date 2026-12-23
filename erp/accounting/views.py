@@ -434,6 +434,29 @@ class SetBookCurrencies(generic.View):
 
 
 @method_decorator(login_required, name="dispatch")
+class SetBookCountry(generic.View):
+    """Save where a book's business is (BookCountryForm). Changed by
+    whoever manages the book, as its currencies are."""
+
+    def post(self, request, pk):
+        from erp.ownership import is_admin
+        from .forms import BookCountryForm
+
+        book = get_object_or_404(Book, pk=pk)
+        if not is_admin(request.user):
+            messages.error(request, _g("Only someone who manages this book can change its country."))
+            return redirect("accounting:book_detail", pk=book.pk)
+        form = BookCountryForm(request.POST, instance=book)
+        if form.is_valid():
+            form.save()
+            messages.success(request, _g("Country saved."))
+        else:
+            messages.error(request, _g("The country could not be saved: %(error)s")
+                           % {"error": "; ".join(e for errs in form.errors.values() for e in errs)})
+        return redirect("accounting:book_detail", pk=book.pk)
+
+
+@method_decorator(login_required, name="dispatch")
 class SetMyWorkingBook(generic.detail.SingleObjectMixin, generic.View):
     """Make this the book the logged-in member's work is booked into.
 
@@ -572,6 +595,10 @@ class BookDetail(generic.DetailView):
             for field in currencies_form.fields.values():
                 field.disabled = True
         context["currencies_form"] = currencies_form
+        from .forms import BookCountryForm
+        country_form = BookCountryForm(instance=self.object)
+        country_form.fields["country"].widget.attrs["class"] = "form-input"
+        context["country_form"] = country_form
         context["cash_accounts"] = (
             CashAccount.objects.filter(book=book)
             .select_related("currency")

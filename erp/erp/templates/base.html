@@ -608,7 +608,7 @@
 
   <script src="{% static 'erp/js/text_fold.js' %}"></script>
   <script src="{% static 'erp/js/command_palette.js' %}"></script>
-  <script>window.NEJUM_FLAGS_URL = "{% get_static_prefix %}erp/flags/"; window.NEJUM_CITIES_URL = "{% get_static_prefix %}erp/cities/"; window.NEJUM_STATES_URL = "{% static 'erp/states.json' %}";</script>
+  <script>window.NEJUM_FLAGS_URL = "{% get_static_prefix %}erp/flags/"; window.NEJUM_CITIES_URL = "{% get_static_prefix %}erp/cities/"; window.NEJUM_STATES_URL = "{% static 'erp/states.json' %}"; window.NEJUM_BOOK_COUNTRY = "{{ current_book.country|default:''|escapejs }}";</script>
   <script src="{% static 'erp/vendor/libphonenumber-min.js' %}"></script>
   <script src="{% static 'erp/js/country_phone.js' %}"></script>
   <script src="{% static 'erp/js/submit_shortcut.js' %}"></script>

@@ -73,3 +73,5 @@
 .cp-address-row > .cp-postal-group { flex: 0.8 1 100px; }
 /* A form group's own display rule must not undo `hidden`. */
 [data-state-group][hidden] { display: none !important; }
+/* A phone number with no country yet: a globe where the flag goes. */
+.cp-globe { width: 20px; font-size: 15px; color: #94a3b8; text-align: center; }

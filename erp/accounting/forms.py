@@ -32,6 +32,11 @@ class BookForm(forms.ModelForm):
         self.fields["trading_currency"] = forms.ModelChoiceField(
             queryset=CurrencyCategory.objects.order_by("code"), required=False,
             label=_("Trading currency"), help_text=TRADING_CURRENCY_HELP)
+        if "country" in self.fields:
+            self.fields["country"].widget.attrs["data-country-picker"] = ""
+
+    def clean_country(self):
+        return clean_country_code(self.cleaned_data.get("country"))
 
     def save(self, commit=True):
         book = super().save(commit=commit)
@@ -122,6 +127,32 @@ class BookBrandNameForm(forms.ModelForm):
     class Meta:
         model = Book
         fields = ["brand_name"]
+
+
+def clean_country_code(value):
+    """An ISO country code as the country picker sends it ("tr" → "TR");
+    blank stays blank."""
+    import pycountry
+    code = (value or "").strip().upper()
+    if code and pycountry.countries.get(alpha_2=code) is None:
+        raise forms.ValidationError(_("Pick a country from the list."))
+    return code
+
+
+class BookCountryForm(forms.ModelForm):
+    """Where the book's business is, as its page edits it. Its own form
+    for the reason BookBrandNameForm is: a ModelForm blanks what the POST
+    leaves out."""
+
+    class Meta:
+        model = Book
+        fields = ["country"]
+        labels = {"country": _("Country")}
+        help_texts = {"country": _("Where this business is. A phone number typed in this book starts on this country's calling code, unless the record has a country of its own.")}
+        widgets = {"country": forms.TextInput(attrs={"data-country-picker": ""})}
+
+    def clean_country(self):
+        return clean_country_code(self.cleaned_data.get("country"))
 
 
 class CashAccountForm(forms.ModelForm):

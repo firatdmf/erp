@@ -152,6 +152,14 @@ class Book(models.Model):
         help_text="Name printed on invoices, packing lists and order "
                   "emails. Blank → the brand default.",
     )
+    # Where this business is, as an ISO 3166-1 alpha-2 code ("TR"). A
+    # phone number typed in this book with no country of its own starts
+    # on this one's calling code. Blank: none.
+    country = models.CharField(
+        max_length=2, blank=True, default="",
+        help_text="Where this business is. A new phone number starts on "
+                  "its calling code.",
+    )
     # Number of shares available. Will be used to calculate stake of each owner based on their shares
     total_shares = models.PositiveIntegerField(default=10000000)
 

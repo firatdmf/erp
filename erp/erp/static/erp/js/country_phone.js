@@ -560,12 +560,15 @@
   }
 
   // The country a new number starts with: the form's own country, else
-  // Türkiye, where the business is.
+  // the country of the book the page is in (window.NEJUM_BOOK_COUNTRY),
+  // else none: the box waits for a code typed with "+" or picked.
   function formCountry(input) {
     var form = input.closest('form');
     var field = form && form.querySelector('input[name="country"]');
     var code = field && toCode(field.value);
-    return dialable(code) ? code : 'TR';
+    if (dialable(code)) return code;
+    var book = (window.NEJUM_BOOK_COUNTRY || '').toUpperCase();
+    return dialable(book) ? book : '';
   }
 
   function mountPhone(input) {
@@ -596,7 +599,11 @@
     btn.type = 'button';
     btn.className = 'cp-phone-country';
     btn.setAttribute('aria-haspopup', 'listbox');
-    var flag = flagImg(dial);
+    var flag = flagImg(dial || 'XX');
+    // In place of the flag while the number has no country.
+    var globe = document.createElement('i');
+    globe.className = 'fas fa-globe cp-globe';
+    btn.appendChild(globe);
     var chev = document.createElement('i');
     chev.className = 'fas fa-chevron-down cp-chev';
     btn.appendChild(flag);
@@ -622,13 +629,16 @@
     var typed = { text: '', at: 0 };
 
     function formatted() {
-      return digits ? new L.AsYouType(dial).input(digits) : '';
+      if (!digits) return '';
+      return dial ? new L.AsYouType(dial).input(digits) : digits;
     }
 
     function shown() {
-      flag.src = flagUrl(dial);
+      if (dial) flag.src = flagUrl(dial);
+      flag.style.display = dial ? '' : 'none';
       flag.style.visibility = '';
-      codeEl.textContent = unread ? '' : '+' + L.getCountryCallingCode(dial);
+      globe.style.display = dial ? 'none' : '';
+      codeEl.textContent = unread || !dial ? '' : '+' + L.getCountryCallingCode(dial);
       number.value = unread ? original : formatted();
     }
 
@@ -636,9 +646,12 @@
       touched = true;
       unread = false;
       var value = '';
-      if (digits) {
+      if (digits && dial) {
         var p = L.parsePhoneNumberFromString(digits, dial);
         value = (p && p.number) || ('+' + L.getCountryCallingCode(dial) + digits);
+      } else if (digits) {
+        // No country to read it by: kept as typed, as an unread number is.
+        value = digits;
       }
       input.value = value;
       input.dispatchEvent(new Event('change', { bubbles: true }));

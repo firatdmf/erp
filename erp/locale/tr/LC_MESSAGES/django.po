@@ -18199,3 +18199,28 @@ msgstr "Göster"
 #: operating/templates/operating/order_list.html
 msgid "Show every account"
 msgstr "Tüm hesapları göster"
+
+#: accounting/forms.py
+msgid "Pick a country from the list."
+msgstr "Listeden bir ülke seçin."
+
+#: accounting/forms.py
+msgid "Where this business is. A phone number typed in this book starts on this country's calling code, unless the record has a country of its own."
+msgstr "Bu işletmenin bulunduğu ülke. Bu defterde girilen bir telefon numarası, kaydın kendi ülkesi yoksa bu ülkenin alan koduyla başlar."
+
+#: accounting/templates/accounting/book_detail.html
+msgid "Save country"
+msgstr "Ülkeyi kaydet"
+
+#: accounting/views.py
+msgid "Only someone who manages this book can change its country."
+msgstr "Bu defterin ülkesini yalnızca defteri yöneten biri değiştirebilir."
+
+#: accounting/views.py
+msgid "Country saved."
+msgstr "Ülke kaydedildi."
+
+#: accounting/views.py
+#, python-format
+msgid "The country could not be saved: %(error)s"
+msgstr "Ülke kaydedilemedi: %(error)s"

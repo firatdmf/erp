@@ -2104,7 +2104,8 @@
       };
       container.appendChild(add);
 
-      // A record with none starts with one empty row to type into.
+      // A record with none starts with one empty row to type into; the
+      // list never has fewer than one.
       const values = (existingData && existingData.length) ? existingData : [''];
       values.forEach(value => addDynamicField(containerId, hiddenFieldId, type, value));
     }
@@ -2137,14 +2138,24 @@
 
       // Rows go above the add button.
       container.insertBefore(fieldWrapper, container.querySelector('.dynamic-field-add'));
+      syncRemoveButtons(container);
       updateHiddenField(containerId, hiddenFieldId);
       return fieldWrapper;
     }
 
     function removeDynamicField(button, containerId, hiddenFieldId) {
       const wrapper = button.closest('.dynamic-field-wrapper');
+      const container = wrapper.parentNode;
       wrapper.remove();
+      syncRemoveButtons(container);
       updateHiddenField(containerId, hiddenFieldId);
+    }
+
+    // The list always keeps one row: its minus hides while it is the only
+    // one (keeping its place, so the box does not change width).
+    function syncRemoveButtons(container) {
+      const buttons = container.querySelectorAll('.btn-remove-field');
+      buttons.forEach(b => { b.style.visibility = buttons.length > 1 ? '' : 'hidden'; });
     }
 
     function updateHiddenField(containerId, hiddenFieldId) {

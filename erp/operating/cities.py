@@ -79,9 +79,10 @@ def place_text(city, country):
     return ", ".join(part for part in parts if part)
 
 
-def address_lines(record):
+def address_lines(record, with_country=True):
     """A CRM record's postal address as the lines it is written in:
-    line 1, line 2, the town line, the country. The town line reads
+    line 1, line 2, the town line, the country (left off with
+    with_country=False, for a page that prints the country itself). The town line reads
     "Irvine, CA 92614" where addresses carry a state, "45879 Gelsenkirchen"
     elsewhere. Empty parts drop out; no address at all is []."""
     from operating.countries import country_name
@@ -95,5 +96,7 @@ def address_lines(record):
         town = ", ".join(p for p in (city, " ".join(p for p in (state.upper(), postal) if p)) if p)
     else:
         town = " ".join(p for p in (postal, city) if p)
-    lines = [get("address"), get("address_line2"), town, country_name(country)]
+    lines = [get("address"), get("address_line2"), town]
+    if with_country:
+        lines.append(country_name(country))
     return [line for line in lines if line]

@@ -113,8 +113,10 @@
       <div class="card">
         <div class="name">{{ invoice.current_account.name }}</div>
         <div class="role">{{ invoice.current_account.get_type_display }}</div>
-        {% if invoice.current_account.phone %}<div class="line"><b>{% trans "Phone" %}:</b> {{ invoice.current_account.phone }}</div>{% endif %}
-        {% if invoice.current_account.email %}<div class="line"><b>{% trans "E-mail" %}:</b> {{ invoice.current_account.email }}</div>{% endif %}
+        {% with record=invoice.current_account.crm_link %}
+        {% if record.phone %}<div class="line"><b>{% trans "Phone" %}:</b> {{ record.phone.0 }}</div>{% endif %}
+        {% if record.email %}<div class="line"><b>{% trans "E-mail" %}:</b> {{ record.email.0 }}</div>{% endif %}
+        {% endwith %}
         {% if invoice.current_account.tax_number %}<div class="line"><b>{% trans "Tax no" %}:</b> {{ invoice.current_account.tax_number }}</div>{% endif %}
       </div>
     </td>

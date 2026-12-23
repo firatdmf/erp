@@ -693,32 +693,6 @@
         </div>
       </div>
 
-      <!-- Contact -->
-      <div class="cd-card">
-        <div class="cd-sect">
-          <div class="cd-sect-h">
-            <span class="ico"><i data-lucide="contact"></i></span>
-            <h3>{% trans "Contact" %}</h3>
-          </div>
-          <div class="cd-info">
-            <div class="row" style="grid-column: 1/-1;">
-              <div class="lbl">{% trans "Email" %}</div>
-              <div class="val {% if not current_account.email %}muted{% endif %}">{% if current_account.email %}<a href="mailto:{{ current_account.email }}">{{ current_account.email }}</a>{% else %}—{% endif %}</div>
-            </div>
-            <div class="row" style="grid-column: 1/-1;">
-              <div class="lbl">{% trans "Phone" %}</div>
-              <div class="val {% if not current_account.phone %}muted{% endif %}">{{ current_account.phone|default:"—" }}</div>
-            </div>
-            {% if current_account.billing_address or current_account.billing_city %}
-            <div class="row" style="grid-column: 1/-1;">
-              <div class="lbl">{% trans "Billing Address" %}</div>
-              <div class="val" style="white-space: pre-wrap;">{{ current_account.billing_address|default:"" }}{% if current_account.billing_city %}{% if current_account.billing_address %}<br>{% endif %}{{ current_account.billing_city }}{% endif %}{% if current_account.billing_country %}, {{ current_account.billing_country }}{% endif %}</div>
-            </div>
-            {% endif %}
-          </div>
-        </div>
-      </div>
-
       <!-- CRM link -->
       {% comment %}
         Always drawn, linked or not. This card used to render only when

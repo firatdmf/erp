@@ -511,11 +511,6 @@ class CurrentAccountCreate(View):
         current_account.tax_office = request.POST.get("tax_office", "")
         current_account.tax_number = request.POST.get("tax_number", "")
         current_account.identity_number = request.POST.get("identity_number", "")
-        current_account.billing_address = address
-        current_account.billing_city = request.POST.get("billing_city", "")
-        current_account.billing_country = country
-        current_account.email = email
-        current_account.phone = phone
         current_account.notes = request.POST.get("notes", "")
         opening_balance = Decimal(request.POST.get("opening_balance") or "0")
         current_account.opening_balance = opening_balance
@@ -578,11 +573,6 @@ class CurrentAccountEdit(View):
         current_account.tax_office = request.POST.get("tax_office", "")
         current_account.tax_number = request.POST.get("tax_number", "")
         current_account.identity_number = request.POST.get("identity_number", "")
-        current_account.billing_address = request.POST.get("billing_address", "")
-        current_account.billing_city = request.POST.get("billing_city", "")
-        current_account.billing_country = request.POST.get("billing_country", "")
-        current_account.email = request.POST.get("email", "")
-        current_account.phone = request.POST.get("phone", "")
         current_account.notes = request.POST.get("notes", "")
         current_account.is_active = request.POST.get("is_active") == "on"
 
@@ -847,12 +837,9 @@ class CurrentAccountCrmLink(View):
         return redirect("accounts:detail", pk=current_account.pk)
 
     def _create(self, request, current_account, kind):
-        """Mint the CRM record this account has been standing in for.
-
-        Seeded from the account's own fields — the name, address and
-        phone on an imported account are the only record of that customer
-        anyone has, and retyping them into a CRM form is how they get
-        retyped differently.
+        """Mint the CRM record this account has been standing in for, under
+        the account's name. Its address and how to reach it are filled in
+        on the record: the CRM is where they are kept.
 
         Returns the object, or None after reporting why not.
         """
@@ -863,32 +850,22 @@ class CurrentAccountCrmLink(View):
             messages.error(request, _g("Name is required."))
             return None
 
-        email = (current_account.email or "").strip()
-        phone = (current_account.phone or "").strip()
-        address = (current_account.billing_address or "").strip()
-        country = (current_account.billing_country or "").strip()
-
         if kind == "company":
             # Company.name is unique, and CurrentAccountCreate refuses a duplicate
             # rather than quietly reusing the existing row. Same here:
             # attaching to someone else's company because the names match
             # is a judgement only the reader can make, and the search box
             # above this button is how they make it.
-            if Company(directory=current_account.book.directory, name=name,
-                       country=country).name_is_taken():
+            if Company(directory=current_account.book.directory, name=name).name_is_taken():
                 messages.error(
                     request,
                     _g("A company named %(name)s already exists — search for it "
                        "above and link to it instead.") % {"name": name},
                 )
                 return None
-            obj = Company(name=name, email=[email] if email else [],
-                          phone=[phone] if phone else [],
-                          address=address, country=country)
+            obj = Company(name=name)
         else:
-            obj = Contact(name=name, email=[email] if email else [],
-                          phone=[phone] if phone else [],
-                          address=address, country=country)
+            obj = Contact(name=name)
         # Filed with the account it is made for, in that book's directory.
         obj.directory = current_account.book.directory
 

@@ -298,6 +298,10 @@
       </div>
     </div>
 
+    {% comment %}Only on a new account, where these go onto the CRM record
+    made with it. An existing account's address and how to reach it are
+    kept on its CRM record.{% endcomment %}
+    {% if not current_account %}
     <div class="cf-card">
       <div class="cf-section">
         <div class="cf-section-h">
@@ -308,33 +312,30 @@
         <div class="cf-row">
           <div class="cf-f">
             <label>{% trans "Email" %}</label>
-            <input type="email" name="email" value="{{ current_account.email|default:'' }}" placeholder="contact@example.com">
+            <input type="email" name="email" placeholder="contact@example.com">
           </div>
           <div class="cf-f">
             <label>{% trans "Phone" %}</label>
-            <input type="text" name="phone" maxlength="30" value="{{ current_account.phone|default:'' }}" placeholder="+90 555 555 5555">
+            <input type="text" name="phone" maxlength="30" placeholder="+90 555 555 5555">
           </div>
         </div>
 
         <div class="cf-row wide" style="margin-top: 14px;">
           <div class="cf-f">
             <label>{% trans "Billing Address" %}</label>
-            <textarea name="billing_address" placeholder="{% trans 'Street, building, district…' %}">{{ current_account.billing_address|default:'' }}</textarea>
+            <textarea name="billing_address" placeholder="{% trans 'Street, building, district…' %}"></textarea>
           </div>
         </div>
 
         <div class="cf-row" style="margin-top: 14px;">
           <div class="cf-f">
-            <label>{% trans "City" %}</label>
-            <input type="text" name="billing_city" maxlength="100" value="{{ current_account.billing_city|default:'' }}">
-          </div>
-          <div class="cf-f">
             <label>{% trans "Country" %}</label>
-            <input type="text" name="billing_country" maxlength="50" value="{{ current_account.billing_country|default:'' }}">
+            <input type="text" name="billing_country" maxlength="50">
           </div>
         </div>
       </div>
     </div>
+    {% endif %}
 
     <div class="cf-card">
       <div class="cf-section">

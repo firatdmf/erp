@@ -305,10 +305,10 @@ class CurrentAccount(models.Model):
     @property
     def country(self):
         """The country code lists show under this account's name: its CRM
-        record's, else the billing one. Load contact and company with
-        select_related, or each row costs a query."""
+        record's. Load contact and company with select_related, or each
+        row costs a query."""
         link = self.crm_link
-        return (link.country if link else "") or self.billing_country
+        return link.country if link else ""
 
     @property
     def city(self):

@@ -109,18 +109,18 @@ class CrmLinkPicker(TestCase):
         self.assertIsNone(self.current_account.company_id)
 
     # ── creating ──────────────────────────────────────────────────────
-    def test_creating_carries_what_the_account_already_knows(self):
-        """On an imported account the name, address and phone are the only
-        record of that customer anyone has. Retyping them into a CRM form
-        is how they come out different."""
+    def test_creating_names_the_record_and_nothing_more(self):
+        """The record is made under the account's name. Its address and how
+        to reach it are kept on the record, so the account's old copies of
+        them are not carried over."""
         self._link(action="create", kind="company", name=self.current_account.name)
         self.current_account.refresh_from_db()
         company = self.current_account.company
         self.assertIsNotNone(company)
         self.assertEqual(company.name, "GÜRHAN ROMANYA")
-        self.assertEqual(company.email, ["gurhan@example.com"])
-        self.assertEqual(company.phone, ["5551234567"])
-        self.assertEqual(company.country, "Romania")
+        self.assertEqual(company.email, [])
+        self.assertEqual(company.phone, [])
+        self.assertEqual(company.country, "")
 
     def test_creating_a_contact_but_never_a_supplier_record(self):
         self._link(action="create", kind="contact", name="Gürhan")
@@ -133,11 +133,11 @@ class CrmLinkPicker(TestCase):
         self.assertEqual(self.current_account.contact.name, "Gürhan")
 
     def test_a_duplicate_company_name_is_refused_not_silently_reused(self):
-        """A company's name is unique in its city and country (the account
-        here bills to Romania). Attaching to someone else's company because
+        """A company's name is unique in its city and country (the new
+        record has neither yet). Attaching to someone else's company because
         the names match is a judgement only the reader can make, and the
         search box above the button is how they make it."""
-        Company.objects.create(name="GÜRHAN ROMANYA", country="Romania")
+        Company.objects.create(name="GÜRHAN ROMANYA")
         self._link(action="create", kind="company", name="GÜRHAN ROMANYA")
         self.current_account.refresh_from_db()
         self.assertIsNone(self.current_account.company_id)

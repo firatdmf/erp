@@ -126,13 +126,19 @@ def _issuer(book):
 
 
 def _account_party(acc):
+    """The account's party, its address and how to reach it read from the
+    CRM record it stands for: that is where they are kept up to date. An
+    account with no record prints its name and tax details only."""
+    from operating.cities import address_lines
+    record = acc.crm_link
+    first = lambda values: (values or [""])[0]
     return Party(
         name=acc.name or "",
-        address=acc.billing_address or "",
-        city=acc.billing_city or "",
-        country=acc.billing_country or "",
-        phone=acc.phone or "",
-        email=acc.email or "",
+        # Street lines and the town line; the country prints on its own.
+        address="\n".join(address_lines(record, with_country=False)) if record else "",
+        country=(record.country or "") if record else "",
+        phone=first(record.phone) if record else "",
+        email=first(record.email) if record else "",
         tax_office=acc.tax_office or "",
         tax_number=acc.tax_number or "",
         account_id=acc.pk,

@@ -38,7 +38,7 @@ class CountryUnderNameTests(TestCase):
         self.assertIn('data-name="Heda Geriyeva"', html)
         self.assertIn('<span class="rec-label">Heda Textiles</span>', html)
 
-    def test_account_country_is_its_crm_records_else_the_billing_one(self):
+    def test_account_country_is_its_crm_records_only(self):
         book = Book.objects.create(name="Laleli Fabric")
         usd = CurrencyCategory.objects.create(code="USD", name="US Dollar", symbol="$")
         linked = CurrentAccount.objects.create(
@@ -49,7 +49,8 @@ class CountryUnderNameTests(TestCase):
             book=book, code="91070", name="Heda", type="customer",
             default_currency=usd, billing_country="TR")
         self.assertEqual(linked.country, "KZ")
-        self.assertEqual(unlinked.country, "TR")
+        # The account's own billing copy is not read: the CRM keeps it.
+        self.assertEqual(unlinked.country, "")
 
     def test_transfer_picker_options_carry_the_line_escaped_once(self):
         book = Book.objects.create(name="Laleli Fabric")

@@ -236,7 +236,11 @@ class CompletionProposalTest(PartialShipmentBase):
     def test_the_proposer_sees_withdraw_and_the_admins_are_told(self):
         self._propose()
         self.client.force_login(self.rep)
-        self.assertContains(self.client.get(self.detail), "Withdraw to correct")
+        r = self.client.get(self.detail)
+        self.assertContains(r, "Withdraw to correct")
+        # In the status card's buttons, posting its own form outside the status form.
+        self.assertContains(r, 'form="od-withdraw-form"')
+        self.assertContains(r, 'id="od-withdraw-form"')
         self.client.force_login(self.manager)
         self.assertNotContains(self.client.get(self.detail), "Withdraw to correct")
         self._withdraw(self.rep)

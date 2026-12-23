@@ -1240,16 +1240,6 @@
         <div>{% trans "Approving completes the order: stock is deducted, the sale is posted and the customer is told. The order can't be changed until it is decided." %}</div>
       </div>
     </div>
-    {% if completion_proposal.proposed_by_id == request.user.id %}
-    {% comment %}Whoever sent it takes it back to correct the order, then sends it again.{% endcomment %}
-    <form method="post" action="{% url 'operating:order_completion_proposal_withdraw' completion_proposal.pk %}" class="od-approval-form">
-      {% csrf_token %}
-      <button type="submit" class="ord-btn ghost"
-              onclick="return confirm('{% filter escapejs %}{% trans "Withdraw it? The order opens again, so you can correct it and send it again." %}{% endfilter %}');">
-        <i class="fa fa-rotate-left"></i> {% trans "Withdraw to correct" %}
-      </button>
-    </form>
-    {% endif %}
     {% if can_decide_cancel and sees_order_money %}
     <form method="post" action="{% url 'operating:order_completion_proposal_decide' completion_proposal.pk %}" class="od-approval-form">
       {% csrf_token %}
@@ -1378,6 +1368,10 @@
           <span class="od-card-sub">{% trans "Pick the stage and add shipping info — saved inline." %}</span>
         </div>
 
+        {% if completion_proposal and completion_proposal.proposed_by_id == request.user.id %}
+        {% comment %}The Withdraw button sits in the status form's buttons below; forms can't nest, so it posts this one (form="od-withdraw-form").{% endcomment %}
+        <form method="post" id="od-withdraw-form" action="{% url 'operating:order_completion_proposal_withdraw' completion_proposal.pk %}" hidden>{% csrf_token %}</form>
+        {% endif %}
         {% comment %}A sales rep's Complete order goes to a book admin for approval (operating.completion_proposal).{% endcomment %}
         <form method="post" action="{% if proposes_completion %}{% url 'operating:order_propose_completion' order.pk %}{% else %}{% url 'operating:order_detail' order.pk %}{% endif %}" id="od-status-form" enctype="multipart/form-data">
           {% csrf_token %}
@@ -1531,6 +1525,13 @@
                 {% if completion_proposal %}
                 {% comment %}Proposed: a book admin approves it from the box at the top.{% endcomment %}
                 <span class="ord-btn ghost" style="cursor:default;"><i class="fa fa-hourglass-half"></i> {% trans "Waiting for approval" %}</span>
+                {% if completion_proposal.proposed_by_id == request.user.id %}
+                {% comment %}Whoever sent it takes it back to correct the order, then sends it again.{% endcomment %}
+                <button type="submit" form="od-withdraw-form" class="ord-btn ghost"
+                        onclick="return confirm('{% filter escapejs %}{% trans "Withdraw it? The order opens again, so you can correct it and send it again." %}{% endfilter %}');">
+                  <i class="fa fa-rotate-left"></i> {% trans "Withdraw to correct" %}
+                </button>
+                {% endif %}
                 {% elif not cancel_request %}
                 {% if not order.is_retail_order and not needs_all_books %}
                 {% comment %}Some packages go now, the rest moves to a follow-up order (operating.partial_shipment). A sales rep proposes it.{% endcomment %}

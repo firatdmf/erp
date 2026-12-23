@@ -490,7 +490,7 @@ def _stock_by_warehouse(items):
 
 
 def _quote_page_context(request, pk):
-    from accounting.services_accounts import brand_name_for
+    from accounting.services_accounts import brand_name_for, house_address_lines
     quote = get_object_or_404(
         _quotes_for(request).select_related("contact", "company", "currency", "book", "order"),
         pk=pk)
@@ -532,6 +532,7 @@ def _quote_page_context(request, pk):
         "symbol": (quote.currency.symbol if quote.currency and quote.currency.symbol else
                    (quote.currency.code + " " if quote.currency else "$")),
         "brand_line": brand_name_for(quote.book),
+        "house_address": house_address_lines(quote.book),
         "blockers": quote.conversion_blockers(),
     }
 
@@ -602,7 +603,7 @@ def _shared_context(quote, language="en"):
     them (/marketing/catalog-wording/); one nobody has worded reads as
     stored."""
     from django.utils import timezone
-    from accounting.services_accounts import brand_name_for
+    from accounting.services_accounts import brand_name_for, house_address_lines
     from erp.nejum_credit import brand_color
     items = list(quote.items.select_related("product", "product_variant")
                  .prefetch_related("product__files",
@@ -654,6 +655,7 @@ def _shared_context(quote, language="en"):
         "symbol": (quote.currency.symbol if quote.currency and quote.currency.symbol else
                    (quote.currency.code + " " if quote.currency else "$")),
         "brand_line": brand_name_for(quote.book),
+        "house_address": house_address_lines(quote.book),
         "brand_color": brand_color(),
         "prices_expired": (quote.valid_until is not None
                            and quote.valid_until < timezone.localdate()),

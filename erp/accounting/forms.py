@@ -139,20 +139,21 @@ def clean_country_code(value):
     return code
 
 
-class BookCountryForm(forms.ModelForm):
-    """Where the book's business is, as its page edits it. Its own form
-    for the reason BookBrandNameForm is: a ModelForm blanks what the POST
-    leaves out."""
+class BookAddressForm(forms.ModelForm):
+    """Where the book's business is, as its page edits it: its country
+    (which a new phone number typed in the book starts on) and its postal
+    address (which its documents print). Its own form for the reason
+    BookBrandNameForm is: a ModelForm blanks what the POST leaves out."""
 
     class Meta:
         model = Book
-        fields = ["country"]
-        labels = {"country": _("Country")}
-        help_texts = {"country": _("Where this business is. A phone number typed in this book starts on this country's calling code, unless the record has a country of its own.")}
-        widgets = {"country": forms.TextInput(attrs={"data-country-picker": ""})}
+        fields = ["country", "address", "address_line2", "city", "state", "postal_code"]
 
     def clean_country(self):
         return clean_country_code(self.cleaned_data.get("country"))
+
+    def clean_state(self):
+        return (self.cleaned_data.get("state") or "").strip().upper()
 
 
 class CashAccountForm(forms.ModelForm):

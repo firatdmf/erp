@@ -160,6 +160,14 @@ class Book(models.Model):
         help_text="Where this business is. A new phone number starts on "
                   "its calling code.",
     )
+    # The business's postal address, as a CRM record's (with `country`
+    # above): what the book's documents print under its name. A book with
+    # none prints the brand profile's (house_address_lines).
+    address = models.CharField(max_length=255, blank=True, default="")
+    address_line2 = models.CharField(max_length=255, blank=True, default="")
+    city = models.CharField(max_length=100, blank=True, default="")
+    state = models.CharField(max_length=10, blank=True, default="")
+    postal_code = models.CharField(max_length=20, blank=True, default="")
     # Number of shares available. Will be used to calculate stake of each owner based on their shares
     total_shares = models.PositiveIntegerField(default=10000000)
 

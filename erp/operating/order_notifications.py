@@ -550,7 +550,7 @@ def send_order_event_email(order, event, attach_pdf=True, extra_context=None):
         # it.subtotal() and crash on a NULL quantity.
         order_items, order_adjustments, order_subtotal, order_total = \
             _order_lines_and_total(order)
-        from accounting.services_accounts import brand_name_for
+        from accounting.services_accounts import brand_name_for, house_address_lines
         brand_name = brand_name_for()
         brand_email = brand("BRAND_EMAIL")
 
@@ -577,7 +577,8 @@ def send_order_event_email(order, event, attach_pdf=True, extra_context=None):
             "brand_name": brand_name,
             "BRAND_EMAIL": brand_email,
             "BRAND_PHONE": brand("BRAND_PHONE"),
-            "BRAND_ADDRESS": brand("BRAND_ADDRESS"),
+            # The address of the business the email signs as (brand_name).
+            "BRAND_ADDRESS": ", ".join(house_address_lines()),
             # Rendered without a request, so the context processor that
             # carries these to every page does not run here.
             "NEJUM_CREDIT": credit_text(),

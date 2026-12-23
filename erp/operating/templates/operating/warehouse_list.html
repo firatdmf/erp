@@ -546,7 +546,7 @@
       {% with name_first=w.name|first|upper %}
       <div class="ord-row" id="warehouse-row-{{ w.id }}"
            data-href="{% url 'operating:warehouse_detail' w.pk %}"
-           data-search="{{ w.name|lower }} {{ w.location|default:''|lower }} #{{ w.id }}"
+           data-search="{{ w.name|lower }} {{ w.postal_lines|join:" "|lower }} #{{ w.id }}"
            onclick="if(!event.target.closest('.ord-actions')){window.location=this.dataset.href;}">
         {% if name_first == "A" or name_first == "F" or name_first == "K" or name_first == "P" or name_first == "U" or name_first == "Z" %}
           <div class="ord-avatar" style="background: #147F74;"><i class="fa fa-warehouse"></i><span class="letter">{{ name_first }}</span></div>
@@ -579,13 +579,15 @@
           {% endif %}
         </div>
 
-        <div class="ord-cell{% if not w.location %} muted{% endif %}">
-          {% if w.location %}
-            <i class="fa fa-map-marker-alt"></i>{{ w.location }}
+        {% with place=w.postal_lines|join:", " %}
+        <div class="ord-cell{% if not place %} muted{% endif %}">
+          {% if place %}
+            <i class="fa fa-map-marker-alt"></i>{{ place }}
           {% else %}
             {% trans "No location" %}
           {% endif %}
         </div>
+        {% endwith %}
 
         <div class="num ord-metric">
           {{ w.n_products|default:0 }}<span>{% trans "items" %}</span>

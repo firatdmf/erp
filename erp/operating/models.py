@@ -1791,6 +1791,15 @@ class Warehouse(models.Model):
     # know. Both blank falls back to the warehouse name (see shown_as).
     city = models.CharField(max_length=100, blank=True, default="")
     country = models.CharField(max_length=2, blank=True, default="")
+    # The rest of its postal address, as a CRM record's, with the city
+    # and country above: where goods bought for it are delivered (the
+    # purchase order prints it). Staff's only; the storefront is told the
+    # city and country alone. Replaces `location`, kept until its text has
+    # been moved into these.
+    address = models.CharField(max_length=255, blank=True, default="")
+    address_line2 = models.CharField(max_length=255, blank=True, default="")
+    state = models.CharField(max_length=10, blank=True, default="")
+    postal_code = models.CharField(max_length=20, blank=True, default="")
     # Whether the storefront offers this warehouse's stock — in the roll
     # picker and in the stock figures it shows. A shop abroad whose goods
     # can't be shipped to the site's buyers is switched off. Off for a new
@@ -1857,6 +1866,15 @@ class Warehouse(models.Model):
 
     def __str__(self):
         return self.name
+
+    def postal_lines(self):
+        """Its postal address, line by line, as documents print it. One
+        whose address has not been moved out of `location` yet prints
+        that."""
+        from .cities import address_lines
+        if not self.address and (self.location or "").strip():
+            return [self.location.strip()]
+        return address_lines(self)
 
     @property
     def shown_as(self):

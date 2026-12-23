@@ -290,7 +290,20 @@ class BrandHeader(TestCase):
         ).content.decode()
         header = re.search(r'<table class="hdr".*?</table>', printed, re.S)
         self.assertIsNotNone(header, "the print header is gone")
-        return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", header.group(0))).strip()
+        # The house's address prints between the name and the number; these
+        # tests are about the two of them (see the address's own test).
+        header = re.sub(r'<div class="house-addr">.*?</div>', " ", header.group(0), flags=re.S)
+        return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", header)).strip()
+
+    def test_the_house_address_prints_under_the_name(self):
+        from erp.models import BrandProfile
+        profile = BrandProfile.get()
+        profile.address = "Ergene 1. OSB Mah. D100 Cad. No 38\nErgene / Tekirdağ"
+        profile.save()
+        printed = self.client.get(reverse("operating:order_print", kwargs={"pk": self.order.pk}),
+                                  {"html": "1"}).content.decode()
+        self.assertIn('<div class="house-addr">Ergene 1. OSB Mah. D100 Cad. No 38<br>Ergene / Tekirdağ</div>',
+                      printed)
 
     def test_the_sheet_names_itself_under_the_brand(self):
         """The number under the brand, alone — the chip on the right says

@@ -19,6 +19,7 @@
     /* On one line, as in print/_document_styles.html: the right-hand cell
        shrinks to its number and date and the name takes the rest. */
     .hdr .brand { font-size: 14pt; font-weight: bold; line-height: 1.25; white-space: nowrap; letter-spacing: 0.04em; }
+    .hdr .house-addr { font-size: 8pt; line-height: 1.35; color: #64748b; margin: 0.6mm 0 1.6mm; }
     .hdr td + td { width: 1%; white-space: nowrap; padding-left: 8mm; }
     .hdr .doc-type { font-size: 9pt; letter-spacing: 1pt; color: #147F74; font-weight: bold; margin-top: 2pt; }
     .hdr .num { font-size: 20pt; font-weight: bold; text-align: right; }
@@ -89,6 +90,7 @@
   <tr>
     <td>
       <div class="brand">{{ brand_line }}</div>
+      {% if house_address %}<div class="house-addr">{% for line in house_address %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
       <div class="doc-type">
         {% if is_order %}{% trans "PURCHASE ORDER" %}{% else %}{% trans "GOODS RECEIPT" %}{% endif %}
         <span class="kind {% if is_order %}order{% else %}received{% endif %}">
@@ -125,7 +127,7 @@
       <div class="card">
         <div class="name">{{ warehouse.name|default:"—" }}</div>
         <div class="role">{% trans "Warehouse" %}</div>
-        {% if warehouse.location %}<div class="line">{{ warehouse.location }}</div>{% endif %}
+        {% for line in warehouse.postal_lines %}<div class="line">{{ line }}</div>{% endfor %}
         <div class="line"><b>{% trans "Payment term" %}:</b> {{ invoice.due_date|date:"d.m.Y" }}</div>
       </div>
     </td>

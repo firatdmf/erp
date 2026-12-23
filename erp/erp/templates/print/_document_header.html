@@ -10,13 +10,17 @@ chip naming the kind of document on the right.
                when the two differ
   brand_line, brand_color — from the view; the colour falls back to the
                stylesheet's
+  house_address — from the view: the lines of the address printed under
+               the name (accounting.services_accounts.house_address_lines,
+               for the same book the name is from)
   white_label — from the view: no name at all, for a sheet handed on
                under someone else's
 {% endcomment %}
 <table class="hdr" cellspacing="0" cellpadding="0">
   <tr>
     <td>
-      {% if not white_label %}<div class="brand"{% if brand_color %} style="color: {{ brand_color }};"{% endif %}>{{ brand_line|default:"Nejum ERP" }}</div>{% endif %}
+      {% if not white_label %}<div class="brand"{% if brand_color %} style="color: {{ brand_color }};"{% endif %}>{{ brand_line|default:"Nejum ERP" }}</div>
+      {% if house_address %}<div class="house-addr">{% for line in house_address %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}{% endif %}
       <div class="doc-type">{{ number }}</div>
     </td>
     <td class="meta">

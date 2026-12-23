@@ -114,12 +114,13 @@ def _s(name):
 
 def _issuer(book):
     """Who the document is from: the name the book signs with — the same
-    precedence Invoice.issuer_display_name uses."""
-    from accounting.services_accounts import brand_name_for
+    precedence Invoice.issuer_display_name uses — and the book's address
+    (the brand profile's when the book has none), a line each."""
+    from accounting.services_accounts import brand_name_for, house_address_lines
     name = brand_name_for(book)
     return Party(
         name=name,
-        address=_s("BRAND_ADDRESS"), phone=_s("BRAND_PHONE"), fax=_s("BRAND_FAX"),
+        address="\n".join(house_address_lines(book)), phone=_s("BRAND_PHONE"), fax=_s("BRAND_FAX"),
         email=_s("BRAND_EMAIL"), tax_office=_s("BRAND_TAX_OFFICE"),
         tax_number=_s("BRAND_TAX_NUMBER"),
     )

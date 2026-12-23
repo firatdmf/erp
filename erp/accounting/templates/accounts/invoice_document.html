@@ -423,7 +423,7 @@
     <div class="doc-issuer-row">
       <div class="doc-issuer">
         <div class="name">{{ iss.name|default:"Nejum ERP" }}</div>
-        {% if iss.address %}<div class="line">{{ iss.address }}</div>{% else %}<div class="line">—</div>{% endif %}
+        {% if iss.address %}<div class="line" style="white-space:pre-line;">{{ iss.address }}</div>{% else %}<div class="line">—</div>{% endif %}
         {% if iss.phone %}<div class="line">P: {{ iss.phone }}</div>{% endif %}
         {% if iss.fax %}<div class="line">F: {{ iss.fax }}</div>{% endif %}
         {% if iss.email %}<div class="line">M: {{ iss.email }}</div>{% endif %}

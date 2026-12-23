@@ -3990,7 +3990,7 @@ class OrderPrint(DetailView):
     context_object_name = "order"
 
     def get_context_data(self, **kwargs):
-        from accounting.services_accounts import brand_name_for
+        from accounting.services_accounts import brand_name_for, house_address_lines
         ctx = super().get_context_data(**kwargs)
         order = self.object
         # A split order prints whole from either half, for whoever may
@@ -4007,6 +4007,7 @@ class OrderPrint(DetailView):
         # template so the printed order, its Excel and the invoice
         # raised from it all go through one rule.
         ctx["brand_line"] = brand_name_for()
+        ctx["house_address"] = house_address_lines()
         items, total, total_qty, pack_ids = build_order_print_rows(order)
         # A single group, so the template walks the same loop the
         # combined sheet walks — see OrderPrintCombined. `combined` is
@@ -4158,7 +4159,7 @@ def combined_print_context(orders, request=None):
     prints all of it (see split_orders). `request` is whose books the
     balance counts (operating.order_balance)."""
     from decimal import Decimal
-    from accounting.services_accounts import brand_name_for
+    from accounting.services_accounts import brand_name_for, house_address_lines
 
     groups, items = [], []
     total, total_qty, pack_ids = Decimal("0.00"), Decimal("0"), set()
@@ -4222,6 +4223,7 @@ def combined_print_context(orders, request=None):
         "order_total_packs_estimated": bool(coming),
         **order_print_totals_units(items, len(pack_ids) + coming),
         "brand_line": brand_name_for(),
+        "house_address": house_address_lines(),
         "has_customer_info": bool(primary.contact_id or primary.company_id
                                   or primary.web_client_id),
         "has_delivery_info": order_has_delivery_info(primary),
@@ -7250,7 +7252,7 @@ def order_packing_list_pdf(request, pk):
     it opens in a browser tab; the Excel export is the one you download
     and edit."""
     from decimal import Decimal
-    from accounting.services_accounts import brand_name_for
+    from accounting.services_accounts import brand_name_for, house_address_lines
     from django.utils.translation import get_language
     from .models import Order
     from reportlab.lib.pagesizes import A4
@@ -7357,6 +7359,15 @@ def order_packing_list_pdf(request, pk):
         brand_flowable(brand_line, brand_style.fontName, brand_style.fontSize,
                        brand_style.textColor, leading=brand_style.leading,
                        space_after=brand_style.spaceAfter),
+    ]
+    # The house's address under its name, as on the other documents.
+    address = house_address_lines()
+    if address:
+        head_left.append(Paragraph(
+            "<br/>".join(escape(line) for line in address),
+            ParagraphStyle(name="HouseAddress", parent=normal_style, fontSize=8,
+                           leading=10.5, textColor=MUTED, spaceAfter=6)))
+    head_left += [
         # The list is numbered by the order's own id — the same 270 that
         # is in the URL of the packing screen this PDF prints.
         Paragraph(f"{labels['title']} {order.pk}", title_style),

@@ -1440,7 +1440,7 @@
       {% trans "No location" as no_location %}
       <div class="od-meta">
         <span>
-          <i class="fa fa-map-pin"></i>{{ warehouse.location|default:no_location }}
+          <i class="fa fa-map-pin"></i>{{ warehouse.postal_lines|join:", "|default:no_location }}
         </span>
         <span class="od-dot"></span>
         <span title="{% trans 'Main products (packages)' %}">
@@ -1699,13 +1699,13 @@
           </div>
 
           <div class="od-dt-block">
-            <span class="k">{% trans "Location" %}</span>
+            <span class="k">{% trans "Address" %}</span>
             <div class="od-dt-stack">
-              {% if warehouse.location %}
-                <span class="v-line">{{ warehouse.location }}</span>
-              {% else %}
+              {% for line in warehouse.postal_lines %}
+                <span class="v-line">{{ line }}</span>
+              {% empty %}
                 <span class="v-line od-empty-mute">{% trans "Not set" %}</span>
-              {% endif %}
+              {% endfor %}
             </div>
           </div>
 

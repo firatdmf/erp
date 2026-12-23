@@ -1653,7 +1653,7 @@ class WarehouseCreate(View):
     def post(self, request):
         name = (request.POST.get('name') or '').strip()
         location = (request.POST.get('location') or '').strip()
-        city, country = _warehouse_place(request)
+        place = _warehouse_place(request)
         on_storefront = request.POST.get('on_storefront') == 'on'
         description = (request.POST.get('description') or '').strip()
 
@@ -1678,8 +1678,7 @@ class WarehouseCreate(View):
         wh = Warehouse.objects.create(
             name=name,
             location=location or None,
-            city=city,
-            country=country,
+            **place,
             on_storefront=on_storefront,
             ships_to=ships_to,
             ships_to_countries=ships_to_countries,
@@ -1717,14 +1716,19 @@ def _warehouse_reach(request):
 
 
 def _warehouse_place(request):
-    """The city and country a warehouse form posted. The country is a code
-    from the list (operating/countries.py); anything else is dropped."""
+    """The postal address a warehouse form posted (crm/_address_fields.html),
+    as Warehouse fields. The country is a code from the list
+    (operating/countries.py); anything else is dropped."""
     from .countries import country_choices
-    city = (request.POST.get('city') or '').strip()
-    country = (request.POST.get('country') or '').strip().upper()
+    get = lambda field: (request.POST.get(field) or '').strip()
+    country = get('country').upper()
     if country not in {code for code, _name in country_choices()}:
         country = ''
-    return city, country
+    return {
+        'country': country, 'city': get('city'), 'address': get('address'),
+        'address_line2': get('address_line2'), 'state': get('state').upper(),
+        'postal_code': get('postal_code'),
+    }
 
 
 @method_decorator(login_required, name='dispatch')
@@ -1758,7 +1762,7 @@ class WarehouseCreatePartial(View):
                                 status=403)
         name = (request.POST.get('name') or '').strip()
         location = (request.POST.get('location') or '').strip()
-        city, country = _warehouse_place(request)
+        place = _warehouse_place(request)
         on_storefront = request.POST.get('on_storefront') == 'on'
         description = (request.POST.get('description') or '').strip()
 
@@ -1779,8 +1783,7 @@ class WarehouseCreatePartial(View):
         wh = Warehouse.objects.create(
             name=name,
             location=location or None,
-            city=city,
-            country=country,
+            **place,
             on_storefront=on_storefront,
             description=description or None,
             accounting_book=book,
@@ -1805,7 +1808,7 @@ class WarehouseEdit(View):
         warehouse = get_object_or_404(Warehouse, pk=pk)
         name = (request.POST.get('name') or '').strip()
         location = (request.POST.get('location') or '').strip()
-        city, country = _warehouse_place(request)
+        place = _warehouse_place(request)
         on_storefront = request.POST.get('on_storefront') == 'on'
         description = (request.POST.get('description') or '').strip()
 
@@ -1829,9 +1832,12 @@ class WarehouseEdit(View):
             return render(request, self.template_name, _combined_form_ctx(warehouse, request=request))
 
         warehouse.name = name
-        warehouse.location = location or None
-        warehouse.city = city
-        warehouse.country = country
+        # The forms post the address in its own boxes now; a warehouse
+        # whose address is still in `location` keeps it until it is moved.
+        if 'location' in request.POST:
+            warehouse.location = location or None
+        for field, value in place.items():
+            setattr(warehouse, field, value)
         switched = warehouse.on_storefront != on_storefront
         warehouse.on_storefront = on_storefront
         warehouse.ships_to, warehouse.ships_to_countries, warehouse.ships_best_to = \

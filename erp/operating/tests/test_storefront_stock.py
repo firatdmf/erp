@@ -174,9 +174,8 @@ class StorefrontStock(TestCase):
         self.factory.refresh_from_db()
         self.assertEqual((self.factory.city, self.factory.country, self.factory.on_storefront),
                          ("Tekirdağ", "TR", True))
-        self.assertContains(self.client.get(reverse("operating:warehouse_edit",
-                                                    args=[self.factory.pk])),
-                            'name="country" id="id_country" aria-label="Country" placeholder="Country" value="TR" data-country-picker')
+        page = self.client.get(reverse("operating:warehouse_edit", args=[self.factory.pk]))
+        self.assertRegex(page.content.decode(), r'name="country" id="id_wh_country"[^>]*value="TR"[^>]*data-country-picker')
         # An unticked box posts nothing: that is "off".
         self.client.post(reverse("operating:warehouse_edit", args=[self.factory.pk]), form)
         self.factory.refresh_from_db()

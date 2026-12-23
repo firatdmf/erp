@@ -8,7 +8,8 @@ numbers beside it; then two street lines and city, state, postal code.
 
 `record` is left out on a form for a new record. The phone list is the
 form's own dynamic-field widget (initDynamicFields), which fills
-`phones_box` and writes `phones_field`. The state box shows only for a
+`phones_box` and writes `phones_field`; a form without one (a book, a
+warehouse) leaves both out and the country has the row to itself. The state box shows only for a
 country whose addresses carry a state (operating/states.py). The pickers
 are erp/js/country_phone.js.
 {% endcomment %}
@@ -18,11 +19,13 @@ are erp/js/country_phone.js.
     <input type="text" name="country" id="{{ prefix }}_country" class="form-input"
            value="{{ record.country|default:'' }}" data-country-picker>
   </div>
+  {% if phones_box %}
   <div class="form-group cp-phones-group">
     <label>{% trans "Phone numbers" %}</label>
     <div id="{{ phones_box }}"></div>
     <input type="hidden" name="phones_data" id="{{ phones_field }}">
   </div>
+  {% endif %}
 </div>
 
 <div class="form-group">

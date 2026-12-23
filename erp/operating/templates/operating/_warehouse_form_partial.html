@@ -21,11 +21,9 @@
       <div id="wh_name_error" style="color:#ef4444; font-size:12px; margin-top:4px; display:none;"></div>
     </div>
 
-    <div class="form-group">
-      <label for="id_wh_location">{% trans "Location" %}</label>
-      <input type="text" name="location" id="id_wh_location" class="form-input"
-             placeholder="{% trans 'Istanbul, Turkey' %}">
-    </div>
+    {# Its postal address, as a CRM record's: where goods bought for it are delivered. #}
+    {% include "crm/_address_fields.html" with prefix="id_wh" %}
+    <div style="color:#94a3b8; font-size:12px; margin:-4px 0 14px;">{% trans "Purchase orders deliver here. The storefront is told only the city and country; with neither, the warehouse's name." %}</div>
 
     <div class="form-group">
       <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
@@ -35,18 +33,6 @@
       <div style="color:#94a3b8; font-size:12px; margin-top:4px;">{% trans "Signed-in customers can see and pick this warehouse's stock on the website, and its stock counts in the stock the site shows." %}</div>
     </div>
 
-    <div class="form-group">
-      <label for="id_wh_country">{% trans "Shown to customers as" %}</label>
-      {# The CRM's pickers (erp/js/country_phone.js): the country as its code, the city from its list. #}
-      <div style="display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px;">
-        <input type="text" name="country" id="id_wh_country" class="form-input"
-               aria-label="{% trans 'Country' %}" placeholder="{% trans 'Country' %}" data-country-picker>
-        <input type="text" name="city" id="id_wh_city" class="form-input" maxlength="100"
-               aria-label="{% trans 'City' %}" placeholder="{% trans 'City' %}" data-city-picker
-               data-no-country="{% trans 'Pick a country first' %}">
-      </div>
-      <div style="color:#94a3b8; font-size:12px; margin-top:4px;">{% trans "Where the storefront says this stock stands. Left blank, it shows the warehouse name." %}</div>
-    </div>
 
     <div class="form-group">
       <label for="id_wh_book">{% trans "Accounting book" %} <span style="color:#ef4444;">*</span></label>

@@ -188,6 +188,25 @@ def brand_name_for(book=None) -> str:
     return brand("BRAND_DISPLAY_NAME") or NEJUM_NAME
 
 
+def house_address_lines(book=None) -> list:
+    """The address a document prints under the name it signs with, line by
+    line: its book's postal address (Book.address and the rest, in the
+    reader's language), else the brand profile's. The book is resolved as
+    brand_name_for resolves it, so the name and the address on a document
+    are always the same business's."""
+    if book is None:
+        try:
+            book = get_default_book()
+        except Exception:
+            book = None
+    # The country alone is no address: every book has one, for its phones.
+    if book is not None and (book.address or book.address_line2 or book.city or book.postal_code):
+        from operating.cities import address_lines
+        return address_lines(book)
+    from erp.branding import brand
+    return [line.strip() for line in (brand("BRAND_ADDRESS") or "").splitlines() if line.strip()]
+
+
 def _resolve_currency(order=None) -> CurrencyCategory:
     """Pick a CurrencyCategory for new movements/current accounts.
 

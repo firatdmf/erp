@@ -99,13 +99,14 @@ class CreditNote(View):
     def get(self, request, pk, mv_pk):
         from erp.nejum_credit import brand_color, credit_html
         from erp.pdf_render import document_response
-        from .services_accounts import brand_name_for
+        from .services_accounts import brand_name_for, house_address_lines
 
         mv = _credit(pk, mv_pk)
         doc = build_credit_note_doc(mv)
         return document_response(request, "accounts/credit_note_print.html", {
             "doc": doc,
             "brand_line": brand_name_for(mv.book),
+            "house_address": house_address_lines(mv.book),
             "brand_color": brand_color(),
             "nejum_credit_html": credit_html(mv.book),
         }, f"{doc.filename}.pdf")

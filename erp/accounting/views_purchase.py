@@ -1092,7 +1092,7 @@ class PurchaseOrderPrint(View):
     template_name = "accounts/purchase_order_print.html"
 
     def get(self, request, pk):
-        from .services_accounts import brand_name_for
+        from .services_accounts import brand_name_for, house_address_lines
         from erp.download_names import client_filename
         from erp.pdf_render import document_response
 
@@ -1139,6 +1139,7 @@ class PurchaseOrderPrint(View):
             "items": items,
             "warehouse": invoice.intake_warehouse,
             "brand_line": brand_name_for(invoice.book),
+            "house_address": house_address_lines(invoice.book),
             "is_order": invoice.status == "ordered",
             "show_supplier_sku": any(it.supplier_sku for it in items),
         }, client_filename(getattr(invoice.current_account, "name", ""),

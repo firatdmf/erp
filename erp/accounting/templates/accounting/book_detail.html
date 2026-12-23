@@ -145,33 +145,32 @@
   </div>
 
   {% comment %}
-    Where the book's business is. A phone number typed in the book with
-    no country of its own starts on this country's calling code.
+    Where the book's business is: its country, which a phone number typed
+    in the book with no country of its own starts on, and its postal
+    address, which the book's documents print under its name.
   {% endcomment %}
-  <div class="financial-overview-card book-currencies">
+  <div class="financial-overview-card book-currencies book-address">
     <style>
-      .book-country .country-box { max-width: 320px; }
-      .book-country .country-box .form-input { width: 100%; padding: 7px 10px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 14px; background: #fff; box-sizing: border-box; }
-      .book-country .country-read { padding-top: 7px; font-size: 14px; }
+      .book-address .addr-box { max-width: 640px; }
+      .book-address .addr-box .form-group { margin-bottom: 12px; }
+      .book-address .addr-read { font-size: 14px; line-height: 1.6; }
+      .book-address .cur-help { grid-column: auto; }
     </style>
     <div class="card-header-title">
-      <i class="fas fa-earth-europe green-icon"></i> {% trans "Country" %}
+      <i class="fas fa-location-dot green-icon"></i> {% trans "Address" %}
     </div>
-    <form method="post" action="{% url 'accounting:set_book_country' book.pk %}" class="book-country">
+    <p class="cur-help">{% trans "Printed under the book's name on its documents: purchase orders, invoices, quotes, orders and statements. A phone number typed in this book starts on its country's calling code, unless the record has a country of its own." %}</p>
+    {% if may_set_currencies %}
+    <form method="post" action="{% url 'accounting:set_book_address' book.pk %}">
       {% csrf_token %}
-      <div class="cur-row">
-        <label for="{{ country_form.country.id_for_label }}">{{ country_form.country.label }}</label>
-        {% if may_set_currencies %}
-        <div class="country-box">{{ country_form.country }}</div>
-        {% else %}
-        <div class="country-read">{{ book.country|country_name|default:"—" }}</div>
-        {% endif %}
-        <p class="cur-help">{{ country_form.country.help_text }}</p>
+      <div class="addr-box">
+        {% include "crm/_address_fields.html" with prefix="id_book" record=book %}
       </div>
-      {% if may_set_currencies %}
-      <div class="cur-actions"><button type="submit">{% trans "Save country" %}</button></div>
-      {% endif %}
+      <div class="cur-actions"><button type="submit">{% trans "Save address" %}</button></div>
     </form>
+    {% else %}
+    <div class="addr-read">{% for line in book|address_lines %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</div>
+    {% endif %}
   </div>
 
   {% comment %}

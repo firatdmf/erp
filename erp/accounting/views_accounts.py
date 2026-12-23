@@ -2119,7 +2119,7 @@ class CurrentAccountStatementPrintCombined(View):
     template_name = "accounts/current_account_statement_print_combined.html"
 
     def get(self, request):
-        from accounting.services_accounts import brand_name_for, combined_statement
+        from accounting.services_accounts import brand_name_for, combined_statement, house_address_lines
 
         accounts, refusal = select_combined_accounts(request)
         if refusal is not None:
@@ -2154,6 +2154,7 @@ class CurrentAccountStatementPrintCombined(View):
             "customer": primary.crm_link or primary,
             "customer_name": customer_name,
             "brand_name": brand_name_for(),
+            "house_address": house_address_lines(),
             "rows": rows,
             "closing": data["closing"],
             "currency_symbol": data["currency_symbol"],

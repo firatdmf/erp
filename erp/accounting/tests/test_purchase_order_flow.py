@@ -217,6 +217,27 @@ class PurchaseOrderFlowTest(TestCase):
                              {"html": "1"})
         self.assertFalse(r2.context["is_order"])
 
+    def test_the_order_prints_where_to_deliver_and_whose_order_it_is(self):
+        Warehouse.objects.filter(pk=self.wh.pk).update(
+            address="Vakıflar Mah. D100 Cad. No 38", city="Tekirdağ", postal_code="59930", country="TR")
+        Book.objects.filter(pk=self.book.pk).update(
+            address="Gümrük Emini Sok. No 20", city="Istanbul", postal_code="34134", country="TR")
+        inv_id = self._save_order().json()["invoice_id"]
+        r = self.client.get(reverse("accounts:purchase_order_print", args=[inv_id]), {"html": "1"})
+        # Deliver to: the warehouse the order is for.
+        self.assertContains(r, "Vakıflar Mah. D100 Cad. No 38")
+        self.assertContains(r, "59930 Tekirdağ")
+        # Under the name it signs with: the book's own address.
+        self.assertContains(r, "Gümrük Emini Sok. No 20")
+        self.assertContains(r, "34134 Istanbul")
+
+    def test_a_warehouse_whose_address_is_still_one_line_prints_that_line(self):
+        Warehouse.objects.filter(pk=self.wh.pk).update(
+            location="Vakıflar Mah D100 Cad No 38 Ergene Tekirdağ 59930", city="Tekirdağ", country="TR")
+        inv_id = self._save_order().json()["invoice_id"]
+        r = self.client.get(reverse("accounts:purchase_order_print", args=[inv_id]), {"html": "1"})
+        self.assertContains(r, "Vakıflar Mah D100 Cad No 38 Ergene Tekirdağ 59930")
+
 
 class PurchaseListBookScopeTest(TestCase):
     """The purchases list shows ONE book's purchases.

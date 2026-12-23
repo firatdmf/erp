@@ -151,7 +151,7 @@ def tint(color, strength=0.12):
 
 
 def order_picking_list(request, pk):
-    from accounting.services_accounts import brand_name_for
+    from accounting.services_accounts import brand_name_for, house_address_lines
     from erp.nejum_credit import brand_color
     from erp.pdf_render import document_response
     from .split_orders import split_halves, combined_number, order_book
@@ -189,6 +189,7 @@ def order_picking_list(request, pk):
         "total_unit": units.pop() if len(units) == 1 else None,
         "qr": qr,
         "brand_line": brand_name_for(),
+        "house_address": house_address_lines(),
         "brand_color": color,
         "brand_tint": tint(color),
     }, f"picking_{order.order_number or order.pk}.pdf")

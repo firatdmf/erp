@@ -141,14 +141,9 @@
   .wh-chip button { background: none; border: 0; color: #6366f1; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 5px !important; }
   .wh-form-field .wh-chips select { width: auto; max-width: 100%; padding: 6px 30px 6px 10px; background-position: right 10px center; font-size: 13px; }
   .wh-reach-best { margin-top: 12px; }
-  .wh-store-place {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 8px;
-  }
-  @media (max-width: 480px) {
-    .wh-store-place { grid-template-columns: minmax(0, 1fr); }
-  }
+  /* The address fields' own labels sit under the field's: quieter. */
+  .wh-address .form-group > label { font-size: 11px; margin-bottom: 4px; }
+  .wh-address .form-group { margin-bottom: 10px; }
   .wh-form-field input.wh-switch {
     appearance: none;
     -webkit-appearance: none;
@@ -280,9 +275,12 @@
         <label>{% trans "Name" %} <span style="color:#ef4444;">*</span></label>
         <input type="text" name="name" required autofocus placeholder="{% trans 'Main Warehouse, Branch A...' %}" value="{{ warehouse.name|default:'' }}">
       </div>
-      <div class="wh-form-field">
-        <label>{% trans "Location" %}</label>
-        <input type="text" name="location" placeholder="{% trans 'Istanbul, Turkey' %}" value="{{ warehouse.location|default:'' }}">
+      {# Its postal address, as a CRM record's: where goods bought for it are delivered. #}
+      <div class="wh-form-field wh-address">
+        <label>{% trans "Address" %}</label>
+        {% include "crm/_address_fields.html" with prefix="id_wh" record=warehouse %}
+        {% if warehouse.location and not warehouse.address %}<div class="hint">{% blocktrans with text=warehouse.location %}Written before addresses had their own boxes: {{ text }}{% endblocktrans %}</div>{% endif %}
+        <div class="hint">{% trans "Purchase orders deliver here. The storefront is told only the city and country; with neither, the warehouse's name." %}</div>
       </div>
       <div class="wh-form-field wh-store{% if warehouse.on_storefront %} is-on{% endif %}" id="wh-store">
         <div class="wh-store-head">
@@ -294,15 +292,6 @@
           <input type="checkbox" role="switch" class="wh-switch" name="on_storefront" id="id_on_storefront"
                  {% if warehouse.on_storefront %}checked{% endif %}
                  onchange="document.getElementById('wh-store').classList.toggle('is-on', this.checked)">
-        </div>
-        <div class="wh-store-name">
-          <label>{% trans "Shown to customers as" %}</label>
-          {# The CRM's pickers (erp/js/country_phone.js): the country as its code, as the storefront stores countries (operating/countries.py); the city from the country's list. #}
-          <div class="wh-store-place">
-            <input type="text" name="country" id="id_country" aria-label="{% trans 'Country' %}" placeholder="{% trans 'Country' %}" value="{{ warehouse.country|default:'' }}" data-country-picker>
-            <input type="text" name="city" id="id_city" maxlength="100" aria-label="{% trans 'City' %}" placeholder="{% trans 'City' %}" value="{{ warehouse.city|default:'' }}" data-city-picker data-no-country="{% trans 'Pick a country first' %}">
-          </div>
-          <div class="hint">{% trans "Where the storefront says this stock stands. Left blank, it shows the warehouse name." %}</div>
         </div>
         {# Shipping reach (operating/shipping.py): where this warehouse's goods may be sent. #}
         <div class="wh-store-name" id="wh-reach">
@@ -364,7 +353,7 @@
                    {% if w.pk in combined_selected %}checked{% endif %}
                    style="width:auto; accent-color:#6366f1;">
             {{ w.name }}
-            {% if w.location %}<span style="color:#94a3b8; font-weight:500; font-size:12px;">— {{ w.location }}</span>{% endif %}
+            {% with place=w.postal_lines|join:", " %}{% if place %}<span style="color:#94a3b8; font-weight:500; font-size:12px;">— {{ place }}</span>{% endif %}{% endwith %}
           </label>
           {% empty %}
           <span style="color:#94a3b8; font-size:13px;">{% trans "No normal warehouses to merge." %}</span>

@@ -279,6 +279,8 @@ class CurrencyTaggedSelect(forms.Select):
         if currency is not None:
             option["attrs"]["data-currency"] = currency.pk
             option["attrs"]["data-currency-code"] = currency.code
+        if getattr(account, "book_id", None):
+            option["attrs"]["data-book"] = account.book_id
         return option
 
 
@@ -693,7 +695,7 @@ class BalanceSelect(forms.Select):
         # the blank choice is a plain "" and has none.
         instance = getattr(value, "instance", None)
         if instance is not None:
-            balance = getattr(instance, self.balance_attr, None)
+            balance = getattr(instance, self.balance_attr, None) if self.balance_attr else None
             if balance is not None:
                 option["attrs"]["data-balance"] = str(balance)
             currency = getattr(instance, "currency", None)
@@ -701,6 +703,13 @@ class BalanceSelect(forms.Select):
             if symbol is None:
                 symbol = getattr(instance, "display_currency_symbol", "")
             option["attrs"]["data-symbol"] = symbol or ""
+            # An inter-company account names the book it is paired with,
+            # so the transfer page can ask where the money went there.
+            partner = getattr(instance, "mirror_account", None) if getattr(
+                instance, "mirror_since", None) else None
+            if partner is not None:
+                option["attrs"]["data-partner-book"] = str(partner.book_id)
+                option["attrs"]["data-partner-name"] = partner.book.name
             # A current account's country line (flag + name), shown
             # under its name by the page's picker.
             country = getattr(instance, "country", "")
@@ -743,7 +752,8 @@ class CurrentAccountTransferForm(forms.ModelForm):
     class Meta:
         model = CurrentAccountTransfer
         fields = ["book", "date", "from_current_account", "to_current_account", "amount",
-                  "currency", "exchange_rate", "description"]
+                  "currency", "exchange_rate", "description",
+                  "mirror_cash_account", "mirror_current_account"]
         widgets = {
             "book": forms.HiddenInput(),
             "date": forms.DateInput(attrs={"type": "date"}),
@@ -786,6 +796,7 @@ class CurrentAccountTransferForm(forms.ModelForm):
             self.fields["from_current_account"].queryset = accounts
             self.fields["to_current_account"].queryset = accounts
             self.fields["currency"].initial = book.effective_base_currency
+        self._setup_other_book(book)
         # Balances on the options, so the page can show what each side
         # stands at before and after — see BalanceSelect.
         for name in ("from_current_account", "to_current_account"):
@@ -793,6 +804,9 @@ class CurrentAccountTransferForm(forms.ModelForm):
             self.fields[name].widget = BalanceSelect(
                 choices=self.fields[name].choices
             )
+        # The other book's accounts carry no balance: not this book's to see.
+        self.fields["mirror_current_account"].widget = BalanceSelect(
+            choices=self.fields["mirror_current_account"].choices, balance_attr=None)
 
     def clean(self):
         cleaned = super().clean()
@@ -809,7 +823,73 @@ class CurrentAccountTransferForm(forms.ModelForm):
         rate = cleaned.get("exchange_rate")
         if rate is not None and rate <= 0:
             self.add_error("exchange_rate", "Exchange rate must be greater than zero.")
+        self._clean_other_book(cleaned)
         return cleaned
+
+    # -- the other book, when one side is an inter-company account --------
+    def _setup_other_book(self, book):
+        """Where the money went in the paired book: one of its cash
+        accounts, or one of its own accounts. Offered from every book a
+        paired account of this one points at; the page shows the ones of
+        the book the picked account is paired with."""
+        partner_books = list(CurrentAccount.objects.filter(
+            book=book, mirror_account__isnull=False, mirror_since__isnull=False,
+        ).values_list("mirror_account__book", flat=True)) if book else []
+        cash = self.fields["mirror_cash_account"]
+        cash.required = False
+        cash.queryset = (CashAccount.objects.filter(book__in=partner_books)
+                         .select_related("currency", "book").order_by("book", "name"))
+        cash.empty_label = _("— Select —")
+        # The other book's figures are not this book's to see: names only.
+        cash.label_from_instance = lambda ca: f"{ca.label} ({ca.currency.code})"
+        cash.widget = CurrencyTaggedSelect(choices=cash.choices)
+        account = self.fields["mirror_current_account"]
+        account.required = False
+        # Not the paired account itself: its side is the mirror already.
+        account.queryset = (CurrentAccount.objects
+                            .filter(book__in=partner_books, is_active=True, mirror_account__isnull=True)
+                            .select_related("contact", "company", "book").order_by("code"))
+        account.empty_label = _("Select an account")
+        account.label_from_instance = lambda a: f"{a.code} | {a.name}"
+
+    @staticmethod
+    def _partner_of(cleaned):
+        for name in ("to_current_account", "from_current_account"):
+            account = cleaned.get(name)
+            if account is not None and account.mirror_account_id and account.mirror_since:
+                return account.mirror_account
+        return None
+
+    def _clean_other_book(self, cleaned):
+        partner = self._partner_of(cleaned)
+        cash = cleaned.get("mirror_cash_account")
+        account = cleaned.get("mirror_current_account")
+        if partner is None:
+            cleaned["mirror_cash_account"] = cleaned["mirror_current_account"] = None
+            return
+        book = partner.book.name
+        if cash is None and account is None:
+            self.add_error("mirror_cash_account", _(
+                "Choose where the money went in %(book)s: one of its cash accounts, "
+                "or one of its accounts."
+            ) % {"book": book})
+        elif cash is not None and account is not None:
+            self.add_error("mirror_cash_account", _(
+                "Choose a cash account or an account in %(book)s, not both."
+            ) % {"book": book})
+        elif cash is not None and cash.book_id != partner.book_id:
+            self.add_error("mirror_cash_account", _(
+                "Choose one of %(book)s's cash accounts."
+            ) % {"book": book})
+        elif account is not None and account.book_id != partner.book_id:
+            self.add_error("mirror_current_account", _(
+                "Choose one of %(book)s's accounts."
+            ) % {"book": book})
+        elif cash is not None and cleaned.get("currency") is not None \
+                and cash.currency_id != cleaned["currency"].pk:
+            self.add_error("mirror_cash_account", _(
+                "%(cash)s holds %(code)s. Choose a cash account in the transfer's currency."
+            ) % {"cash": cash.label, "code": cash.currency.code})
 
 
 class CurrencyExchangeForm(forms.ModelForm):

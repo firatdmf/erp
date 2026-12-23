@@ -663,6 +663,15 @@ class CurrentAccountMovement(models.Model):
         editable=False,
         help_text="The movement on the paired inter-company account this row mirrors.",
     )
+    # Set only on the row that takes a mirror's other side onto one of
+    # this book's own accounts: Ergene moved Nadya's debt onto Laleli, and
+    # Laleli says Nadya now owes Laleli (CurrentAccountTransfer
+    # .mirror_current_account). Locked like the mirror, and gone with it.
+    counterpart_of = models.OneToOneField(
+        "self", null=True, blank=True, on_delete=models.CASCADE, related_name="counterpart",
+        editable=False,
+        help_text="The mirror row whose other side this row carries.",
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     created_by = models.ForeignKey(Member, on_delete=models.SET_NULL, null=True, blank=True,
@@ -930,7 +939,8 @@ class CurrentAccountMovement(models.Model):
         brings it under the rule like a new one.
         """
         # A mirror follows its original's currency, whatever this account keeps.
-        if (self.source_type_id or self.mirror_of_id or self.movement_type not in self.DEBT_TYPES
+        if (self.source_type_id or self.mirror_of_id or self.counterpart_of_id
+                or self.movement_type not in self.DEBT_TYPES
                 or not self.current_account_id
                 or self.currency_id == self.current_account.default_currency_id):
             return
@@ -954,7 +964,7 @@ class CurrentAccountMovement(models.Model):
     def save(self, *args, **kwargs):
         # A mirror edited on its own is how the two books drift apart, so
         # only services_mirror may write one, and it says so with the flag.
-        if self.mirror_of_id and not getattr(self, "_mirror_sync", False):
+        if (self.mirror_of_id or self.counterpart_of_id) and not getattr(self, "_mirror_sync", False):
             raise ValidationError(self.MIRROR_LOCKED)
         self.check_currency()
         base_code = getattr(settings, "BASE_CURRENCY_CODE", "USD")
@@ -992,7 +1002,7 @@ class CurrentAccountMovement(models.Model):
     def delete(self, *args, **kwargs):
         # Deleting the original removes its mirror by CASCADE, which does not
         # come through here. Deleting the mirror alone would unbalance the pair.
-        if self.mirror_of_id and not getattr(self, "_mirror_sync", False):
+        if (self.mirror_of_id or self.counterpart_of_id) and not getattr(self, "_mirror_sync", False):
             raise ValidationError(self.MIRROR_LOCKED)
         return super().delete(*args, **kwargs)
 
@@ -2605,6 +2615,24 @@ class CurrentAccountTransfer(models.Model):
                                                   "published rate for the date.")
 
     description = models.CharField(max_length=300, blank=True)
+
+    # When one side is an inter-company account, where the money went in
+    # the other book — exactly one of these. Into one of its cash
+    # accounts: Nadya paid Laleli, and the money is in Laleli's drawer.
+    # Onto one of its own accounts: Laleli took Nadya's debt over, and
+    # Nadya now owes Laleli. Either way the other book's half of the
+    # transfer has its other side, and nothing waits in Inter-company
+    # Clearing. See services_mirror.sync_partner_payment / sync_counterpart.
+    mirror_cash_account = models.ForeignKey(
+        "accounting.CashAccount", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="+",
+        help_text="Inter-company only: the other book's cash account the money went through.",
+    )
+    mirror_current_account = models.ForeignKey(
+        CurrentAccount, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="+",
+        help_text="Inter-company only: the other book's account the debt moved onto.",
+    )
 
     # The rows this transfer wrote — set by post(), cleared by unpost().
     from_movement = models.OneToOneField(CurrentAccountMovement, on_delete=models.SET_NULL,

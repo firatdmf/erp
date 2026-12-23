@@ -929,11 +929,12 @@ def _movement_owner(mv, linked_payment=None, linked_invoice=None, is_cancel_row=
         # Half of a cancellation pair. Reversing a cancellation is not an
         # edit; it is a new document.
         return _("Cancellation record"), None, False
-    if mv.mirror_of_id:
-        # The other book's half of a paired inter-company movement. It is
-        # rewritten from its original on every save, so it is corrected
-        # there, in the other book.
-        original = mv.mirror_of
+    if mv.mirror_of_id or mv.counterpart_of_id:
+        # The other book's half of a paired inter-company movement — or
+        # the row carrying that half's other side onto one of this book's
+        # accounts. Rewritten from its original on every save, so it is
+        # corrected there, in the other book.
+        original = mv.mirror_of if mv.mirror_of_id else mv.counterpart_of.mirror_of
         return (_("Mirror of an entry in %(book)s") % {"book": original.book.name},
                 reverse("accounts:movement_detail", args=[original.current_account_id, original.pk]),
                 False)

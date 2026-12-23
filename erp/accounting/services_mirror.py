@@ -44,7 +44,7 @@ def _describe(original):
 
 def is_mirrored(movement):
     """Whether this movement should have a counterpart on the paired account."""
-    if movement.mirror_of_id:
+    if movement.mirror_of_id or movement.counterpart_of_id:
         return False                          # a mirror is never mirrored back
     account = movement.current_account
     partner = account.mirror_account
@@ -54,8 +54,17 @@ def is_mirrored(movement):
 
 
 def sync_mirror(movement):
-    """Create or refresh the counterpart of `movement`. Returns it, or None."""
+    """Create or refresh the counterpart of `movement`. Returns it, or None.
+
+    A movement that no longer belongs on the paired account — a transfer
+    edited onto another account — takes back the mirror it had.
+    """
     if not is_mirrored(movement):
+        if not (movement.mirror_of_id or movement.counterpart_of_id) and movement.pk:
+            stale = CurrentAccountMovement.objects.filter(mirror_of=movement).first()
+            if stale is not None:
+                stale._mirror_sync = True
+                stale.delete()
         return None
     partner = movement.current_account.mirror_account
 
@@ -85,6 +94,7 @@ def sync_mirror(movement):
     finally:
         del mirror._mirror_sync
     sync_partner_payment(movement, mirror)
+    sync_counterpart(movement, mirror)
     return mirror
 
 
@@ -102,6 +112,15 @@ PARTNER_TYPE = {
 # book's cash accounts the money came out of: an expense or a dividend the
 # paired account paid (EquityExpense / EquityDivident.mirror_cash_account).
 PAID_BY_ACCOUNT_SOURCES = ("equityexpense", "equitydivident")
+
+# A transfer onto or off the paired account names where the money went in
+# the other book: one of its cash accounts, or one of its own accounts
+# (CurrentAccountTransfer.mirror_cash_account / mirror_current_account).
+TRANSFER_SOURCE = "currentaccounttransfer"
+
+
+def _source(movement):
+    return movement.source_type.get_object_for_this_type(pk=movement.source_id)
 
 
 def _partner_terms(movement, mirror):
@@ -131,8 +150,8 @@ def _partner_terms(movement, mirror):
             "mirror_of": payment,
             "created_by_id": payment.created_by_id,
         }
-    if _source_model_name(movement) in PAID_BY_ACCOUNT_SOURCES:
-        source = movement.source_type.get_object_for_this_type(pk=movement.source_id)
+    if _source_model_name(movement) in PAID_BY_ACCOUNT_SOURCES + (TRANSFER_SOURCE,):
+        source = _source(movement)
         return {
             "cash": source.mirror_cash_account,
             # The paying book's account now says the other owes it more:
@@ -142,7 +161,8 @@ def _partner_terms(movement, mirror):
             "date": movement.date,
             "amount": abs(movement.amount),
             "currency_id": movement.currency_id,
-            "exchange_rate": source.ledger_exchange_rate(),
+            "exchange_rate": movement.exchange_rate if _source_model_name(movement) == TRANSFER_SOURCE
+                             else source.ledger_exchange_rate(),
             "account_exchange_rate": None,
             "mirror_of": None,
             "created_by_id": movement.created_by_id,
@@ -220,6 +240,55 @@ def sync_partner_payment(movement, mirror):
     # The mirror was posted before this payment existed, to Clearing.
     post_movement(mirror)
     return partner
+
+
+def sync_counterpart(movement, mirror):
+    """Carry the mirror's other side onto one of the other book's own accounts.
+
+    Ergene moves Nadya's debt onto its Laleli account: Laleli owes Ergene
+    more, and if Laleli took the debt over, Nadya owes Laleli as much. The
+    transfer names that account (mirror_current_account), and this writes
+    the row on it — the mirror's amount, the other way — so the mirror's
+    other side is Nadya, not Inter-company Clearing. Locked like the mirror
+    (counterpart_of), rewritten with it, and gone with it. Idempotent.
+    """
+    from .services_posting import _source_model_name
+
+    target = None
+    if not mirror.is_void and _source_model_name(movement) == TRANSFER_SOURCE:
+        target = _source(movement).mirror_current_account
+    if target is not None and (target.book_id != mirror.book_id
+                               or target.pk == mirror.current_account_id):
+        target = None
+    row = CurrentAccountMovement.objects.filter(counterpart_of=mirror).first()
+    if target is None:
+        if row is not None:
+            row._mirror_sync = True
+            row.delete()
+        return None
+
+    left = row.current_account if row is not None and row.current_account_id != target.pk else None
+    if row is None:
+        row = CurrentAccountMovement(counterpart_of=mirror, movement_type="intercompany",
+                                     created_by=mirror.created_by)
+    row.current_account = target
+    row.book = target.book
+    row.date = mirror.date
+    row.due_date = mirror.due_date
+    row.amount = -mirror.amount
+    row.currency = mirror.currency
+    row.exchange_rate = mirror.exchange_rate
+    row.amount_base = -mirror.amount_base
+    row.description = _describe(movement)
+    row.reference = mirror.reference
+    row._mirror_sync = True
+    try:
+        row.save()
+    finally:
+        del row._mirror_sync
+    if left is not None:
+        left.recompute_balance(save=True)   # the account the row moved off
+    return row
 
 
 def _entered_as(movement, terms):

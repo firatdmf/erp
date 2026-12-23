@@ -18086,3 +18086,48 @@ msgstr "Kişinin bağlantısı kaldırılamadı"
 
 msgid "Search for a contact, or create a new one…"
 msgstr "Bir kişi arayın ya da yenisini oluşturun…"
+#: accounting/forms.py accounting/templates/accounting/partials/transfer_other_book.html
+#, python-format
+msgid "Choose where the money went in %(book)s: one of its cash accounts, or one of its accounts."
+msgstr "Paranın %(book)s tarafında nereye gittiğini seçin: kasalarından biri ya da hesaplarından biri."
+
+#, python-format
+msgid "Choose a cash account or an account in %(book)s, not both."
+msgstr "%(book)s içinde bir kasa ya da bir hesap seçin, ikisini birden değil."
+
+#, python-format
+msgid "Choose one of %(book)s's accounts."
+msgstr "%(book)s hesaplarından birini seçin."
+
+#, python-format
+msgid "%(cash)s holds %(code)s. Choose a cash account in the transfer's currency."
+msgstr "%(cash)s %(code)s tutuyor. Virmanın para biriminde bir kasa seçin."
+
+msgid "Select an account"
+msgstr "Bir hesap seçin"
+
+#, python-format
+msgid "Where did the money go in %(book)s?"
+msgstr "Para %(book)s tarafında nereye gitti?"
+
+msgid "Into one of its cash accounts"
+msgstr "Kasalarından birine"
+
+msgid "Onto one of its accounts"
+msgstr "Hesaplarından birine"
+
+msgid "Type an account name or code…"
+msgstr "Hesap adı ya da kodu yazın…"
+
+#: accounting/templates/accounting/partials/transfer_other_book.html
+#, python-format
+msgid "%(book)s records this transfer too: through the cash account you pick, or on the account you pick."
+msgstr "%(book)s de bu virmanı kaydeder: seçtiğiniz kasadan ya da seçtiğiniz hesapta."
+
+#, python-format
+msgid "The money went in or out of this %(book)s cash account."
+msgstr "Para %(book)s'in bu kasasına girdi ya da oradan çıktı."
+
+#, python-format
+msgid "%(book)s took the debt over: this account carries it."
+msgstr "Borcu %(book)s üstlendi: bu hesap taşır."

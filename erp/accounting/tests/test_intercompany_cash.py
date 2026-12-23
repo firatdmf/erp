@@ -391,3 +391,155 @@ class TheExpenseFormAsks(_Pair):
             book=self.laleli, code="L2", name="Landlord", default_currency=self.usd)
         form = self._form(paid_by_current_account=other.pk)
         self.assertTrue(form.is_valid(), form.errors)
+
+
+class _TransferPair(_Pair):
+    def setUp(self):
+        super().setUp()
+        self.nadya = CurrentAccount.objects.create(
+            book=self.ergene, code="E2", name="Nadya", default_currency=self.usd)
+        self.l_nadya = CurrentAccount.objects.create(
+            book=self.laleli, code="L2", name="Nadya", default_currency=self.usd)
+
+    def _transfer(self, amount="900.00", *, cash=None, account=None, to=None):
+        from accounting.models_accounts import CurrentAccountTransfer
+        transfer = CurrentAccountTransfer.objects.create(
+            book=self.ergene, date=self.DAY, from_current_account=self.nadya,
+            to_current_account=to or self.e_account, amount=Decimal(amount), currency=self.usd,
+            mirror_cash_account=cash, mirror_current_account=account)
+        transfer.post()
+        return transfer
+
+    def _balance_of(self, account):
+        account.refresh_from_db()
+        return account.cached_balance
+
+
+class ATransferOntoThePairedAccount(_TransferPair):
+    """Ergene moves $900 of Nadya's debt onto its Laleli account. Laleli
+    now owes Ergene $900 more — and says where that came from: Nadya paid
+    Laleli in cash, or Laleli took her debt over."""
+
+    def test_cash_lands_in_the_other_drawer(self):
+        self._transfer(cash=self.l_drawer)
+        self.assertEqual(self._balance(self.l_drawer), Decimal("1000.00"))
+        partner = Payment.objects.get(book=self.laleli)
+        self.assertEqual((partner.type, partner.amount, partner.current_account),
+                         ("collection", Decimal("900.00"), self.l_account))
+        self.assertTrue(partner.is_mirror)
+        self.assertEqual(partner.entered_in[0], self.ergene)
+        self.assertEqual(self._clearing(self.laleli), Decimal("0"))
+        self.assertEqual(self._balance_of(self.l_account), Decimal("-900.00"))
+
+    def test_a_debt_taken_over_lands_on_the_other_books_account(self):
+        self._transfer(account=self.l_nadya)
+        self.assertEqual(self._balance_of(self.l_nadya), Decimal("900.00"))
+        self.assertEqual(self._balance_of(self.l_account), Decimal("-900.00"))
+        self.assertEqual(self._clearing(self.laleli), Decimal("0"))
+        self.assertEqual(self._balance(self.l_drawer), Decimal("100.00"))
+        self.assertFalse(Payment.objects.filter(book=self.laleli).exists())
+
+    def test_the_counterpart_is_locked(self):
+        self._transfer(account=self.l_nadya)
+        row = CurrentAccountMovement.objects.get(current_account=self.l_nadya)
+        row.amount = Decimal("1.00")
+        with self.assertRaises(ValidationError):
+            row.save()
+        with self.assertRaises(ValidationError):
+            row.delete()
+
+    def test_an_edit_follows_in_place(self):
+        transfer = self._transfer(account=self.l_nadya)
+        row = CurrentAccountMovement.objects.get(current_account=self.l_nadya)
+        transfer.amount = Decimal("400.00")
+        transfer.save()
+        transfer.repost()
+        self.assertEqual(CurrentAccountMovement.objects.get(current_account=self.l_nadya).pk, row.pk)
+        self.assertEqual(self._balance_of(self.l_nadya), Decimal("400.00"))
+
+    def test_switching_from_cash_to_an_account(self):
+        transfer = self._transfer(cash=self.l_drawer)
+        transfer.mirror_cash_account = None
+        transfer.mirror_current_account = self.l_nadya
+        transfer.save()
+        transfer.repost()
+        self.assertEqual(self._balance(self.l_drawer), Decimal("100.00"))
+        self.assertEqual(Payment.objects.get(book=self.laleli).status, "cancelled")
+        self.assertEqual(self._balance_of(self.l_nadya), Decimal("900.00"))
+        self.assertEqual(self._clearing(self.laleli), Decimal("0"))
+
+    def test_undo_takes_it_all_back(self):
+        transfer = self._transfer(account=self.l_nadya)
+        transfer.unpost()
+        self.assertEqual(self._balance_of(self.l_nadya), Decimal("0.00"))
+        self.assertEqual(self._balance_of(self.l_account), Decimal("0.00"))
+        self.assertFalse(CurrentAccountMovement.objects.filter(book=self.laleli).exists())
+
+    def test_moving_the_leg_off_the_paired_account_takes_the_mirror_back(self):
+        other = CurrentAccount.objects.create(
+            book=self.ergene, code="E3", name="Somebody", default_currency=self.usd)
+        transfer = self._transfer(cash=self.l_drawer)
+        transfer.to_current_account = other
+        transfer.mirror_cash_account = None
+        transfer.save()
+        transfer.repost()
+        self.assertEqual(self._balance_of(self.l_account), Decimal("0.00"))
+        self.assertEqual(self._balance(self.l_drawer), Decimal("100.00"))
+        self.assertFalse(CurrentAccountMovement.objects.filter(book=self.laleli).exists())
+
+
+class TheTransferFormAsks(_TransferPair):
+    def _form(self, **extra):
+        from accounting.forms import CurrentAccountTransferForm
+        data = {"book": self.ergene.pk, "date": "2026-12-23", "amount": "900.00",
+                "currency": self.usd.pk, "from_current_account": self.nadya.pk,
+                "to_current_account": self.e_account.pk, **extra}
+        return CurrentAccountTransferForm(data, book=self.ergene)
+
+    def test_an_answer_is_required(self):
+        form = self._form()
+        self.assertFalse(form.is_valid())
+        self.assertIn("mirror_cash_account", form.errors)
+
+    def test_a_cash_account_or_an_account_is_accepted(self):
+        self.assertTrue(self._form(mirror_cash_account=self.l_drawer.pk).is_valid())
+        self.assertTrue(self._form(mirror_current_account=self.l_nadya.pk).is_valid())
+
+    def test_not_both(self):
+        form = self._form(mirror_cash_account=self.l_drawer.pk,
+                          mirror_current_account=self.l_nadya.pk)
+        self.assertFalse(form.is_valid())
+
+    def test_this_books_own_cash_is_not_offered(self):
+        self.assertFalse(self._form(mirror_cash_account=self.e_drawer.pk).is_valid())
+
+    def test_the_paired_account_itself_is_not_offered(self):
+        self.assertFalse(self._form(mirror_current_account=self.l_account.pk).is_valid())
+
+    def test_a_transfer_between_ordinary_accounts_is_not_asked(self):
+        other = CurrentAccount.objects.create(
+            book=self.ergene, code="E3", name="Somebody", default_currency=self.usd)
+        form = self._form(to_current_account=other.pk, mirror_cash_account=self.l_drawer.pk)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertIsNone(form.cleaned_data["mirror_cash_account"])
+
+    def test_the_page_posts_it(self):
+        user = get_user_model().objects.create_superuser("mirzael", password="pw")
+        user.member.books.set([self.ergene, self.laleli])
+        self.client.force_login(user)
+        url = reverse("accounting:make_in_transfer", kwargs={"pk": self.ergene.pk})
+        page = self.client.get(url + "?mode=current_account")
+        self.assertContains(page, 'name="mirror_current_account"')
+        self.assertContains(page, 'data-partner-book="%d"' % self.laleli.pk)
+        # Laleli's figures are not Ergene's to see: names only.
+        CashAccount.objects.filter(pk=self.l_drawer.pk).update(balance=Decimal("4321.98"))
+        CurrentAccount.objects.filter(pk=self.l_nadya.pk).update(cached_balance=Decimal("8765.43"))
+        page = self.client.get(url + "?mode=current_account").content.decode()
+        self.assertNotIn("4321", page)
+        self.assertNotIn("8765", page)
+        self.client.post(url, {"mode": "current_account", "book": self.ergene.pk,
+                               "date": "2026-12-23", "amount": "900.00", "currency": self.usd.pk,
+                               "from_current_account": self.nadya.pk,
+                               "to_current_account": self.e_account.pk,
+                               "mirror_current_account": self.l_nadya.pk})
+        self.assertEqual(self._balance_of(self.l_nadya), Decimal("900.00"))

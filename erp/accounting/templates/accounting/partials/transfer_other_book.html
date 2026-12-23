@@ -1,0 +1,170 @@
+{% load i18n %}
+{% comment %}
+  A transfer onto or off an inter-company account: where the money went in
+  the paired book. Into one of its cash accounts (Nadya paid Laleli), or
+  onto one of its own accounts (Laleli took Nadya's debt over). Shown only
+  while one side is a paired account — its option carries
+  data-partner-book — and placed after the currency, which decides the
+  cash accounts offered. Included by the transfer page and the transfer
+  edit page; `fc` is the field class there.
+
+  The kind is never picked for the person entering it: an inter-company
+  transfer is easy to get wrong, and a choice made for them is one they
+  skim past. Once they choose cash, a cash account is filled in only when
+  it is the one the book keeps in the transfer's currency.
+
+  The other book's figures are not this book's to see: the options carry
+  names only, no balances.
+
+  Shown and hidden with style.display, not the hidden attribute: the field
+  classes set display themselves and would override it.
+{% endcomment %}
+<style>
+  .ob-card { border: 1px solid var(--gray-200, #E5E7EB); background: var(--gray-50, #F9FAFB);
+    border-radius: 12px; padding: 14px 16px; gap: 12px; }
+  .ob-head { display: flex; align-items: center; gap: 10px; }
+  .ob-ico { width: 30px; height: 30px; border-radius: 8px; flex: none; display: grid; place-items: center;
+    background: var(--nejum-teal-50, #E6F4F2); color: var(--nejum-teal-700, #0F5F57); }
+  .ob-ico i, .ob-ico svg { width: 16px; height: 16px; }
+  .ob-card .ob-title { font: 600 14px var(--font-sans, inherit); color: var(--ink, #111827);
+    text-transform: none; letter-spacing: 0; }
+  .ob-seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: 10px; align-self: flex-start;
+    background: #fff; border: 1px solid var(--gray-200, #E5E7EB); flex-wrap: wrap; }
+  .ob-card .ob-seg label { display: inline-flex; align-items: center; gap: 6px; margin: 0; cursor: pointer;
+    padding: 6px 12px; border-radius: 7px; font: 500 13px var(--font-sans, inherit);
+    text-transform: none; letter-spacing: 0; color: var(--gray-600, #4B5563); }
+  .ob-card .ob-seg label i, .ob-card .ob-seg label svg { width: 14px; height: 14px; }
+  .ob-card .ob-seg input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+  .ob-card .ob-seg label:has(input:checked) { background: var(--nejum-teal-600, #147F74); color: #fff; }
+  .ob-card .ob-seg label:has(input:focus-visible) { outline: 2px solid var(--nejum-teal-500, #1A9A8C); outline-offset: 1px; }
+  .ob-req { color: #B23B12; margin-left: 2px; }
+  /* The tooltip of the account page (.cd-type[data-tip]), opened by
+     hover or by focus. */
+  .ob-info { position: relative; display: inline-flex; vertical-align: -2px; margin-left: 6px;
+    color: var(--gray-500, #6B7280); cursor: help; outline: none; }
+  .ob-info i, .ob-info svg { width: 15px; height: 15px; }
+  .ob-info:hover, .ob-info:focus-visible { color: var(--nejum-teal-700, #0F5F57); }
+  .ob-info::after {
+    content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: -14px;
+    width: max-content; max-width: 320px; white-space: normal; text-align: left;
+    padding: 8px 11px; background: #0F1419; color: #FFF;
+    font: 500 11.5px/1.5 var(--font-sans, sans-serif); letter-spacing: 0; text-transform: none;
+    border-radius: 6px; pointer-events: none; display: none; z-index: 200;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  }
+  .ob-info::before {
+    content: ""; position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%);
+    border: 4px solid transparent; border-top-color: #0F1419; display: none; pointer-events: none; z-index: 200;
+  }
+  .ob-info:hover::after, .ob-info:hover::before,
+  .ob-info:focus-visible::after, .ob-info:focus-visible::before { display: block; }
+  .ob-seg .ob-sep { width: 1px; align-self: stretch; margin: 5px 2px; background: var(--gray-200, #E5E7EB); }
+  .ob-pane { display: flex; flex-direction: column; gap: 6px; }
+  .ob-spaced { margin-top: 14px; }
+  /* The account list opens below the field; a card that clips its
+     overflow would cut it short. */
+  .tf-card:has(.ob-card), .mf-card:has(.ob-card) { overflow: visible; }
+</style>
+{% with cash_err=form.mirror_cash_account.errors acct_err=form.mirror_current_account.errors %}
+<div class="{{ fc }} ob-card {% if cash_err or acct_err %}has-error{% endif %}" id="otherBookRow"
+     style="{% if not form.mirror_cash_account.value and not form.mirror_current_account.value and not cash_err and not acct_err %}display:none;{% endif %}"
+     data-title="{% blocktrans with book='__BOOK__' %}Where did the money go in {{ book }}?{% endblocktrans %}"
+     data-cash-hint="{% blocktrans with book='__BOOK__' %}The money went in or out of this {{ book }} cash account.{% endblocktrans %}"
+     data-info="{% blocktrans with book='__BOOK__' %}{{ book }} records this transfer too: through the cash account you pick, or on the account you pick.{% endblocktrans %}"
+     data-account-hint="{% blocktrans with book='__BOOK__' %}{{ book }} took the debt over: this account carries it.{% endblocktrans %}">
+  <div class="ob-head">
+    <span class="ob-ico"><i data-lucide="building-2"></i></span>
+    <span class="ob-title"><span id="otherBookTitle"></span><span class="ob-req" aria-hidden="true">*</span><span class="ob-info" id="otherBookInfo" tabindex="0" role="note"><i data-lucide="info"></i></span></span>
+  </div>
+  <div class="ob-seg" role="radiogroup" aria-required="true">
+    <label><input type="radio" name="other_book_kind" value="cash"
+      {% if form.mirror_cash_account.value %}checked{% endif %}><i data-lucide="wallet"></i>{% trans "Into one of its cash accounts" %}</label>
+    <span class="ob-sep" aria-hidden="true"></span>
+    <label><input type="radio" name="other_book_kind" value="account"
+      {% if form.mirror_current_account.value %}checked{% endif %}><i data-lucide="user-round"></i>{% trans "Onto one of its accounts" %}</label>
+  </div>
+  <div class="ob-pane" data-kind="cash">
+    {{ form.mirror_cash_account }}
+    <span class="hint" data-hint="cash"></span>
+  </div>
+  <div class="ob-pane" data-kind="account">
+    {{ form.mirror_current_account }}
+    <span class="hint" data-hint="account"></span>
+  </div>
+  {{ cash_err }}{{ acct_err }}
+</div>
+{% endwith %}
+<script>
+(function () {
+  var row = document.getElementById('otherBookRow');
+  var form = row && row.closest('form');
+  if (!form) return;
+  var from = form.querySelector('select[name="from_current_account"]');
+  var to = form.querySelector('select[name="to_current_account"]');
+  var cash = form.querySelector('select[name="mirror_cash_account"]');
+  var account = form.querySelector('select[name="mirror_current_account"]');
+  var currency = form.querySelector('select[name="currency"]');
+  var radios = form.querySelectorAll('input[name="other_book_kind"]');
+  // Every cash account, kept aside: the list is rebuilt from it, since
+  // not every browser hides an <option> it is told to.
+  var cashOptions = Array.prototype.slice.call(cash.options).filter(function (o) { return o.value; });
+  var blank = Array.prototype.slice.call(cash.options).filter(function (o) { return !o.value; })[0];
+
+  function partner() {
+    var sels = [to, from];
+    for (var i = 0; i < sels.length; i++) {
+      var opt = sels[i] && sels[i].options[sels[i].selectedIndex];
+      if (opt && opt.getAttribute('data-partner-book')) {
+        return {id: opt.getAttribute('data-partner-book'), name: opt.getAttribute('data-partner-name')};
+      }
+    }
+    return null;
+  }
+  function kind() {
+    for (var i = 0; i < radios.length; i++) if (radios[i].checked) return radios[i].value;
+    return null;
+  }
+  function fill(attr, book) { return (row.getAttribute(attr) || '').split('__BOOK__').join(book); }
+
+  function drawCash(p) {
+    var keep = cash.value;
+    var shown = cashOptions.filter(function (o) {
+      return o.getAttribute('data-book') === p.id &&
+             (!currency || o.getAttribute('data-currency') === currency.value);
+    });
+    cash.innerHTML = '';
+    if (blank) cash.appendChild(blank);
+    shown.forEach(function (o) { cash.appendChild(o); });
+    var still = shown.some(function (o) { return o.value === keep; });
+    cash.value = still ? keep : (shown.length === 1 ? shown[0].value : '');
+  }
+
+  function draw() {
+    var p = partner();
+    row.style.display = p ? '' : 'none';
+    if (!p) return;
+    document.getElementById('otherBookTitle').textContent = fill('data-title', p.name);
+    var info = document.getElementById('otherBookInfo');
+    info.setAttribute('data-tip', fill('data-info', p.name));
+    info.setAttribute('aria-label', fill('data-info', p.name));
+    row.querySelector('[data-hint="cash"]').textContent = fill('data-cash-hint', p.name);
+    row.querySelector('[data-hint="account"]').textContent = fill('data-account-hint', p.name);
+    drawCash(p);
+    var k = kind();
+    row.querySelectorAll('.ob-pane').forEach(function (pane) {
+      pane.style.display = pane.getAttribute('data-kind') === k ? '' : 'none';
+    });
+  }
+
+  [from, to, currency].forEach(function (el) { if (el) el.addEventListener('change', draw); });
+  Array.prototype.forEach.call(radios, function (r) { r.addEventListener('change', draw); });
+  // Only the answer chosen is sent: the other select is emptied.
+  form.addEventListener('submit', function () {
+    if (!partner()) { cash.value = ''; account.value = ''; return; }
+    var k = kind();
+    if (k !== 'account') account.value = '';
+    if (k !== 'cash') cash.value = '';
+  });
+  draw();
+})();
+</script>

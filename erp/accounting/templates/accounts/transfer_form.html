@@ -72,6 +72,13 @@
     border-radius: 9px; font: 500 13.5px var(--font-sans); color: var(--ink);
     background: white; outline: none;
   }
+  /* One down chevron with room around it, as select.form-input has in
+     base.css, instead of the browser's own arrow pressed against the border. */
+  .mf-f select {
+    -webkit-appearance: none; appearance: none; padding-right: 2.25rem; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 0.75rem center; background-size: 14px 14px;
+  }
   .mf-f input:focus, .mf-f select:focus { border-color: var(--nejum-teal-500); box-shadow: 0 0 0 3px rgba(20,127,116,0.10); }
   .mf-f .hint { font: 500 11.5px var(--font-sans); color: var(--gray-500); }
   .mf-f.has-error input, .mf-f.has-error select { border-color: #C0392B; background: #FDF3F2; }
@@ -193,6 +200,8 @@
             {{ form.date }}
             {{ form.date.errors }}
           </div>
+
+          {% include "accounting/partials/transfer_other_book.html" with form=form fc="mf-f span-2" %}
 
           {% comment %}
             Shown only when the transfer's currency differs from the base

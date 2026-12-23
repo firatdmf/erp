@@ -135,6 +135,22 @@ class CompletionProposalTest(PartialShipmentBase):
         self.assertEqual(r.status_code, 200)
         self.assertNotContains(r, 'value="approve"')
 
+    def test_the_cargo_card_shows_what_was_proposed(self):
+        from operating.models import Carrier
+        carrier = Carrier.objects.create(code="yurtici_cp", name="Yurtiçi Kargo CP")
+        self._propose(carrier=carrier.code, tracking_number="KRG-9")
+        for user in (self.rep, self.manager):
+            self.client.force_login(user)
+            r = self.client.get(self.detail)
+            self.assertContains(r, 'value="KRG-9"')
+            # The picker shows it chosen, as a chip.
+            self.assertContains(r, '<option value="yurtici_cp" selected>')
+            self.assertContains(r, "<span>Yurtiçi Kargo CP</span>")
+        # Only shown: the order keeps none of it until approved.
+        self.o.refresh_from_db()
+        self.assertIsNone(self.o.carrier)
+        self.assertIsNone(self.o.tracking_number)
+
     # ── Deciding ────────────────────────────────────────────────────
     def test_approving_completes_it_in_the_admins_name(self):
         self._propose(tracking_number="KRG-1", cargo_receipts=[_pdf()])

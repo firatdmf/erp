@@ -231,6 +231,18 @@ def describe(proposal):
     return {"proposal_carrier_label": name or code, "proposal_pack_numbers": packs}
 
 
+def lend_cargo_info(proposal, order):
+    """Show the cargo info a waiting proposal goes out with in the order's
+    own fields on the page — in memory only: it is written to the order
+    when the proposal is approved."""
+    if proposal.without_cargo:
+        return
+    if proposal.carrier:
+        order.carrier = proposal.carrier
+    if proposal.tracking_number:
+        order.tracking_number = proposal.tracking_number
+
+
 def _line_quantities(quantities):
     """{line pk: quantity} as split_off reads it: JSON keeps the keys
     as text."""

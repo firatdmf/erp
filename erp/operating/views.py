@@ -512,6 +512,8 @@ class OrderDetail(DetailView):
         ctx["frozen"] = ctx["cancel_request"] is not None or ctx["completion_proposal"] is not None
         if ctx["completion_proposal"] is not None:
             ctx.update(completion_proposal.describe(ctx["completion_proposal"]))
+            # Its carrier and tracking number fill the cargo card meanwhile.
+            completion_proposal.lend_cargo_info(ctx["completion_proposal"], self.object)
         # "Attach a purchase" opens a new purchase draft bought for this
         # order — while it is open, has an account (whose book the purchase
         # lands in), and isn't frozen by a cancel request or a proposal.

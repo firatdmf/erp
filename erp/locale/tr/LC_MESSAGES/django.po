@@ -18026,3 +18026,23 @@ msgstr "Bu müşterinin bu defterde bir %(currency)s hesabı var: %(code)s (%(na
 #, python-format
 msgid "Post to %(code)s (%(currency)s)"
 msgstr "%(code)s (%(currency)s) hesabına işle"
+
+#: crm/models.py
+msgid "A company with this name, city and country already exists."
+msgstr "Bu ad, şehir ve ülkeyle bir firma zaten var."
+
+#: crm/models.py
+msgid "A contact with this name, city and country already exists."
+msgstr "Bu ad, şehir ve ülkeyle bir kişi zaten var."
+
+#: erp/templates/base.html crm/templates/crm/_contact_edit_form.html
+msgid "Pick a country first"
+msgstr "Önce bir ülke seçin"
+
+#: crm/views.py
+msgid "no city or country yet"
+msgstr "henüz şehir ya da ülke yok"
+
+#: crm/views.py
+msgid "Already in CRM under this name — open theirs, or give this one its own city:"
+msgstr "CRM'de bu adla zaten kayıtlı — onu açın ya da buna kendi şehrini verin:"

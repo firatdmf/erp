@@ -3621,7 +3621,9 @@ def order_customer_card_view(request, pk):
                          _g("A contact named %(name)s already exists — search for it and link it instead."))
             if not name:
                 mode = "create"
-            elif model.objects.filter(name__iexact=name).exists():
+            elif model(name=name).name_is_taken():
+                # Made with no city or country: a twin is one of this name
+                # with neither (crm.models.UniqueNameMixin).
                 create_error = duplicate % {"name": name}
                 mode = "create"
             else:

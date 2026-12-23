@@ -197,11 +197,11 @@ class NamesAreUniquePerDirectory(TwoBusinesses):
         for route, name in (("crm:check_company_duplicate", "Woodline"),
                             ("crm:check_contact_duplicate", "Ayse Kaya")):
             body = self.client.get(reverse(route), {"name": name}).content.decode()
-            self.assertNotIn("already exists", body, route)
+            self.assertNotIn("Already in CRM", body, route)
         self.client.force_login(self.cuma)
         body = self.client.get(reverse("crm:check_company_duplicate"),
                                {"name": "woodline"}).content.decode()
-        self.assertIn("already exists", body)
+        self.assertIn("Already in CRM", body)
 
 
 class ThePagesKeepTheWall(TwoBusinesses):

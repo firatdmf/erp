@@ -14,7 +14,10 @@
  * input keeps the international number ("+905551112233"). A number nobody
  * touches is sent back exactly as it was stored.
  *
- * Both lists are drawn on <body> (fixed), so a panel or a box with
+ * City: <input name="city" data-city-picker> offers the towns of the
+ * form's country, in the reader's language; it keeps the English name.
+ *
+ * The lists are drawn on <body> (fixed), so a panel or a box with
  * overflow: hidden cannot clip them.
  */
 (function () {
@@ -279,6 +282,196 @@
     shown();
   }
 
+  // ---------------------------------------------------------------- city
+  // <input name="city" data-city-picker> beside a country picker becomes a
+  // box offering that country's towns, named in the reader's language and
+  // found by any of their names ("Харьков", "Kharkov", "Kharkiv"). The
+  // input keeps the English name; a town not on the list is kept as typed.
+  // The lists: erp/static/erp/cities/<CC>.json, [[english, turkish,
+  // russian], ...], biggest first (operating/cities.py reads the same).
+  var cityLists = {};
+  function cityList(code, done) {
+    if (!IS_CODE[code]) { done([]); return; }
+    var entry = cityLists[code];
+    if (entry && entry.rows) { done(entry.rows); return; }
+    if (entry) { entry.waiting.push(done); return; }
+    entry = cityLists[code] = { rows: null, waiting: [done] };
+    fetch((window.NEJUM_CITIES_URL || '/static/erp/cities/') + code + '.json')
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .catch(function () { return []; })
+      .then(function (rows) {
+        entry.rows = (rows || []).map(function (row) {
+          return { en: row[0], tr: row[1] || '', ru: row[2] || '',
+                   keys: row.filter(Boolean).map(searchKey) };
+        });
+        entry.waiting.forEach(function (fn) { fn(entry.rows); });
+        entry.waiting = [];
+      });
+  }
+
+  function cityLabel(row) {
+    var lang = locale();
+    return (lang === 'tr' && row.tr) || (lang === 'ru' && row.ru) || row.en;
+  }
+
+  function mountCity(input) {
+    if (input.dataset.cpMounted) return;
+    input.dataset.cpMounted = '1';
+    var form = input.closest('form') || document;
+    var countryInput = form.querySelector('input[name="country"]');
+
+    var wrap = document.createElement('div');
+    wrap.className = 'cp-picker';
+    var box = document.createElement('input');
+    box.type = 'text';
+    box.className = input.className;
+    box.id = input.id;
+    input.id = '';
+    box.autocomplete = 'off';
+    box.setAttribute('role', 'combobox');
+    box.setAttribute('aria-autocomplete', 'list');
+    box.placeholder = input.placeholder || '';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(box);
+    wrap.appendChild(input);
+    input.type = 'hidden';
+
+    var rows = [];
+    var query = null;      // null: not typing
+    var matches = [];
+    var active = 0;
+    var list = null;
+
+    function country() { return countryInput ? toCode(countryInput.value) || '' : ''; }
+
+    function rowOf(value) {
+      var key = searchKey(value);
+      if (!key) return null;
+      for (var i = 0; i < rows.length; i++) if (rows[i].keys.indexOf(key) >= 0) return rows[i];
+      return null;
+    }
+
+    function shown() {
+      var row = rowOf(input.value);
+      box.value = query !== null ? query : (row && searchKey(row.en) === searchKey(input.value) ? cityLabel(row) : input.value);
+    }
+
+    function filter() {
+      if (!query || !query.trim()) return rows.slice(0, 50);
+      var key = searchKey(query.trim());
+      var starts = [], contains = [];
+      for (var i = 0; i < rows.length && starts.length < 50; i++) {
+        var ks = rows[i].keys, hit = -1;
+        for (var j = 0; j < ks.length; j++) {
+          var at = ks[j].indexOf(key);
+          if (at === 0) { hit = 0; break; }
+          if (at > 0) hit = 1;
+        }
+        if (hit === 0) starts.push(rows[i]);
+        else if (hit === 1 && contains.length < 50) contains.push(rows[i]);
+      }
+      return starts.concat(contains).slice(0, 50);
+    }
+
+    function draw() {
+      matches = filter();
+      if (!list) list = showList(wrap, function () { list = null; });
+      list.innerHTML = '';
+      if (!matches.length) {
+        var empty = document.createElement('li');
+        empty.className = 'cp-empty';
+        empty.textContent = country() ? (query && query.trim() ? query.trim() : '—')
+                                      : (input.dataset.noCountry || '—');
+        list.appendChild(empty);
+      }
+      matches.forEach(function (row, i) {
+        var li = document.createElement('li');
+        var picked = searchKey(row.en) === searchKey(input.value);
+        li.className = 'cp-option' + (i === active ? ' active' : '') + (picked ? ' selected' : '');
+        li.setAttribute('role', 'option');
+        var name = document.createElement('span');
+        name.className = 'cp-name';
+        name.textContent = cityLabel(row);
+        li.appendChild(name);
+        if (cityLabel(row) !== row.en) {
+          var en = document.createElement('span');
+          en.className = 'cp-dial-name';
+          en.textContent = row.en;
+          li.appendChild(en);
+        }
+        if (picked) {
+          var check = document.createElement('i');
+          check.className = 'fas fa-check cp-check';
+          li.appendChild(check);
+        }
+        li.addEventListener('mousedown', function (e) { e.preventDefault(); choose(row.en); });
+        li.addEventListener('mouseenter', function () { setActive(i); });
+        list.appendChild(li);
+      });
+      placeList(list, wrap);
+    }
+
+    function setActive(i) {
+      if (!list) return;
+      var prev = list.children[active];
+      if (prev) prev.classList.remove('active');
+      active = i;
+      var next = list.children[active];
+      if (next) next.classList.add('active');
+    }
+
+    function choose(value) {
+      input.value = value;
+      query = null;
+      closeList();
+      shown();
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    // Leaving after typing: a town the list knows by any name is stored by
+    // its English name; any other text is kept as it was typed.
+    function settle() {
+      if (query === null) return;
+      var text = query.trim();
+      var row = rowOf(text);
+      choose(row ? row.en : text);
+    }
+
+    function load(keepIfUnknown) {
+      cityList(country(), function (loaded) {
+        rows = loaded;
+        // A country changed under a city it has no such town for: the city
+        // goes with the old country.
+        if (!keepIfUnknown && input.value && !rowOf(input.value)) choose('');
+        shown();
+        if (list) draw();
+      });
+    }
+
+    box.addEventListener('focus', function () { active = 0; draw(); box.select(); });
+    box.addEventListener('input', function () {
+      query = box.value;
+      active = 0;
+      if (!query.trim()) { input.value = ''; input.dispatchEvent(new Event('change', { bubbles: true })); }
+      draw();
+      if (list) list.scrollTop = 0;
+    });
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (!list) draw(); else { setActive(Math.min(matches.length - 1, active + 1)); scrollIntoList(list, active); } }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(Math.max(0, active - 1)); scrollIntoList(list, active); }
+      else if (e.key === 'Enter' && list) {
+        e.preventDefault();
+        if (matches[active]) choose(matches[active].en); else settle();
+      }
+      else if (e.key === 'Escape') { query = null; closeList(); shown(); }
+    });
+    box.addEventListener('blur', function () { settle(); closeList(); });
+    if (countryInput) countryInput.addEventListener('change', function () { load(false); });
+
+    shown();
+    load(true);
+  }
+
   // --------------------------------------------------------------- phone
   function lib() { return window.libphonenumber; }
 
@@ -516,6 +709,8 @@
     if (!root || !root.querySelectorAll) return;
     root.querySelectorAll('[data-phone-show]').forEach(showPhone);
     root.querySelectorAll('input[data-country-picker]').forEach(mountCountry);
+    // After the countries: a city reads its form's country picker.
+    root.querySelectorAll('input[data-city-picker]').forEach(mountCity);
     root.querySelectorAll('input[data-phone-input], input.dynamic-field-input').forEach(function (el) {
       if (isPhoneRow(el)) mountPhone(el);
     });
@@ -530,7 +725,7 @@
     }).observe(document.body, { childList: true, subtree: true });
   }
 
-  window.NejumCountryPhone = { mountCountry: mountCountry, mountPhone: mountPhone, countryName: countryName, toCode: toCode };
+  window.NejumCountryPhone = { mountCountry: mountCountry, mountCity: mountCity, mountPhone: mountPhone, countryName: countryName, toCode: toCode };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();

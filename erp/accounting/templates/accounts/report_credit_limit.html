@@ -150,7 +150,7 @@
                 <a class="cl-name" href="{% url 'accounts:detail' r.current_account.pk %}">{{ r.current_account.name }}</a>
                 {% if r.is_over %}<span class="cl-badge over">{% trans "Limit Exceeded" %}</span>{% elif r.is_near %}<span class="cl-badge near">{% trans "Near Limit" %}</span>{% endif %}
               </div>
-              {{ r.current_account.country|country_line }}
+              {{ r.current_account|place_line }}
               <div class="cl-meta"><span class="code">{{ r.current_account.code }}</span> · {{ r.current_account.book.name }}</div>
             </div>
           </td>

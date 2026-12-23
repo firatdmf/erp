@@ -133,10 +133,11 @@ class CrmLinkPicker(TestCase):
         self.assertEqual(self.current_account.contact.name, "Gürhan")
 
     def test_a_duplicate_company_name_is_refused_not_silently_reused(self):
-        """Company.name is unique. Attaching to someone else's company
-        because the names match is a judgement only the reader can make,
-        and the search box above the button is how they make it."""
-        Company.objects.create(name="GÜRHAN ROMANYA")
+        """A company's name is unique in its city and country (the account
+        here bills to Romania). Attaching to someone else's company because
+        the names match is a judgement only the reader can make, and the
+        search box above the button is how they make it."""
+        Company.objects.create(name="GÜRHAN ROMANYA", country="Romania")
         self._link(action="create", kind="company", name="GÜRHAN ROMANYA")
         self.current_account.refresh_from_db()
         self.assertIsNone(self.current_account.company_id)

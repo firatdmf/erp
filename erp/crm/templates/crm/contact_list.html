@@ -522,8 +522,8 @@
 
         <div class="ord-name">
           <div class="ord-name-main">{{ contact.name }}</div>
-          {% if contact.country %}
-            <div class="ord-name-sub">{{ contact.country|country_name }}</div>
+          {% if contact.country or contact.city %}
+            <div class="ord-name-sub">{{ contact|place_name }}</div>
           {% endif %}
         </div>
 

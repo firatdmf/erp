@@ -472,8 +472,8 @@ class CurrentAccountCreate(View):
                     book=request.book, type="customer", created_by=member,
                     name=name, **{link_kind: linked})
             elif entity_type == "company":
-                if Company.objects.of_book(request.book).filter(name__iexact=name).exists():
-                    messages.error(request, _g("A company with this name already exists."))
+                if Company(directory=request.book.directory, name=name, country=country).name_is_taken():
+                    messages.error(request, _g("A company with this name, city and country already exists."))
                     return redirect("accounts:create", book_id=request.book.pk)
                 # Filed in this book's directory, not in that of the book
                 # its author usually works in: the account is this book's.
@@ -642,10 +642,10 @@ def _crm_subtitle(obj):
     either — which is the whole job of this list.
     """
     bits = []
-    country = (getattr(obj, "country", "") or "").strip()
-    if country:
-        from operating.countries import country_name
-        bits.append(country_name(country))
+    from operating.cities import place_text
+    place = place_text(getattr(obj, "city", ""), getattr(obj, "country", ""))
+    if place:
+        bits.append(place)
     email = getattr(obj, "email", None)
     if isinstance(email, list):          # Contact/Company hold an array
         email = email[0] if email else ""
@@ -874,7 +874,8 @@ class CurrentAccountCrmLink(View):
             # attaching to someone else's company because the names match
             # is a judgement only the reader can make, and the search box
             # above this button is how they make it.
-            if Company.objects.of_book(current_account.book).filter(name__iexact=name).exists():
+            if Company(directory=current_account.book.directory, name=name,
+                       country=country).name_is_taken():
                 messages.error(
                     request,
                     _g("A company named %(name)s already exists — search for it "

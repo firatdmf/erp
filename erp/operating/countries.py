@@ -41,14 +41,16 @@ def country_choices():
 
 
 
-def country_line(code):
+def country_line(code, city=""):
     """The line a list shows under a CRM record's name: the country's flag,
-    then its name, faded (.rec-country in base.css). "" for no country; a
-    value saved before codes shows as it is, without a flag."""
+    then its city and country, faded (.rec-country in base.css): what tells
+    two people of one name apart. "" for neither; a value saved before
+    codes shows as it is, without a flag."""
     from django.templatetags.static import static
     from django.utils.html import format_html
+    from operating.cities import place_text
 
-    name = country_name(code)
+    name = place_text(city, code)
     if not name:
         return ""
     value = (code or "").strip().upper()
@@ -62,9 +64,9 @@ def country_line(code):
     return format_html('<span class="rec-country">{}{}</span>', flag, name)
 
 
-def name_with_country(name, code):
-    """`name` with its country line right under it, as every list of CRM
-    records shows them (.rec-label in base.css)."""
+def name_with_country(name, code, city=""):
+    """`name` with its place line (city, country) right under it, as every
+    list of CRM records shows them (.rec-label in base.css)."""
     from django.utils.html import format_html
 
-    return format_html('<span class="rec-label">{}{}</span>', name, country_line(code))
+    return format_html('<span class="rec-label">{}{}</span>', name, country_line(code, city))

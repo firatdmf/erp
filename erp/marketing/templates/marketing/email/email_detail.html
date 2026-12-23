@@ -1041,7 +1041,7 @@
                         <div class="crm-card-icon company"><i class="fas fa-building"></i></div>
                         <div class="crm-card-info">
                             <div class="crm-card-name">{{ company.name }}</div>
-                            {{ company.country|country_line }}
+                            {{ company|place_line }}
                             <div class="crm-card-type">{{ company.company_type|default:"Company" }}</div>
                         </div>
                     </div>
@@ -1079,7 +1079,7 @@
                         <div class="crm-card-icon contact"><i class="fas fa-user"></i></div>
                         <div class="crm-card-info">
                             <div class="crm-card-name">{{ contact.name }}</div>
-                            {{ contact.country|country_line }}
+                            {{ contact|place_line }}
                             <div class="crm-card-type">Contact</div>
                         </div>
                     </div>

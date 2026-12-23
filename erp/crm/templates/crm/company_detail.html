@@ -65,9 +65,9 @@ follow-up email campaign while it is still a prospect.
           {% if company.website or company.email %}<span class="od-dot"></span>{% endif %}
           <span><i class="fa fa-phone"></i><span data-phone-show>{{ company.phone.0 }}</span></span>
         {% endif %}
-        {% if company.address or company.country %}
+        {% if company.address or company.country or company.city %}
           {% if company.website or company.email or company.phone %}<span class="od-dot"></span>{% endif %}
-          <span><i class="fa fa-map-pin"></i>{{ company.address }}{% if company.address and company.country %} · {% endif %}{{ company.country|country_name }}</span>
+          <span><i class="fa fa-map-pin"></i>{{ company.address }}{% if company.address and company.country %} · {% endif %}{{ company|place_name }}</span>
         {% endif %}
         {% if not company.website and not company.email and not company.phone and not company.address and not company.country %}
           <span class="od-empty-mute">{% trans "No contact details yet" %}</span>
@@ -154,7 +154,7 @@ follow-up email campaign while it is still a prospect.
                       <div class="od-contact-avatar">{{ contact.name|slice:":2"|upper }}</div>
                       <div class="od-contact-body">
                         <span class="od-contact-name">{{ contact.name|capfirst }}</span>
-                        {{ contact.country|country_line }}
+                        {{ contact|place_line }}
                         <span class="od-contact-sub">
                           {% if contact.job_title %}{{ contact.job_title }}{% endif %}
                           {% if contact.job_title and contact.email %} · {% endif %}
@@ -209,8 +209,8 @@ follow-up email campaign while it is still a prospect.
               <div class="od-cust-n">{{ company.name|capfirst }}</div>
               {% if company.group %}
                 <div class="od-cust-c">{{ company.group.name }}</div>
-              {% elif company.country %}
-                <div class="od-cust-c">{{ company.country|country_name }}</div>
+              {% elif company.country or company.city %}
+                <div class="od-cust-c">{{ company|place_name }}</div>
               {% endif %}
             </div>
           </div>
@@ -268,7 +268,12 @@ follow-up email campaign while it is still a prospect.
               </div>
             {% endif %}
 
-            {% if company.country %}
+            {% if company.city %}
+              <div class="od-dt-block">
+                <span class="k">{% trans "City" %}</span>
+                <div class="od-dt-stack"><span class="v-line">{{ company|place_name }}</span></div>
+              </div>
+            {% elif company.country %}
               <div class="od-dt-block">
                 <span class="k">{% trans "Country" %}</span>
                 <div class="od-dt-stack"><span class="v-line">{{ company.country|country_name }}</span></div>

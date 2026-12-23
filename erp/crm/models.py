@@ -292,11 +292,17 @@ class UniqueNameMixin:
     same customer entered twice, to be merged rather than shown side by
     side.
 
+    A name is one person's only within its place: two "Bika"s are two
+    people when one is in Makhachkala and the other in Moscow, so the name
+    is unique per country and city (`unique_place_fields`), not alone.
+    Two of one name with no city in one country are still the same name.
+
     `unique_name_field` is the column checked; `unique_name_scope` narrows
     the records it is checked against.
     """
 
     unique_name_field = "name"
+    unique_place_fields = ("country", "city")
     duplicate_name_message = _("A record with this name already exists.")
 
     def unique_name_scope(self, directory_id=None):
@@ -326,9 +332,18 @@ class UniqueNameMixin:
         taken = (self.unique_name_scope(directory_id)
                  .annotate(_n=Lower(field))
                  .filter(_n=Lower(models.Value(value))))
+        for place in self.unique_place_fields:
+            taken = (taken.annotate(**{f"_{place}": Lower(place)})
+                     .filter(**{f"_{place}": Lower(models.Value((getattr(self, place) or "").strip()))}))
         if self.pk:
             taken = taken.exclude(pk=self.pk)
         return taken.exists()
+
+    def name_is_taken(self):
+        """Whether saving this record would be refused as a double: for a
+        view that asks before it builds anything else around the record."""
+        self._settle_directory()
+        return self._name_is_taken()
 
     def clean_fields(self, exclude=None):
         # Settled before the fields are checked: a record validated
@@ -347,11 +362,13 @@ class UniqueNameMixin:
         self._settle_directory()
         field = self.unique_name_field
         update_fields = kwargs.get("update_fields")
-        if update_fields is None or field in update_fields:
-            value = getattr(self, field)
-            if isinstance(value, str):
-                # "Woodline " beside "Woodline" is the same double.
-                setattr(self, field, value.strip())
+        checked = (field,) + tuple(self.unique_place_fields)
+        if update_fields is None or set(checked) & set(update_fields):
+            for name in checked:
+                value = getattr(self, name)
+                if isinstance(value, str):
+                    # "Woodline " beside "Woodline" is the same double.
+                    setattr(self, name, value.strip())
             if self._name_is_taken():
                 raise DuplicateName(str(self.duplicate_name_message))
         adding = self._state.adding
@@ -418,7 +435,7 @@ class ClientGroup(models.Model):
 
 
 class Company(UniqueNameMixin, models.Model):
-    duplicate_name_message = _("A company with this name already exists.")
+    duplicate_name_message = _("A company with this name, city and country already exists.")
 
     # Its files (erp.Attachment): contracts, spec sheets, photos.
     attachments = attachments_relation()
@@ -459,6 +476,9 @@ class Company(UniqueNameMixin, models.Model):
     website = models.CharField(max_length=100, blank=True)
     address = models.CharField(max_length=255, blank=True)
     country = models.CharField(max_length=50, blank=True)
+    # The city's English name, picked from the country's list (see
+    # operating/cities.py); with the country, what tells two of one name apart.
+    city = models.CharField(max_length=100, blank=True, default="")
     group = models.ForeignKey(
         ClientGroup,
         on_delete=models.SET_NULL,
@@ -499,13 +519,13 @@ class Company(UniqueNameMixin, models.Model):
         verbose_name_plural = "Companies"
         constraints = [
             models.UniqueConstraint(
-                Lower("name"), "directory", name="uniq_company_name_ci",
-                violation_error_message=_("A company with this name already exists.")),
+                Lower("name"), "directory", "country", Lower("city"), name="uniq_company_name_place_ci",
+                violation_error_message=_("A company with this name, city and country already exists.")),
         ]
 
 
 class Contact(UniqueNameMixin, models.Model):
-    duplicate_name_message = _("A contact with this name already exists.")
+    duplicate_name_message = _("A contact with this name, city and country already exists.")
 
     # Its files (erp.Attachment): contracts, spec sheets, photos.
     attachments = attachments_relation()
@@ -553,6 +573,9 @@ class Contact(UniqueNameMixin, models.Model):
     )
     address = models.TextField(max_length=255, blank=True)
     country = models.CharField(max_length=50, blank=True)
+    # The city's English name, picked from the country's list (see
+    # operating/cities.py); with the country, what tells two of one name apart.
+    city = models.CharField(max_length=100, blank=True, default="")
     birthday = models.DateField(null=True, blank=True)
     group = models.ForeignKey(
         ClientGroup,
@@ -588,8 +611,8 @@ class Contact(UniqueNameMixin, models.Model):
         verbose_name_plural = "Contacts"
         constraints = [
             models.UniqueConstraint(
-                Lower("name"), "directory", name="uniq_contact_name_ci",
-                violation_error_message=_("A contact with this name already exists.")),
+                Lower("name"), "directory", "country", Lower("city"), name="uniq_contact_name_place_ci",
+                violation_error_message=_("A contact with this name, city and country already exists.")),
         ]
 
 

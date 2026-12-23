@@ -643,8 +643,8 @@ class GlobalSearch(View):
         count_all = search_type == 'all'
 
         # 1. Contacts (email and phone are ArrayFields, so we need special handling)
-        # The second line is the country, in the reader's language.
-        from operating.countries import country_name
+        # The second line is the city and country, in the reader's language.
+        from operating.cities import place_text
         if search_type in ['all', 'contacts']:
             ranked = self._ranked(Contact, query)
             contacts = ranked[:limit]
@@ -658,7 +658,7 @@ class GlobalSearch(View):
                 results.append({
                     'type': 'Contact',
                     'name': c.name,
-                    'detail': country_name(c.country) or (c.email[0] if c.email else ''),
+                    'detail': place_text(c.city, c.country) or (c.email[0] if c.email else ''),
                     'url': url,
                     'icon': 'fa-user'
                 })
@@ -677,7 +677,7 @@ class GlobalSearch(View):
                 results.append({
                     'type': 'Company',
                     'name': c.name,
-                    'detail': country_name(c.country) or c.status,
+                    'detail': place_text(c.city, c.country) or c.status,
                     'url': url,
                     'icon': 'fa-building'
                 })

@@ -617,7 +617,7 @@
 
   <script src="{% static 'erp/js/text_fold.js' %}"></script>
   <script src="{% static 'erp/js/command_palette.js' %}"></script>
-  <script>window.NEJUM_FLAGS_URL = "{% get_static_prefix %}erp/flags/";</script>
+  <script>window.NEJUM_FLAGS_URL = "{% get_static_prefix %}erp/flags/"; window.NEJUM_CITIES_URL = "{% get_static_prefix %}erp/cities/";</script>
   <script src="{% static 'erp/vendor/libphonenumber-min.js' %}"></script>
   <script src="{% static 'erp/js/country_phone.js' %}"></script>
   <script src="{% static 'erp/js/submit_shortcut.js' %}"></script>
@@ -854,6 +854,11 @@
           </div>
 
           <div class="form-group">
+            <label for="id_company_city">{% trans "City" %}</label>
+            <input type="text" name="city" id="id_company_city" class="form-input" data-city-picker data-no-country="{% trans 'Pick a country first' %}">
+          </div>
+
+          <div class="form-group">
             <label for="id_company_group">{% trans "Group" %}</label>
             <select name="group" id="id_company_group" class="form-input">
               <option value="">---------</option>
@@ -1052,6 +1057,16 @@
           <div class="form-group">
             <label for="id_main_contact_address">{% trans "Address" %}</label>
             <textarea name="address" id="id_main_contact_address" class="form-textarea" rows="2"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="id_main_contact_country">{% trans "Country" %}</label>
+            <input type="text" name="country" id="id_main_contact_country" class="form-input" data-country-picker>
+          </div>
+
+          <div class="form-group">
+            <label for="id_main_contact_city">{% trans "City" %}</label>
+            <input type="text" name="city" id="id_main_contact_city" class="form-input" data-city-picker data-no-country="{% trans 'Pick a country first' %}">
           </div>
 
           <!-- The company the contact is being added to. Shown only

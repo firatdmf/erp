@@ -181,6 +181,8 @@ class ContactCreateForm(ModelForm):
             # A code ("TR") picked from the countries, named in the reader's
             # language (erp/js/country_phone.js).
             "country": forms.TextInput(attrs={"data-country-picker": ""}),
+            # A town of that country, kept in English (operating/cities.py).
+            "city": forms.TextInput(attrs={"data-city-picker": ""}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -342,7 +344,8 @@ class ContactUpdateForm(KeepUnsentFieldsMixin, ModelForm):
     class Meta:
         model = Contact
         exclude = ["email", "phone"]
-        widgets = {"country": forms.TextInput(attrs={"data-country-picker": ""})}
+        widgets = {"country": forms.TextInput(attrs={"data-country-picker": ""}),
+                   "city": forms.TextInput(attrs={"data-city-picker": ""})}
 
 
 class CompanyForm(KeepUnsentFieldsMixin, ModelForm):
@@ -359,24 +362,9 @@ class CompanyForm(KeepUnsentFieldsMixin, ModelForm):
         widget=forms.HiddenInput(attrs={"id": "selected_contact_ids"})
     )
 
-    def clean_name(self):
-        """One company per name, whatever its case. The column's unique
-        constraint only stops an exact repeat, so "WOODLINE" beside
-        "Woodline" got through and the list filled with doubles."""
-        from django.utils.translation import gettext as _
-        name = (self.cleaned_data.get("name") or "").strip()
-        # Among its own directory's companies when it has one, else among
-        # those of the directory a new one would be filed in.
-        if self.instance.pk:
-            taken = self.instance.unique_name_scope()
-        else:
-            taken = Company.objects.here()
-        taken = taken.filter(name__iexact=name)
-        if self.instance.pk:
-            taken = taken.exclude(pk=self.instance.pk)
-        if name and taken.exists():
-            raise forms.ValidationError(_("A company with this name already exists."))
-        return name
+    # One company per name, city and country, whatever the case: the
+    # model says so (crm.models.UniqueNameMixin.clean), against the name,
+    # city and country this form is saving together.
 
     def clean_contact_ids(self):
         raw = self.cleaned_data.get("contact_ids") or ""
@@ -404,7 +392,9 @@ class CompanyForm(KeepUnsentFieldsMixin, ModelForm):
                 continue
             # One contact per name — said here, on the form, rather than
             # as a failed save after the company has been half made.
-            if name.lower() in seen or Contact.objects.here().filter(name__iexact=name).exists():
+            # Made with no city or country, so a twin is one of this name
+            # with neither (crm.models.UniqueNameMixin).
+            if name.lower() in seen or Contact(name=name).name_is_taken():
                 raise forms.ValidationError(
                     _("A contact named %(name)s already exists — pick them from "
                       "the search instead.") % {"name": name})
@@ -486,7 +476,8 @@ class CompanyForm(KeepUnsentFieldsMixin, ModelForm):
     class Meta:
         model = Company
         exclude = ["email", "phone"]  # Exclude ArrayFields, we'll handle them manually
-        widgets = {"country": forms.TextInput(attrs={"data-country-picker": ""})}
+        widgets = {"country": forms.TextInput(attrs={"data-country-picker": ""}),
+                   "city": forms.TextInput(attrs={"data-city-picker": ""})}
 
 
 class NoteForm(ModelForm):

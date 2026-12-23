@@ -51,7 +51,7 @@ in place instead of reloading the whole page.
     <div><span class="ca-code">{{ c.code }}</span></div>
     <div class="ca-name-w">
       <span class="ca-name">{{ c.name }}</span>
-      {% with country=c.crm_link.country %}{% if country %}<span class="ca-country">{{ country|country_name }}</span>{% endif %}{% endwith %}
+      {% with place=c.crm_link|place_name %}{% if place %}<span class="ca-country">{{ place }}</span>{% endif %}{% endwith %}
       <div class="ca-badges">
         {% if c.is_over_credit_limit %}<span class="ca-badge over">{% trans "Limit Exceeded" %}</span>{% endif %}
         {% if not c.is_active %}<span class="ca-badge inactive">{% trans "Inactive" %}</span>{% endif %}

@@ -23,7 +23,7 @@ from crm.models import Contact, Note
 # Single-valued fields the survivor adopts only where it has nothing of
 # its own. `name` is deliberately absent — pass --name to change it.
 FILL_FIELDS = ("company_id", "job_title", "backgroundInfo", "address",
-               "country", "birthday", "group_id")
+               "country", "city", "birthday", "group_id")
 # ArrayFields, merged as a union rather than overwritten.
 LIST_FIELDS = ("email", "phone")
 

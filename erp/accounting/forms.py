@@ -710,7 +710,8 @@ class BalanceSelect(forms.Select):
                 from operating.countries import country_line
                 # Escaped once for the attribute: the line is HTML marked
                 # safe, which the widget would otherwise print raw.
-                option["attrs"]["data-country-line"] = escape(country_line(country))
+                option["attrs"]["data-country-line"] = escape(
+                    country_line(country, getattr(instance, "city", "")))
         return option
 
 

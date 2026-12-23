@@ -10,13 +10,15 @@ and printed no name; the payment list's account search sent a parameter
 the view no longer read.
 
 So the source does not carry the word at all — not in code, comments,
-docs, class names or test fixtures. Three places are exempt, because
+docs, class names or test fixtures. Four places are exempt, because
 changing them would be wrong rather than tidy:
 
 * migrations, whose filenames are recorded in django_migrations and whose
   operations have to keep describing the schema as it stood;
 * the Turkish catalogue (locale/), where it is the right Turkish word;
-* the database, where Laleli's accounts keep the codes they were issued.
+* the database, where Laleli's accounts keep the codes they were issued;
+* the city lists (erp/static/erp/cities/), which are GeoNames' place
+  names: a town keeps its name, whatever letters it holds.
 
 Run with:
     python manage.py test accounting.test_current_account_wording
@@ -38,7 +40,7 @@ TURKISH_LETTERS = set("ğıİşçöüĞŞÇÖÜ")
 OLD_TERM = re.compile(r"(?<![A-Za-z])c[a]ri|C[a]ri|C[A]RI")
 
 SKIP_DIRS = {"migrations", "locale", "media", "staticfiles", "node_modules",
-             "__pycache__", ".git"}
+             "__pycache__", ".git", "cities"}
 TEXT_SUFFIXES = {".py", ".html", ".js", ".css", ".md", ".json", ".txt",
                  ".toml", ".yml", ".yaml", ".sh"}
 

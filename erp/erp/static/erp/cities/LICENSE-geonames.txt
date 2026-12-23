@@ -1,0 +1,6 @@
+The city lists in this folder (<country code>.json) are built from GeoNames
+(https://www.geonames.org/) by scripts/build_city_lists.py: cities5000 and
+alternateNamesV2, downloaded 2026-12-23.
+
+GeoNames data is licensed under the Creative Commons Attribution 4.0 License:
+https://creativecommons.org/licenses/by/4.0/

@@ -51,6 +51,12 @@
   </div>
 
   <div class="form-group">
+    <label for="id_edit_company_city">{% trans "City" %}</label>
+    <input type="text" name="city" id="id_edit_company_city" class="form-input"
+           value="{{ company.city|default:'' }}" data-city-picker data-no-country="{% trans 'Pick a country first' %}">
+  </div>
+
+  <div class="form-group">
     <label for="id_edit_company_bg">{% trans "Background info" %}</label>
     <textarea name="backgroundInfo" id="id_edit_company_bg" class="form-textarea" rows="3">{{ company.backgroundInfo|default:'' }}</textarea>
   </div>

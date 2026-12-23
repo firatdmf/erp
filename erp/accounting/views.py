@@ -1854,7 +1854,7 @@ class DividendFormPage:
                     "type": c.get_type_display(),
                     "currency_id": c.default_currency_id,
                     "currency_code": c.default_currency.code,
-                    "country_line": country_line(c.country),
+                    "country_line": country_line(c.country, c.city),
                     # The paired book, for an inter-company account: the
                     # page then asks which of its cash accounts paid.
                     "partner_book_id": (c.mirror_account.book_id
@@ -2028,7 +2028,7 @@ class EquityExpensePage:
                     "type": c.get_type_display(),
                     "currency_id": c.default_currency_id,
                     "currency_code": c.default_currency.code,
-                    "country_line": country_line(c.country),
+                    "country_line": country_line(c.country, c.city),
                     # The paired book, for an inter-company account: the
                     # page then asks which of its cash accounts paid.
                     "partner_book_id": (c.mirror_account.book_id

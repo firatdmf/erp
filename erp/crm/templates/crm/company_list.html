@@ -559,8 +559,8 @@
         </span>
         <div style="min-width:0;">
           <div class="ord-co-n">{{ company.name }}</div>
-          {% if company.country %}
-            <div class="ord-co-sub">{{ company.country|country_name }}</div>
+          {% if company.country or company.city %}
+            <div class="ord-co-sub">{{ company|place_name }}</div>
           {% endif %}
         </div>
         <div class="cell-email">

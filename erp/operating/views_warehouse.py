@@ -915,7 +915,7 @@ def _account_choices(book=None, include=None, suppliers_only=False):
         return [{"id": c.id, "name": c.name,
                  "type": c.get_type_display(),
                  # Flag + country, shown under the name in the picker.
-                 "country_line": country_line(c.country),
+                 "country_line": country_line(c.country, c.city),
                  # What the alım is denominated in: what we actually owe
                  # THEM. A line priced in anything else is converted into
                  # it at intake, at a rate the receipt shows and lets the

@@ -1026,61 +1026,48 @@ from operator import attrgetter
 from django.urls import reverse
 from django.http import HttpResponse
 
-@login_required
-def check_company_duplicate(request):
-    """Check if company name already exists (HTMX)"""
-    name = request.GET.get('name', '').strip()
-    input_id = request.GET.get('input_id', 'id_company_name') # Default to main form
-    
+def _same_name_notice(model, request, default_input_id):
+    """What the name box says while a name is typed (HTMX): the records
+    that already carry it, each with its city and country. A name is one
+    record's only within its place (crm.models.UniqueNameMixin), so this
+    is a pointer, not a refusal: the reader opens theirs, or gives the new
+    one its own city."""
+    import json
+    from django.utils.html import format_html, format_html_join
+    from django.utils.translation import gettext as _g
+    from operating.cities import place_text
+
+    name = request.GET.get("name", "").strip()
+    input_id = json.dumps(request.GET.get("input_id", default_input_id))
     if not name:
         return HttpResponse("")
-    
-    # Check for exact case-insensitive match
-    exists = Company.objects.here().filter(name__iexact=name).exists()
-    
-    if exists:
-        return HttpResponse(
-            f'<div class="error-message" style="color: #ef4444; font-size: 13px; margin-top: 4px;">'
-            f'<i class="fas fa-exclamation-circle"></i> This company name already exists.'
-            f'</div>'
-            f'<script>'
-            f'document.getElementById("{input_id}").style.borderColor = "#ef4444";'
-            f'</script>'
-        )
-    else:
-        return HttpResponse(
-            f'<script>'
-            f'document.getElementById("{input_id}").style.borderColor = "#e5e7eb";'
-            f'</script>'
-        )
+    same = list(model.objects.here().filter(name__iexact=name).order_by("pk")[:5])
+    colour = "#d97706" if same else "#e5e7eb"
+    script = format_html(
+        "<script>(function(){{var el=document.getElementById({});if(el)el.style.borderColor={};}})();</script>",
+        input_id, json.dumps(colour))
+    if not same:
+        return HttpResponse(script)
+    places = format_html_join(
+        "", "<li>{} — {}</li>",
+        ((r.name, place_text(r.city, r.country) or _g("no city or country yet")) for r in same))
+    return HttpResponse(format_html(
+        '<div class="error-message" style="color:#92400e; font-size:13px; margin-top:4px;">'
+        '<i class="fas fa-info-circle"></i> {}<ul style="margin:4px 0 0 18px; padding:0;">{}</ul></div>{}',
+        _g("Already in CRM under this name — open theirs, or give this one its own city:"),
+        places, script))
+
+
+@login_required
+def check_company_duplicate(request):
+    """Companies already called what is being typed (HTMX)."""
+    return _same_name_notice(Company, request, "id_company_name")
+
 
 @login_required
 def check_contact_duplicate(request):
-    """Check if contact name already exists (HTMX)"""
-    name = request.GET.get('name', '').strip()
-    input_id = request.GET.get('input_id', 'id_main_contact_name') # Default to main form
-
-    if not name:
-        return HttpResponse("")
-    
-    # Check for exact case-insensitive match
-    exists = Contact.objects.here().filter(name__iexact=name).exists()
-    
-    if exists:
-        return HttpResponse(
-            f'<div class="error-message" style="color: #ef4444; font-size: 13px; margin-top: 4px;">'
-            f'<i class="fas fa-exclamation-circle"></i> This contact name already exists.'
-            f'</div>'
-            f'<script>'
-            f'document.getElementById("{input_id}").style.borderColor = "#ef4444";'
-            f'</script>'
-        )
-    else:
-        return HttpResponse(
-            f'<script>'
-            f'document.getElementById("{input_id}").style.borderColor = "#e5e7eb";'
-            f'</script>'
-        )
+    """Contacts already called what is being typed (HTMX)."""
+    return _same_name_notice(Contact, request, "id_main_contact_name")
 
 
 
@@ -1181,7 +1168,7 @@ def search_contacts_only(request):
                         f'<div class="contact-avatar">{initial}</div>'
                         f'<div class="contact-info">'
                         f'<div class="contact-name">{item.name}</div>'
-                        f'{country_line(item.country)}'
+                        f'{country_line(item.country, item.city)}'
                         f'<div class="contact-details">{email_str}{company_str}</div>'
                         f'</div>'
                         f'</div>'
@@ -1194,7 +1181,7 @@ def search_contacts_only(request):
             for item in resultsContact:
                 response.write(
                     f"<li onclick=\"selectContact('{item.name}', '{item.pk}')\" style='cursor: pointer;'>"
-                    f"<i class='fa fa-user'></i> {name_with_country(item.name, item.country)}"
+                    f"<i class='fa fa-user'></i> {name_with_country(item.name, item.country, item.city)}"
                     f"</li>"
                 )
             response.write("</ul>")
@@ -1229,7 +1216,7 @@ class add_contact_to_company(View):
                     f'<i class="fa fa-user contact-icon"></i>'
                     f'<div>'
                     f'<a href="{url}" class="contact-name">{contact_item.name}</a>'
-                    f'{country_line(contact_item.country)}'
+                    f'{country_line(contact_item.country, contact_item.city)}'
                     f'{job_title_html}'
                     f'</div>'
                     f'</div>'
@@ -1269,7 +1256,7 @@ def company_search(request):
         for company in companies:
             # Handle both contact form and task form
             html += f"""<li onclick="selectCompany('{company.name}', '{company.pk}')" style="cursor: pointer;">
-                <i class="fa fa-building"></i> {name_with_country(company.name, company.country)}
+                <i class="fa fa-building"></i> {name_with_country(company.name, company.country, company.city)}
             </li>"""
         html += "</ul>"
     else:
@@ -1315,7 +1302,7 @@ def task_attach_search(request):
             "<li class='attach-result' data-type='company' "
             f"data-pk='{company.pk}' data-name=\"{escape(company.name)}\" "
             "style='cursor:pointer;'>"
-            f"<i class='fa fa-building'></i> {name_with_country(company.name, company.country)}"
+            f"<i class='fa fa-building'></i> {name_with_country(company.name, company.country, company.city)}"
             "<span class='attach-result-kind'>Company</span>"
             "</li>"
         )
@@ -1332,7 +1319,7 @@ def task_attach_search(request):
             "<li class='attach-result' data-type='contact' "
             f"data-pk='{contact.pk}' data-name=\"{escape(contact.name)}\" "
             "style='cursor:pointer;'>"
-            f"<i class='fa fa-user'></i> {name_with_country(contact.name, contact.country)}{subtitle}"
+            f"<i class='fa fa-user'></i> {name_with_country(contact.name, contact.country, contact.city)}{subtitle}"
             "<span class='attach-result-kind'>Contact</span>"
             "</li>"
         )
@@ -1388,7 +1375,7 @@ def customer_autocomplete(request):
             f"data-type='contact' data-pk='{contact.pk}' "
             f"data-name=\"{escape(contact.name)}\" "
             "style='cursor:pointer;'>"
-            f"<i class='fa fa-user'></i> {name_with_country(contact.name, contact.country)}"
+            f"<i class='fa fa-user'></i> {name_with_country(contact.name, contact.country, contact.city)}"
             "</li>"
         )
     for company in companies:
@@ -1397,7 +1384,7 @@ def customer_autocomplete(request):
             f"data-type='company' data-pk='{company.pk}' "
             f"data-name=\"{escape(company.name)}\" "
             "style='cursor:pointer;'>"
-            f"<i class='fa fa-briefcase'></i> {name_with_country(company.name, company.country)}"
+            f"<i class='fa fa-briefcase'></i> {name_with_country(company.name, company.country, company.city)}"
             "</li>"
         )
     if not contacts and not companies:

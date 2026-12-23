@@ -310,6 +310,13 @@ class CurrentAccount(models.Model):
         link = self.crm_link
         return (link.country if link else "") or self.billing_country
 
+    @property
+    def city(self):
+        """The city lists show beside that country: its CRM record's (the
+        billing city is an invoice address, often the shop's own)."""
+        link = self.crm_link
+        return link.city if link else ""
+
     # ── One name per party ────────────────────────────────────────────
     # A linked account is called what its CRM record is called. The two
     # used to be typed separately and drifted ("OLEG" beside "OLEG

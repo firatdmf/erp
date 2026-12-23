@@ -145,6 +145,22 @@ def country_line(value):
     return line(value)
 
 
+@register.filter
+def place_line(record):
+    """Flag + "City, Country" of a CRM record (or an account, through its
+    record): the faded line under its name that tells two of one name
+    apart. See operating/countries.py."""
+    from operating.countries import country_line as line
+    return line(getattr(record, "country", ""), getattr(record, "city", ""))
+
+
+@register.filter
+def place_name(record):
+    """ "Makhachkala, Russia" of a CRM record, in the reader's language."""
+    from operating.cities import place_text
+    return place_text(getattr(record, "city", ""), getattr(record, "country", ""))
+
+
 @register.simple_tag
 def country_choices():
     """(code, name) for every country, for a country <select>."""

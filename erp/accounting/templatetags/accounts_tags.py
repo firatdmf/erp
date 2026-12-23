@@ -155,3 +155,23 @@ def money(value, decimals=2):
     # replaces, rounds it. Quantise first so the digits do not change.
     amount = amount.quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP)
     return number_format(amount, decimal_pos=decimals, force_grouping=True)
+
+
+@register.filter(name="money_in")
+def money_in(value, symbol):
+    """An amount with its currency sign: {{ balance|money_in:symbol }}.
+
+    The minus goes in front of the sign — "−$445.53", never "$-445.53",
+    which is what writing the symbol and then a signed |money printed.
+    A true minus (U+2212), as the statements already print for credits.
+    """
+    if value is None or value == "":
+        return value
+    try:
+        amount = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return value
+    figure = money(abs(amount))
+    # Rounded the way money() rounds, so -0.004 is "$0.00", not "−$0.00".
+    sign = "−" if figure.strip("0.,") and amount < 0 else ""
+    return f"{sign}{symbol or ''}{figure}"

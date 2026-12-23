@@ -27,7 +27,7 @@
           {% if inv.type == 'purchase_return' %}{{ inv.get_type_display }}{% else %}{{ inv.get_status_display }}{% endif %}
         </span>
         <div class="od-order-total">
-          <span>{{ inv.currency.symbol|default:inv.currency.code }}</span>{{ inv.total|money }}
+          {% with sym=inv.currency.symbol|default:inv.currency.code %}{{ inv.total|money_in:sym }}{% endwith %}
         </div>
         <i class="fa fa-chevron-right od-order-chev"></i>
       </a>

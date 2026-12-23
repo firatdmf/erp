@@ -160,7 +160,7 @@
             <td><span class="sa-code">{{ current_account.code }}</span></td>
             <td><a class="sa-name" href="{% url 'accounts:detail' current_account.pk %}">{{ current_account.name }}</a></td>
             <td><span class="sa-book">{{ current_account.book.name }}</span></td>
-            <td class="num pos">{{ current_account.display_currency_symbol }}{{ current_account.cached_balance|money }}</td>
+            <td class="num pos">{{ current_account.cached_balance|money_in:current_account.display_currency_symbol }}</td>
           </tr>
           {% endfor %}
         </tbody>

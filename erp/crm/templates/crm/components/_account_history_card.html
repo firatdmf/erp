@@ -1,4 +1,4 @@
-{% load i18n accounts_tags %}
+{% load i18n accounts_tags accounting_tags %}
 {% comment %}
   A client's ledger account in every book, pickable for one combined
   statement. Renders nothing for a sales rep.
@@ -9,9 +9,72 @@
 <section class="od-card">
   <div class="od-card-h">
     <i class="fa fa-book card-ico"></i>
-    <h3>{% trans "Account history" %}{% if current_account_accounts %} <span class="od-account-total">({{ current_account_accounts.0.display_currency_symbol }}{{ current_account_total|money }})</span>{% endif %}</h3>
+    <h3>{% trans "Account history" %}</h3>
     <span class="od-card-sub">{{ current_account_accounts|length }} {% blocktrans count counter=current_account_accounts|length %}account{% plural %}accounts{% endblocktrans %}</span>
   </div>
+  {% comment %}
+    One line per currency the client's accounts trade in: what is owed to
+    us, what we owe (one book can owe them while another is owed), and
+    the net. Then the whole in the base currency at today's rates, under
+    Net, the column it adds up. The (i) opens the sum, on hover, or on
+    tap/focus on a phone, so the total can be checked rather than
+    trusted. One currency owed one way only says no more than the total,
+    which then stands alone; all in base, there is no sum to open.
+    crm.views._accounts_total.
+  {% endcomment %}
+  {% if current_account_accounts %}
+    {% with base_sym=current_account_accounts.0.display_currency_symbol %}
+    <div class="od-account-total">
+      <table class="od-account-lines">
+        {% if current_account_show_lines %}
+          <thead>
+            <tr><th></th><th>{% trans "Owes Us" %}</th><th>{% trans "We Owe" %}</th><th>{% trans "Net" %}</th></tr>
+          </thead>
+          <tbody>
+            {% for t in current_account_currency_totals %}
+              <tr>
+                <th scope="row">{{ t.code }}</th>
+                <td>{% if t.owes_us %}{{ t.owes_us|money_in:t.symbol }}{% else %}<span class="none">—</span>{% endif %}</td>
+                <td>{% if t.we_owe %}{{ t.we_owe|money_in:t.symbol }}{% else %}<span class="none">—</span>{% endif %}</td>
+                <td class="net">{{ t.amount|money_in:t.symbol }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        {% endif %}
+        <tfoot>
+          <tr class="is-total">
+            <th colspan="3" scope="row">
+              <span class="od-account-lbl">{% trans "Total" %} · {{ current_account_total_label }}
+              {% if current_account_converted %}
+                <span class="od-account-math">
+                  <button type="button" aria-label="{% trans 'How the total is worked out' %}"><i class="fa fa-info-circle"></i></button>
+                  <div class="od-account-math-pop" role="tooltip">
+                    <p>{% trans "Every currency, at today's exchange rate:" %}</p>
+                    <table>
+                      {% for t in current_account_currency_totals %}
+                        <tr>
+                          <td>{{ t.amount|money_in:t.symbol }}</td>
+                          <td>{% if not t.foreign %}{% elif t.rate %}× {{ t.rate|format_rate }} <span class="pair">{{ t.code }}→{{ current_account_base_code }}</span>{% else %}<span class="pair">{% trans "no rate today: the books' figure" %}</span>{% endif %}</td>
+                          <td>= {{ t.base|money_in:base_sym }}</td>
+                        </tr>
+                      {% endfor %}
+                      <tr class="sum"><td>{% trans "Total" %}</td><td></td><td>= {{ current_account_total|money_in:base_sym }}</td></tr>
+                    </table>
+                    {% if current_account_book_total != current_account_total %}
+                      <p class="note">{% blocktrans with amount=current_account_book_total|money_in:base_sym %}The books carry {{ amount }}: each entry at the rate on its own day.{% endblocktrans %}</p>
+                    {% endif %}
+                  </div>
+                </span>
+              {% endif %}
+              </span>
+            </th>
+            <td class="od-account-base">{{ current_account_total|money_in:base_sym }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    {% endwith %}
+  {% endif %}
   {% comment %}
     Pick accounts, print or export — the same gesture as Order
     history, because it answers the same question. A client holds
@@ -51,12 +114,27 @@
             <div class="od-order-num">{{ a.book.name }}</div>
             <div class="od-order-date">{{ a.code }} · {{ a.default_currency.code }}{% if a.held_by_company %} · {{ a.company.name }}{% endif %}</div>
           </div>
-          <span class="ord-status {% if a.cached_balance > 0 %}pending{% elif a.cached_balance < 0 %}cancelled{% else %}completed{% endif %}">
-            <span class="ord-status-dot"></span>{{ a.balance_label }}
-          </span>
-          <div class="od-order-total">
-            <span>{{ a.display_currency_symbol }}</span>{{ a.cached_balance|money }}
-          </div>
+          {% comment %}
+            An account that trades in another currency reads in it, as on
+            its own page; the base figure sits under it, because that is
+            what the total in the title adds up.
+          {% endcomment %}
+          {% if a.own_balance is not None %}
+            <span class="ord-status {% if a.own_balance > 0 %}pending{% elif a.own_balance < 0 %}cancelled{% else %}completed{% endif %}">
+              <span class="ord-status-dot"></span>{{ a.own_balance_label }}
+            </span>
+            <div class="od-order-total">
+              {{ a.own_balance|money_in:a.own_symbol }}
+              <div class="od-order-base" title="{% trans "The same entries in the book's currency, each at the rate on its own date. This is the figure the account lists and the credit limit use." %}">{{ a.cached_balance|money_in:a.display_currency_symbol }}</div>
+            </div>
+          {% else %}
+            <span class="ord-status {% if a.cached_balance > 0 %}pending{% elif a.cached_balance < 0 %}cancelled{% else %}completed{% endif %}">
+              <span class="ord-status-dot"></span>{{ a.balance_label }}
+            </span>
+            <div class="od-order-total">
+              {{ a.cached_balance|money_in:a.display_currency_symbol }}
+            </div>
+          {% endif %}
           <i class="fa fa-chevron-right od-order-chev"></i>
         </a>
       </div>

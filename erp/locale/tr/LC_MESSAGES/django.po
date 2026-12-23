@@ -18110,6 +18110,14 @@ msgstr "Bir hesap seçin"
 msgid "Where did the money go in %(book)s?"
 msgstr "Para %(book)s tarafında nereye gitti?"
 
+#, python-format
+msgid "%(book)s received or paid out the money through this cash account. %(book)s's books show it too."
+msgstr "%(book)s parayı bu kasadan aldı ya da ödedi. %(book)s defterleri de bunu gösterir."
+
+#, python-format
+msgid "The debt moves onto this account in %(book)s. %(book)s's books show it too."
+msgstr "Borç %(book)s içinde bu hesaba geçer. %(book)s defterleri de bunu gösterir."
+
 msgid "Into one of its cash accounts"
 msgstr "Kasalarından birine"
 
@@ -18119,15 +18127,35 @@ msgstr "Hesaplarından birine"
 msgid "Type an account name or code…"
 msgstr "Hesap adı ya da kodu yazın…"
 
-#: accounting/templates/accounting/partials/transfer_other_book.html
-#, python-format
-msgid "%(book)s records this transfer too: through the cash account you pick, or on the account you pick."
-msgstr "%(book)s de bu virmanı kaydeder: seçtiğiniz kasadan ya da seçtiğiniz hesapta."
+msgid "File"
+msgstr "Dosya"
+
+msgid "Attach an item to this customer"
+msgstr "Bu müşteriye bir öğe ekle"
 
 #, python-format
-msgid "The money went in or out of this %(book)s cash account."
-msgstr "Para %(book)s'in bu kasasına girdi ya da oradan çıktı."
+msgid "Filed on %(name)s."
+msgstr "%(name)s kaydına eklendi."
+
+msgid "A company named %(name)s already exists — search for it and link it instead."
+msgstr "%(name)s adlı bir firma zaten var — arayıp onu bağlayın."
+
+msgid "Customer type"
+msgstr "Müşteri türü"
+
+msgid "Contact (person)"
+msgstr "Kişi"
+
+msgid "Walk-in customer"
+msgstr "Mağaza müşterisi"
 
 #, python-format
-msgid "%(book)s took the debt over: this account carries it."
-msgstr "Borcu %(book)s üstlendi: bu hesap taşır."
+msgid "Change the customer of this order from %(old)s to %(new)s?"
+msgstr "Bu siparişin müşterisi %(old)s yerine %(new)s olarak değiştirilsin mi?"
+
+#, python-format
+msgid "Make %(new)s the customer of this order?"
+msgstr "%(new)s bu siparişin müşterisi yapılsın mı?"
+
+msgid "Placed online by the customer, so its customer can't be changed."
+msgstr "Müşteri tarafından internetten verildi, bu yüzden müşterisi değiştirilemez."

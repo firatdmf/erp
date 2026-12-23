@@ -155,9 +155,9 @@
             </div>
           </td>
           <td class="num {% if r.balance > 0 %}pos{% elif r.balance < 0 %}neg{% else %}muted{% endif %}">
-            {{ r.current_account.default_currency.symbol }}{{ r.balance|money }}
+            {{ r.balance|money_in:r.current_account.default_currency.symbol }}
           </td>
-          <td class="num">{{ r.current_account.default_currency.symbol }}{{ r.credit_limit|money }}</td>
+          <td class="num">{{ r.credit_limit|money_in:r.current_account.default_currency.symbol }}</td>
           <td>
             <div class="cl-bar-wrap">
               <div class="cl-bar">
@@ -169,7 +169,7 @@
             </div>
           </td>
           <td class="num {% if r.available < 0 %}danger{% endif %}">
-            {{ r.current_account.default_currency.symbol }}{{ r.available|money }}
+            {{ r.available|money_in:r.current_account.default_currency.symbol }}
           </td>
         </tr>
         {% endfor %}

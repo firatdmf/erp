@@ -363,7 +363,7 @@
         <span><i data-lucide="clock"></i>{% trans "Term" %}: {{ current_account.payment_term_days }} {% trans "days" %}</span>
         {% if current_account.credit_limit %}
           <span class="cd-dot"></span>
-          <span><i data-lucide="shield"></i>{% trans "Limit" %}: {{ current_account.display_currency_symbol }}{{ current_account.credit_limit|money }}</span>
+          <span><i data-lucide="shield"></i>{% trans "Limit" %}: {{ current_account.credit_limit|money_in:current_account.display_currency_symbol }}</span>
         {% endif %}
         {% if current_account.mirror_account %}
           <span class="cd-dot"></span>
@@ -408,7 +408,7 @@
             {% endif %}
             {% if fx and not fx.unavailable and fx.difference != 0 %}
             <div class="fx-panel">
-              <div class="fx-row"><span>{% trans "Owed" %}</span><b>{{ fx.symbol }}{{ fx.own_balance|money }}</b></div>
+              <div class="fx-row"><span>{% trans "Owed" %}</span><b>{{ fx.own_balance|money_in:fx.symbol }}</b></div>
               <div class="fx-row"><span>{% trans "Carried by the book" %}</span><b>{{ fx.base_code }} {{ fx.base_balance|money }}</b></div>
               <div class="fx-row"><span>{% blocktrans with rate=fx.rate|format_rate %}Worth at {{ rate }}{% endblocktrans %}</span><b>{{ fx.base_code }} {{ fx.base_at_rate|money }}</b></div>
               <div class="fx-row fx-diff">
@@ -432,7 +432,7 @@
           <div class="sub">{{ current_account.balance_label }}</div>
           {% endif %}
           {% if open_orders.count %}
-            <div class="alt" title="{% trans "Orders not completed yet. They are added to the balance when they ship." %}">{% blocktrans count n=open_orders.count %}{{ n }} open order not billed yet{% plural %}{{ n }} open orders not billed yet{% endblocktrans %}: {% for t in open_orders.totals %}{{ t.symbol }}{{ t.amount|money }}{% if not forloop.last %} + {% endif %}{% endfor %}</div>
+            <div class="alt" title="{% trans "Orders not completed yet. They are added to the balance when they ship." %}">{% blocktrans count n=open_orders.count %}{{ n }} open order not billed yet{% plural %}{{ n }} open orders not billed yet{% endblocktrans %}: {% for t in open_orders.totals %}{{ t.amount|money_in:t.symbol }}{% if not forloop.last %} + {% endif %}{% endfor %}</div>
           {% endif %}
           {% if current_account.is_over_credit_limit %}
             <div class="warn"><i data-lucide="alert-triangle"></i>{% trans "Credit limit exceeded" %}</div>
@@ -496,7 +496,7 @@
                 {% endif %}
               </td>
               <td class="num o-items" data-label="{% trans "Items" %}">{{ o.items.count }}</td>
-              <td class="num o-total">{{ o.currency_symbol }}{{ o.total_value|money }}</td>
+              <td class="num o-total">{{ o.total_value|money_in:o.currency_symbol }}</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -597,7 +597,7 @@
                   {% if m.own_fx %}{% with cur=current_account.own_currency %}<span class="cd-fx">{{ cur.symbol|default:cur.code }}{{ m.own_fx.amount|absval|money }} @ {{ m.own_fx.rate|format_rate }}</span>{% endwith %}{% endif %}
                 {% elif fx %}<span class="cd-fx">{{ fx.base_symbol }}{{ fx.base_amount|absval|money }} @ {{ fx.rate|format_rate }}</span>{% endif %}
               </td>
-              <td class="num mv-bal" data-label="{% trans "Balance" %}">{{ m.balance_after|money }}</td>
+              <td class="num mv-bal" data-label="{% trans "Balance" %}">{{ m.balance_after|money_in:balance_symbol }}</td>
             </tr>
             {% endwith %}
             {% endfor %}
@@ -623,7 +623,7 @@
           <div class="cd-info">
             <div class="row"><div class="lbl">{% trans "Currency" %}</div><div class="val">{{ current_account.default_currency.code }}</div></div>
             <div class="row"><div class="lbl">{% trans "Payment Term" %}</div><div class="val">{{ current_account.payment_term_days }} {% trans "days" %}</div></div>
-            <div class="row"><div class="lbl">{% trans "Credit Limit" %}</div><div class="val">{{ current_account.display_currency_symbol }}{{ current_account.credit_limit|money }}</div></div>
+            <div class="row"><div class="lbl">{% trans "Credit Limit" %}</div><div class="val">{{ current_account.credit_limit|money_in:current_account.display_currency_symbol }}</div></div>
             <div class="row"><div class="lbl">{% trans "Discount" %}</div><div class="val">%{{ current_account.discount_rate }}</div></div>
           </div>
         </div>

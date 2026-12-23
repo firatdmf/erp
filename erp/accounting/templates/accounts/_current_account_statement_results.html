@@ -4,7 +4,7 @@
 <div class="st-summary">
   <div class="st-stat">
     <div class="lbl">{% trans "Opening Balance" %}</div>
-    <div class="val {% if opening > 0 %}pos{% elif opening < 0 %}neg{% endif %}">{{ currency_symbol }}{{ opening|money }}</div>
+    <div class="val {% if opening > 0 %}pos{% elif opening < 0 %}neg{% endif %}">{{ opening|money_in:currency_symbol }}</div>
   </div>
   <div class="st-stat">
     <div class="lbl">{% trans "Total Debit" %}</div>
@@ -16,7 +16,7 @@
   </div>
   <div class="st-stat">
     <div class="lbl">{% trans "Closing Balance" %}</div>
-    <div class="val {% if closing > 0 %}pos{% elif closing < 0 %}neg{% endif %}">{{ currency_symbol }}{{ closing|money }}</div>
+    <div class="val {% if closing > 0 %}pos{% elif closing < 0 %}neg{% endif %}">{{ closing|money_in:currency_symbol }}</div>
   </div>
 </div>
 
@@ -54,7 +54,7 @@
       {% if sort != 'desc' %}
       <tr class="opening">
         <td colspan="6">{% trans "Opening Balance" %}</td>
-        <td class="num">{{ currency_symbol }}{{ opening|money }}</td>
+        <td class="num">{{ opening|money_in:currency_symbol }}</td>
         <td class="no-print"></td>
       </tr>
       {% endif %}
@@ -147,7 +147,7 @@
             {% elif fx %}<span class="st-fx">{{ fx.currency.code }} · {{ fx.base_symbol }}{{ fx.base_amount|absval|format_money }} @ {{ fx.rate|format_rate }}</span>{% endif %}
           {% else %}—{% endif %}
         </td>
-        <td class="num">{{ currency_symbol }}{{ r.balance_after|money }}</td>
+        <td class="num">{{ r.balance_after|money_in:currency_symbol }}</td>
         <td class="st-actions no-print">
           {% if r.editable %}
             <span class="st-act-group">
@@ -190,7 +190,7 @@
       {% if sort == 'desc' %}
       <tr class="opening">
         <td colspan="6">{% trans "Opening Balance" %}</td>
-        <td class="num">{{ currency_symbol }}{{ opening|money }}</td>
+        <td class="num">{{ opening|money_in:currency_symbol }}</td>
         <td class="no-print"></td>
       </tr>
       {% endif %}
@@ -200,7 +200,7 @@
         <td colspan="4">{% trans "Total" %}</td>
         <td class="num pos">+{{ currency_symbol }}{{ debit_total|money }}</td>
         <td class="num neg">−{{ currency_symbol }}{{ credit_total|money }}</td>
-        <td class="num">{{ currency_symbol }}{{ closing|money }}</td>
+        <td class="num">{{ closing|money_in:currency_symbol }}</td>
         <td class="no-print"></td>
       </tr>
     </tfoot>

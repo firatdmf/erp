@@ -209,7 +209,7 @@
           </div>
           <div class="pd-info">
             <div class="row"><div class="lbl">{% trans "Date" %}</div><div class="val">{{ payment.date|date:"d.m.Y" }}</div></div>
-            <div class="row"><div class="lbl">{% trans "Amount" %}</div><div class="val amt">{{ payment.currency.symbol }}{{ payment.amount|money }} {{ payment.currency.code }}</div></div>
+            <div class="row"><div class="lbl">{% trans "Amount" %}</div><div class="val amt">{{ payment.amount|money_in:payment.currency.symbol }} {{ payment.currency.code }}</div></div>
             {# Only for a payment that converted — into the book's currency, or into the account's when the account keeps its own. #}
             {% payment_conversion_facts payment as fx %}
             {% include "accounts/partials/fx_conversion.html" with fx=fx %}
@@ -289,7 +289,7 @@
           <div class="pd-mini-name">{{ payment.cash_account.label }}</div>
           <div class="pd-mini-sub">
             {{ payment.cash_account.currency.code }}
-            <br>{% trans "Current balance:" %} <strong>{{ payment.cash_account.currency.symbol }}{{ payment.cash_account.balance|money }}</strong>
+            <br>{% trans "Current balance:" %} <strong>{{ payment.cash_account.balance|money_in:payment.cash_account.currency.symbol }}</strong>
           </div>
           <div class="pd-applied-note">
             {% if payment.cash_sign == 1 %}+{% else %}−{% endif %}{{ payment.amount|money }} {% trans "applied" %}

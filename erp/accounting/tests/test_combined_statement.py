@@ -335,14 +335,91 @@ class TheCardOnTheCrmPage(CombinedStatementBase):
         self._both()
         r = self.client.get(reverse("crm:contact_detail", args=[self.contact.pk]))
         self.assertEqual(r.context["current_account_total"], Decimal("227.04"))
-        self.assertContains(r, '<span class="od-account-total">($227.04)')
+        self.assertContains(r, '<td class="od-account-base">$227.04</td>')
 
     def test_the_total_groups_thousands(self):
         self._both()
         self._move(self.ergene_account, "1500000.00", 3)
         r = self.client.get(reverse("crm:contact_detail", args=[self.contact.pk]))
-        self.assertContains(r, '<span class="od-account-total">($1,500,227.04)')
-        self.assertContains(r, "<span>$</span>1,499,470.34")
+        self.assertContains(r, '<td class="od-account-base">$1,500,227.04</td>')
+        self.assertContains(r, "$1,499,470.34")
+
+    def _euro_and_dollar(self):
+        eur = CurrencyCategory.objects.create(code="EUR", name="Euro", symbol="€")
+        account = CurrentAccount.objects.create(
+            book=self.laleli, code="ACC-128", name="TATYANA VARSOVA",
+            contact=self.contact, default_currency=eur)
+        self._move(account, "2262.10", 4, currency=eur,
+                   exchange_rate=Decimal("1.16066"), amount_base=Decimal("2625.46"))
+        self._move(self.laleli_account, "-445.53", 1)
+
+    def _rate_today(self, rate):
+        from datetime import date
+        from accounting import services
+        from accounting.models import CurrencyExchangeRate
+        services._RATE_MEMO.clear()
+        CurrencyExchangeRate.objects.create(
+            from_currency="EUR", to_currency="USD", rate=Decimal(rate), date=date.today())
+
+    def test_a_euro_account_reads_in_euros_with_its_dollars_under_it(self):
+        """A euro account's row showed only the dollar figure the book
+        carries; its own page reads in euros, and so does its row now. The
+        book's dollars stay under it."""
+        self._euro_and_dollar()
+        self._rate_today("1.20")
+        r = self.client.get(reverse("crm:contact_detail", args=[self.contact.pk]))
+        self.assertContains(r, "€2,262.10")
+        self.assertContains(r, '">$2,625.46</div>')
+        # The dollar account keeps its one dollar figure.
+        self.assertContains(r, "−$445.53")
+
+    def test_the_total_is_every_currency_at_todays_rate(self):
+        """Each currency with what it means for us, then the whole at
+        today's rate — not the books' figure, which converted each entry
+        on its own day — with the sum behind the (i)."""
+        self._euro_and_dollar()
+        self._rate_today("1.20")
+        r = self.client.get(reverse("crm:contact_detail", args=[self.contact.pk]))
+        # 2,262.10 × 1.20 = 2,714.52; less 445.53 = 2,268.99.
+        self.assertEqual(r.context["current_account_total"], Decimal("2268.99"))
+        self.assertEqual(r.context["current_account_book_total"], Decimal("2179.93"))
+        # One line per currency: owes us, we owe, net.
+        self.assertContains(r, '<th scope="row">USD</th>')
+        self.assertContains(r, '<td class="net">−$445.53</td>')
+        self.assertContains(r, '<th scope="row">EUR</th>')
+        self.assertContains(r, '<td class="net">€2,262.10</td>')
+        self.assertContains(r, '<td class="od-account-base">$2,268.99</td>')
+        # The sum, line by line.
+        self.assertContains(r, 'class="od-account-math"')
+        self.assertContains(r, "<td>= $2,714.52</td>")
+        self.assertContains(r, "EUR→USD")
+        self.assertContains(r, "The books carry $2,179.93")
+
+    def test_a_currency_with_no_rate_today_counts_at_the_books_figure(self):
+        self._euro_and_dollar()
+        from unittest import mock
+        with mock.patch("accounting.services.get_exchange_rate", return_value=None):
+            r = self.client.get(reverse("crm:contact_detail", args=[self.contact.pk]))
+        self.assertEqual(r.context["current_account_total"], Decimal("2179.93"))
+        self.assertContains(r, "no rate today")
+
+    def test_money_owed_both_ways_shows_both_and_nets_them(self):
+        """One book owes the client while another is owed — the line says
+        both, and nets them, even in one currency. Nothing was converted,
+        so there is no sum to open."""
+        self._both()
+        self._move(self.laleli_account, "100.00", 3)
+        r = self.client.get(reverse("crm:contact_detail", args=[self.contact.pk]))
+        self.assertContains(r, "<td>$856.70</td>")
+        self.assertContains(r, "<td>−$529.66</td>")
+        self.assertContains(r, '<td class="net">$327.04</td>')
+        self.assertNotContains(r, 'class="od-account-math"')
+
+    def test_one_currency_owed_one_way_is_the_total_alone(self):
+        self._move(self.laleli_account, "756.70", 1)
+        r = self.client.get(reverse("crm:contact_detail", args=[self.contact.pk]))
+        self.assertNotContains(r, 'class="net"')
+        self.assertContains(r, '<td class="od-account-base">$756.70</td>')
 
     def test_a_sales_rep_does_not_see_the_card(self):
         from authentication.models import Permission
@@ -359,7 +436,7 @@ class TheCardOnTheCrmPage(CombinedStatementBase):
     def test_no_total_is_drawn_without_an_account(self):
         contact = Contact.objects.create(name="Nobody")
         r = self.client.get(reverse("crm:contact_detail", args=[contact.pk]))
-        self.assertNotContains(r, '<span class="od-account-total">')
+        self.assertNotContains(r, 'class="od-account-total"')
 
     def test_the_company_page_offers_them_too(self):
         company = Company.objects.create(name="Karven Tekstil")

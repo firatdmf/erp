@@ -1367,6 +1367,10 @@ class CurrentAccountDetail(View):
             "today_rate": today_rate,
             "fx": fx,
             "movements": movements_with_balance,
+            # The Balance column walks the own-currency figure when there
+            # is one, the base figure otherwise — and says which.
+            "balance_symbol": ((current_account.own_currency.symbol or current_account.own_currency.code)
+                               if own_balance is not None else current_account.display_currency_symbol),
             "movement_count": movement_count,
             "movements_shown": len(movements_with_balance),
             "recent_orders": recent_orders,

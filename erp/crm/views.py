@@ -44,9 +44,82 @@ def _accounts_total(accounts):
     cached_balance is a base-currency sum on every account whatever it
     trades in (see CurrentAccount.display_currency_symbol), so the books
     add up directly — no conversion, and no mixing of lira with dollars.
+
+    Each row also reads in the account's own currency (own_balance, with
+    its own label), the way the account page does; None for a base
+    account or one whose ledger cannot all be converted, and the row then
+    shows the base figure alone.
+
+    current_account_currency_totals is one line per currency, as the rows
+    print them: base first, then the others by code. Each line keeps what
+    is owed to us (owes_us) apart from what we owe (we_owe) — one book can
+    owe the client while another is owed — and nets them (amount). A row
+    that fell back to its base figure counts under the base currency, as
+    it reads.
+
+    current_account_total is those currencies at TODAY's rate into base —
+    what the client stands at now, the question the card answers — and
+    each currency carries its rate and base figure so the page can show
+    the sum. A currency with no rate today counts at the figure the books
+    carry for it (each entry at its own day's rate) and says so.
+    current_account_book_total is that carried figure for the whole card.
     """
-    from decimal import Decimal
-    return {"current_account_total": sum((a.cached_balance for a in accounts), Decimal("0.00"))}
+    from datetime import date
+    from decimal import Decimal, ROUND_HALF_UP
+    from django.conf import settings
+    from accounting.models_accounts import CurrentAccount
+    from accounting.services import get_exchange_rate
+
+    base_code = getattr(settings, "BASE_CURRENCY_CODE", "USD")
+    groups = {}
+    for a in accounts:
+        a.own_balance = a.own_currency_balance()
+        if a.own_balance is not None:
+            a.own_balance_label = a.label_for(a.own_balance)
+            currency = a.default_currency
+            a.own_symbol = currency.symbol or currency.code
+            key = (1, currency.code, a.own_symbol)
+            amount = a.own_balance
+        else:
+            key = (0, base_code, a.display_currency_symbol)
+            amount = a.cached_balance
+        group = groups.setdefault(key, {"owes_us": Decimal("0.00"), "we_owe": Decimal("0.00"),
+                                        "book": Decimal("0.00")})
+        group["owes_us" if amount > 0 else "we_owe"] += amount
+        group["book"] += a.cached_balance
+
+    totals = []
+    for (foreign, code, symbol), group in sorted(groups.items()):
+        net = group["owes_us"] + group["we_owe"]
+        rate = Decimal("1")
+        if foreign:
+            rate = get_exchange_rate(code, base_code, on_date=date.today())
+            rate = Decimal(str(rate)) if rate else None
+        if rate is None:
+            base = group["book"]
+        else:
+            base = (net * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        totals.append({
+            "symbol": symbol, "code": code, "amount": net,
+            "owes_us": group["owes_us"], "we_owe": group["we_owe"],
+            "foreign": bool(foreign), "rate": rate, "base": base,
+        })
+    book_total = sum((a.cached_balance for a in accounts), Decimal("0.00"))
+    total = sum((t["base"] for t in totals), Decimal("0.00"))
+    return {
+        "current_account_total": total,
+        "current_account_total_label": CurrentAccount.label_for(total),
+        "current_account_book_total": book_total,
+        "current_account_base_code": base_code,
+        "current_account_currency_totals": totals,
+        # All in base: nothing was converted, and there is no sum to show.
+        "current_account_converted": any(t["foreign"] for t in totals),
+        # The lines say more than the total only with a second currency,
+        # or with money owed both ways; otherwise the total alone.
+        "current_account_show_lines": len(totals) > 1 or any(
+            t["owes_us"] and t["we_owe"] for t in totals),
+    }
+
 
 
 # Create your views here.

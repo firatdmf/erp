@@ -69,7 +69,7 @@ place instead of reloading the whole page.
             <span class="pl-badge-dot"></span>{{ p.get_status_display }}
           </span>
         </td>
-        <td class="num">{{ p.currency.symbol }}{{ p.amount|money }}</td>
+        <td class="num">{{ p.amount|money_in:p.currency.symbol }}</td>
         <td class="pl-row-actions">
           <a class="pl-go" href="{% url 'accounts:detail' p.current_account.pk %}"
              title="{% trans 'Open current account' %}">

@@ -67,7 +67,7 @@
               {% blocktrans with cur=p.currency %}No rate for {{ cur }} today, so this account cannot be measured.{% endblocktrans %}
             </td>
           {% else %}
-            <td style="padding:10px 14px;" class="num">{{ p.symbol }}{{ p.own_balance|money }}</td>
+            <td style="padding:10px 14px;" class="num">{{ p.own_balance|money_in:p.symbol }}</td>
             <td style="padding:10px 14px;" class="num">{{ p.base_code }} {{ p.base_balance|money }}</td>
             <td style="padding:10px 14px;" class="num">
               {{ p.base_code }} {{ p.base_at_rate|money }}

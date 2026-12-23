@@ -194,7 +194,7 @@
       <div class="chk-d-card">
         <div class="chk-d-amount">
           <div class="lbl">{% trans "Amount" %}</div>
-          <div class="amt">{{ check.currency.symbol }}{{ check.amount|money }}</div>
+          <div class="amt">{{ check.amount|money_in:check.currency.symbol }}</div>
           <div class="due {% if check.due_date < today and check.status == 'portfolio' %}overdue{% endif %}">
             {% trans "Due:" %} <strong>{{ check.due_date|date:"d.m.Y" }}</strong>
           </div>

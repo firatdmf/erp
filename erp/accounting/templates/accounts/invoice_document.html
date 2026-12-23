@@ -520,8 +520,8 @@
             {% endif %}
           </td>
           <td class="num">{{ it.quantity|money }} {{ it.unit|unit_loc }}</td>
-          <td class="num">{{ doc.currency_symbol }}{{ it.unit_price|money }}</td>
-          <td class="num"><b>{{ doc.currency_symbol }}{{ it.total|money }}</b></td>
+          <td class="num">{{ it.unit_price|money_in:doc.currency_symbol }}</td>
+          <td class="num"><b>{{ it.total|money_in:doc.currency_symbol }}</b></td>
         </tr>
         {% empty %}
         <tr><td colspan="7" style="text-align:center; color:var(--gray-500);">{% trans "No lines." %}</td></tr>
@@ -535,7 +535,7 @@
         {% if doc.adjustments %}
         <tr class="sub">
           <td colspan="6" class="label">{% trans "Subtotal" %}</td>
-          <td class="value">{{ doc.currency_symbol }}{{ doc.subtotal|money }}</td>
+          <td class="value">{{ doc.subtotal|money_in:doc.currency_symbol }}</td>
         </tr>
         {% for adj in doc.adjustments %}
         <tr class="sub">
@@ -546,7 +546,7 @@
         {% endif %}
         <tr>
           <td colspan="6" class="label">{% trans "Amount to be Paid" %} ({{ doc.currency_code }})</td>
-          <td class="value">{{ doc.currency_symbol }}{{ doc.total|money }}</td>
+          <td class="value">{{ doc.total|money_in:doc.currency_symbol }}</td>
         </tr>
       </tfoot>
     </table>

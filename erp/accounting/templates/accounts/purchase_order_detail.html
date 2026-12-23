@@ -221,10 +221,10 @@
           {% endif %}
         </div>
         <div class="po-cost-amt">
-          {{ r.symbol }}{{ r.amount|money }}
+          {{ r.amount|money_in:r.symbol }}
           {# In another currency than the book's: what it came to in base, and at what rate. #}
           {% if r.converted and r.base is not None %}
-          <span class="po-cost-fx">{{ base_symbol }}{{ r.base|money }} <span class="r">@ {{ r.rate|format_rate }}</span></span>
+          <span class="po-cost-fx">{{ r.base|money_in:base_symbol }} <span class="r">@ {{ r.rate|format_rate }}</span></span>
           {% endif %}
         </div>
       </div>
@@ -234,12 +234,12 @@
         <div class="po-cost-who"><span class="po-cost-role">{% trans "Total" %}</span>
           {# The sum in base: every row at its base value. #}
           <div class="po-cost-note">
-            {% if cost.total is not None %}{% for b in cost.base_parts %}{% if not forloop.first %} + {% endif %}{{ base_symbol }}{{ b|money }}{% endfor %} = {{ base_symbol }}{{ cost.total|money }}
+            {% if cost.total is not None %}{% for b in cost.base_parts %}{% if not forloop.first %} + {% endif %}{{ b|money_in:base_symbol }}{% endfor %} = {{ cost.total|money_in:base_symbol }}
             {% else %}{% for s, a in cost.per_currency %}{% if not forloop.first %} + {% endif %}{{ s }}{{ a|money }}{% endfor %}{% endif %}
           </div>
         </div>
         <div class="po-cost-amt">
-          {% if cost.total is not None %}{{ base_symbol }}{{ cost.total|money }}
+          {% if cost.total is not None %}{{ cost.total|money_in:base_symbol }}
           {% else %}{% for s, a in cost.per_currency %}{% if not forloop.first %} + {% endif %}{{ s }}{{ a|money }}{% endfor %}{% endif %}
         </div>
       </div>

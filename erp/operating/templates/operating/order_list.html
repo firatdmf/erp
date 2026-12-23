@@ -579,10 +579,10 @@
         {% if sees_order_money %}
         <div class="num ord-total">
           {% if order.combined_number and order.combined_total is not None %}{# a split order: the whole order's total, this book's half under it #}
-            {{ order.currency_symbol }}{{ order.combined_total|money }}
-            <span style="display:block;">{% trans "This book" %}: {{ order.currency_symbol }}{{ order.total_value|money }}</span>
+            {{ order.combined_total|money_in:order.currency_symbol }}
+            <span style="display:block;">{% trans "This book" %}: {{ order.total_value|money_in:order.currency_symbol }}</span>
           {% else %}
-            {{ order.currency_symbol }}{{ order.total_value|money }}
+            {{ order.total_value|money_in:order.currency_symbol }}
           {% endif %}
         </div>
         {% endif %}
@@ -591,7 +591,7 @@
           {% with gp=order.list_gross_profit %}
             <span class="ord-gross{% if gp < 0 %} loss{% endif %}" title="{% trans 'Gross profit (internal)' %}">
               <i class="fa fa-arrow-trend-{% if gp < 0 %}down{% else %}up{% endif %}"></i>
-              {{ order.currency_symbol }}{{ gp|money }}
+              {{ gp|money_in:order.currency_symbol }}
             </span>
           {% endwith %}
         </div>
@@ -668,10 +668,10 @@
         {% if sees_order_money %}
         <div class="num ord-total">
           {% if order.combined_number and order.combined_total is not None %}{# a split order: the whole order's total, this book's half under it #}
-            {{ order.currency_symbol }}{{ order.combined_total|money }}
-            <span style="display:block;">{% trans "This book" %}: {{ order.currency_symbol }}{{ order.total_value|money }}</span>
+            {{ order.combined_total|money_in:order.currency_symbol }}
+            <span style="display:block;">{% trans "This book" %}: {{ order.total_value|money_in:order.currency_symbol }}</span>
           {% else %}
-            {{ order.currency_symbol }}{{ order.total_value|money }}
+            {{ order.total_value|money_in:order.currency_symbol }}
           {% endif %}
         </div>
         {% endif %}
@@ -680,7 +680,7 @@
           {% with gp=order.list_gross_profit %}
             <span class="ord-gross{% if gp < 0 %} loss{% endif %}" title="{% trans 'Gross profit (internal)' %}">
               <i class="fa fa-arrow-trend-{% if gp < 0 %}down{% else %}up{% endif %}"></i>
-              {{ order.currency_symbol }}{{ gp|money }}
+              {{ gp|money_in:order.currency_symbol }}
             </span>
           {% endwith %}
         </div>
@@ -750,10 +750,10 @@
         {% if sees_order_money %}
         <div class="num ord-total">
           {% if order.combined_number and order.combined_total is not None %}{# a split order: the whole order's total, this book's half under it #}
-            {{ order.currency_symbol }}{{ order.combined_total|money }}
-            <span style="display:block;">{% trans "This book" %}: {{ order.currency_symbol }}{{ order.total_value|money }}</span>
+            {{ order.combined_total|money_in:order.currency_symbol }}
+            <span style="display:block;">{% trans "This book" %}: {{ order.total_value|money_in:order.currency_symbol }}</span>
           {% else %}
-            {{ order.currency_symbol }}{{ order.total_value|money }}
+            {{ order.total_value|money_in:order.currency_symbol }}
           {% endif %}
         </div>
         {% endif %}
@@ -762,7 +762,7 @@
           {% with gp=order.list_gross_profit %}
             <span class="ord-gross{% if gp < 0 %} loss{% endif %}" title="{% trans 'Gross profit (internal)' %}">
               <i class="fa fa-arrow-trend-{% if gp < 0 %}down{% else %}up{% endif %}"></i>
-              {{ order.currency_symbol }}{{ gp|money }}
+              {{ gp|money_in:order.currency_symbol }}
             </span>
           {% endwith %}
         </div>
@@ -832,10 +832,10 @@
         {% if sees_order_money %}
         <div class="num ord-total">
           {% if order.combined_number and order.combined_total is not None %}{# a split order: the whole order's total, this book's half under it #}
-            {{ order.currency_symbol }}{{ order.combined_total|money }}
-            <span style="display:block;">{% trans "This book" %}: {{ order.currency_symbol }}{{ order.total_value|money }}</span>
+            {{ order.combined_total|money_in:order.currency_symbol }}
+            <span style="display:block;">{% trans "This book" %}: {{ order.total_value|money_in:order.currency_symbol }}</span>
           {% else %}
-            {{ order.currency_symbol }}{{ order.total_value|money }}
+            {{ order.total_value|money_in:order.currency_symbol }}
           {% endif %}
         </div>
         {% endif %}
@@ -844,7 +844,7 @@
           {% with gp=order.list_gross_profit %}
             <span class="ord-gross{% if gp < 0 %} loss{% endif %}" title="{% trans 'Gross profit (internal)' %}">
               <i class="fa fa-arrow-trend-{% if gp < 0 %}down{% else %}up{% endif %}"></i>
-              {{ order.currency_symbol }}{{ gp|money }}
+              {{ gp|money_in:order.currency_symbol }}
             </span>
           {% endwith %}
         </div>

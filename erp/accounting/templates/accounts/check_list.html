@@ -251,7 +251,7 @@
               <span class="ck-badge-dot"></span>{{ c.get_status_display }}
             </span>
           </td>
-          <td class="num">{{ c.currency.symbol }}{{ c.amount|money }}</td>
+          <td class="num">{{ c.amount|money_in:c.currency.symbol }}</td>
         </tr>
         {% endfor %}
       </tbody>

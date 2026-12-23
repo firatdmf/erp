@@ -395,10 +395,61 @@
 .od-order-date { font: 500 11px var(--font-sans); color: var(--gray-500); }
 .od-order-total { font: 700 13px var(--font-sans); color: #0F1419; font-variant-numeric: tabular-nums; text-align: right; }
 .od-order-total span { font-weight: 500; color: var(--gray-500); font-size: 11px; }
+/* A foreign-currency account's balance in the book's currency, under its own. */
+.od-order-base { font-weight: 500; color: var(--gray-500); font-size: 11px; margin-top: 2px; }
 .od-order-chev { color: var(--gray-400); font-size: 13px; justify-self: end; }
-/* The sum of every book's balance, beside the Account history title.
-   All balances are base currency, so they add up; crm.views._accounts_total. */
-.od-account-total { font-weight: 500; color: var(--gray-500); font-variant-numeric: tabular-nums; }
+/* Under the Account history title: the balance in each currency, then the
+   whole in the base currency; crm.views._accounts_total. */
+.od-account-total { margin: -4px 0 12px; }
+/* One line per currency: Owes Us, We Owe, Net; Total under Net. Four
+   narrow columns, sized to the half-width card on a phone. */
+.od-account-lines {
+  width: 100%; border-collapse: collapse;
+  font: 500 13px var(--font-sans); color: #0F1419; font-variant-numeric: tabular-nums;
+}
+.od-account-lines > * > tr > * { padding: 3px 0; text-align: right; white-space: nowrap; }
+.od-account-lines > * > tr > * + * { padding-left: 12px; }
+.od-account-lines > thead > tr > th { font: 500 11px var(--font-sans); color: var(--gray-500); }
+.od-account-lines > tbody > tr > th { text-align: left; font: 600 11px var(--font-sans); color: var(--gray-500); letter-spacing: .03em; }
+.od-account-lines > tbody .none { color: var(--gray-400); }
+.od-account-lines > tbody > tr > td.net { font-weight: 600; }
+.od-account-lines > tfoot > tr > th { text-align: left; }
+.od-account-lines > tbody + tfoot > tr > * { border-top: 1px solid var(--gray-200); padding-top: 6px; }
+.od-account-lbl {
+  display: inline-flex; align-items: center; gap: 5px;
+  font: 500 11px var(--font-sans); color: var(--gray-500);
+}
+.od-account-base { font-weight: 700; }
+/* The (i) beside Total opens the sum: each currency × today's rate. */
+/* Anchored to the whole line, not the icon, so it opens under the figures
+   and stays inside the card wherever Total wraps to. */
+.od-account-total { position: relative; }
+.od-account-math { display: inline-block; }
+.od-account-math button {
+  padding: 0; border: 0; background: none; cursor: help;
+  color: var(--gray-400); font-size: 12px; line-height: 1;
+}
+.od-account-math:hover button, .od-account-math:focus-within button { color: var(--nejum-teal-600); }
+/* Hover with a mouse; a tap focuses the button, so phones open it too,
+   and tapping anywhere else blurs it shut. */
+.od-account-math-pop { display: none; }
+.od-account-math:hover .od-account-math-pop,
+.od-account-math:focus-within .od-account-math-pop { display: block; }
+.od-account-math-pop {
+  position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; right: 0;
+  padding: 10px 12px; background: #fff; border: 1px solid var(--gray-200);
+  border-radius: 8px; box-shadow: 0 6px 20px rgba(15, 20, 25, .12);
+  font: 500 12px var(--font-sans); color: #0F1419; white-space: normal;
+}
+.od-account-math-pop p { margin: 0 0 6px; color: var(--gray-500); }
+.od-account-math-pop p.note { margin: 6px 0 0; }
+.od-account-math-pop table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.od-account-math-pop td { padding: 2px 0; white-space: nowrap; }
+.od-account-math-pop td + td { padding-left: 10px; }
+.od-account-math-pop td:first-child, .od-account-math-pop td:last-child { text-align: right; }
+.od-account-math-pop .pair { color: var(--gray-500); }
+.od-account-math-pop tr.sum td:first-child { text-align: left; }
+.od-account-math-pop tr.sum td { border-top: 1px solid var(--gray-200); padding-top: 4px; font-weight: 700; }
 
 /* Order status pill — matches the order_list/order_detail color map */
 .ord-status {

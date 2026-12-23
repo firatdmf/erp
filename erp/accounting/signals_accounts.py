@@ -179,9 +179,10 @@ def mirror_intercompany_movement(sender, instance, raw=False, **kwargs):
 
 @receiver(pre_delete, sender=CurrentAccountMovement)
 def withdraw_partner_payment_with_mirror(sender, instance, **kwargs):
-    """A mirror goes when its original does (a cancelled payment), and the
-    other book's payment on it has to give its cash back first — read here,
-    before the delete clears the payment's link to the row."""
+    """A mirror goes when its original does (a cancelled payment, a deleted
+    or re-posted expense), and the other book's payment on it has to give
+    its cash back first — read here, before the delete clears the payment's
+    link to the row."""
     if not instance.mirror_of_id:
         return
     from .models import Payment

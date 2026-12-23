@@ -17888,11 +17888,10 @@ msgstr "Paranın diğer defterde girdiği ya da çıktığı kasa hesabını se�
 #: accounting/models_accounts.py
 #, python-format
 msgid ""
-"This payment is the other book's half of %(number)s. Change or cancel it "
-"there."
+"This payment was entered in %(book)s: %(what)s. Change or cancel it there."
 msgstr ""
-"Bu ödeme, %(number)s belgesinin diğer defterdeki karşılığıdır. Değiştirmek "
-"ya da iptal etmek için oradan yapın."
+"Bu ödeme %(book)s defterinde girildi: %(what)s. Değiştirmek ya da iptal "
+"etmek için oradan yapın."
 
 #: accounting/views_payment.py
 #, python-format
@@ -17940,3 +17939,18 @@ msgstr "%(book)s, %(number)s olarak. Değiştirmek ya da iptal etmek için orada
 #, python-format
 msgid "In %(book)s"
 msgstr "%(book)s defterinde"
+
+#: accounting/forms.py
+#, python-format
+msgid "Choose the %(book)s cash account the money came out of."
+msgstr "Paranın çıktığı %(book)s kasa hesabını seç."
+
+#: accounting/templates/accounting/partials/paying_book_cash_field.html
+#, python-format
+msgid "%(book)s's cash account the money came out of"
+msgstr "Paranın çıktığı %(book)s kasa hesabı"
+
+#: accounting/templates/accounting/partials/paying_book_cash_field.html
+#, python-format
+msgid "%(book)s's books show it as a payment from that cash account."
+msgstr "%(book)s defterinde bu kasa hesabından yapılmış bir ödeme olarak görünür."

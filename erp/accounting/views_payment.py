@@ -314,7 +314,7 @@ def _mirror_choice(request, current_account, currency_id):
 
 def _refuse_mirror(request, payment):
     """The other book's half of a payment is changed through the original."""
-    if payment.mirror_of_id:
+    if payment.is_mirror:
         messages.error(request, payment.mirror_lock_message())
         return redirect("accounts:payment_detail", pk=payment.pk)
     return None

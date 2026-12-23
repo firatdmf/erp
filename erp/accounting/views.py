@@ -1825,9 +1825,16 @@ class DividendFormPage:
                     "currency_id": c.default_currency_id,
                     "currency_code": c.default_currency.code,
                     "country_line": country_line(c.country),
+                    # The paired book, for an inter-company account: the
+                    # page then asks which of its cash accounts paid.
+                    "partner_book_id": (c.mirror_account.book_id
+                                        if c.mirror_account_id and c.mirror_since else ""),
+                    "partner_book_name": (c.mirror_account.book.name
+                                          if c.mirror_account_id and c.mirror_since else ""),
                 }
                 for c in form.fields["paid_by_current_account"].queryset
             ]
+            context["mirror_cash_accounts"] = form.fields["mirror_cash_account"].queryset
             context["members"] = form.fields["member"].queryset
         return context
 
@@ -1991,9 +1998,16 @@ class EquityExpensePage:
                     "currency_id": c.default_currency_id,
                     "currency_code": c.default_currency.code,
                     "country_line": country_line(c.country),
+                    # The paired book, for an inter-company account: the
+                    # page then asks which of its cash accounts paid.
+                    "partner_book_id": (c.mirror_account.book_id
+                                        if c.mirror_account_id and c.mirror_since else ""),
+                    "partner_book_name": (c.mirror_account.book.name
+                                          if c.mirror_account_id and c.mirror_since else ""),
                 }
                 for c in form.fields["paid_by_current_account"].queryset
             ]
+            context["mirror_cash_accounts"] = form.fields["mirror_cash_account"].queryset
             # By the name the reader sees, which is not the stored one in
             # every language — and "Other" last, where a catch-all is
             # looked for after the real ones have been ruled out.

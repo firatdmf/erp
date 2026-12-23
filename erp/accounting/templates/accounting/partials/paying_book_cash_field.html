@@ -1,0 +1,90 @@
+{% load i18n %}
+{% comment %}
+  Which of the other book's cash accounts paid, when the account that paid
+  is the inter-company one (PayingBookCashMixin). Drawn inside the "paid by
+  a current account" pane of the expense and dividend forms, and shown only
+  while the picked account has a paired book. Its options are kept to that
+  book and to the entry's currency.
+
+  Reads the page's own controls by id: id_paid_by_current_account (each
+  option carries data-partner-book / data-partner-name / data-currency)
+  and id_currency — a select on the expense form, a hidden input set from
+  the account on the dividend form.
+{% endcomment %}
+<div class="pf-row wide" id="payingBookCashRow" style="display:none; margin-top: 14px;">
+  <div class="pf-f">
+    <label><span id="payingBookCashLabel"></span><span class="pf-req">*</span></label>
+    <select name="mirror_cash_account" id="id_mirror_cash_account">
+      <option value="">{% trans "— Select —" %}</option>
+      {% for ca in mirror_cash_accounts %}
+        <option value="{{ ca.pk }}" data-book="{{ ca.book_id }}" data-currency="{{ ca.currency_id }}"
+                {% if form.mirror_cash_account.value|stringformat:'s' == ca.pk|stringformat:'s' %}selected{% endif %}>{{ ca.label }} ({{ ca.currency.code }})</option>
+      {% endfor %}
+    </select>
+    {% if form.mirror_cash_account.errors %}<span class="hint" style="color:#B91C1C;">{{ form.mirror_cash_account.errors|join:" " }}</span>{% endif %}
+    <span class="hint" id="payingBookCashHint"></span>
+  </div>
+</div>
+{# __BOOK__ is replaced by the paired book's name once an account is picked. #}
+<div id="payingBookCashStrings" hidden
+     data-label="{% blocktrans with book='__BOOK__' %}{{ book }}'s cash account the money came out of{% endblocktrans %}"
+     data-hint="{% blocktrans with book='__BOOK__' %}{{ book }}'s books show it as a payment from that cash account.{% endblocktrans %}"></div>
+<script>
+(function () {
+  var row = document.getElementById('payingBookCashRow');
+  var sel = document.getElementById('id_mirror_cash_account');
+  var accountSel = document.getElementById('id_paid_by_current_account');
+  var currencyEl = document.getElementById('id_currency');
+  var S = document.getElementById('payingBookCashStrings').dataset;
+  if (!row || !sel || !accountSel) return;
+
+  var all = Array.prototype.slice.call(sel.options).filter(function (o) { return o.value; })
+    .map(function (o) {
+      return {value: o.value, label: o.textContent, book: o.dataset.book, currency: o.dataset.currency};
+    });
+  var placeholder = sel.options[0].cloneNode(true);
+
+  function picked() {
+    var o = accountSel.options[accountSel.selectedIndex];
+    return o && o.value ? o : null;
+  }
+  function currency() {
+    if (currencyEl && currencyEl.tagName === 'SELECT') return currencyEl.value;
+    var o = picked();
+    return o ? o.getAttribute('data-currency') : (currencyEl ? currencyEl.value : '');
+  }
+
+  function sync() {
+    var o = picked();
+    var book = o ? o.getAttribute('data-partner-book') : '';
+    row.style.display = book ? '' : 'none';
+    var previous = sel.value;
+    sel.innerHTML = '';
+    sel.appendChild(placeholder.cloneNode(true));
+    if (!book) { sel.value = ''; return; }
+    var name = o.getAttribute('data-partner-name');
+    document.getElementById('payingBookCashLabel').textContent = S.label.split('__BOOK__').join(name);
+    document.getElementById('payingBookCashHint').textContent = S.hint.split('__BOOK__').join(name);
+    var ccy = currency();
+    var matches = all.filter(function (c) { return c.book === book && (!ccy || c.currency === ccy); });
+    matches.forEach(function (c) {
+      var opt = document.createElement('option');
+      opt.value = c.value; opt.textContent = c.label;
+      sel.appendChild(opt);
+    });
+    if (matches.some(function (c) { return c.value === previous; })) sel.value = previous;
+    else if (matches.length === 1) sel.value = matches[0].value;
+    else sel.value = '';
+  }
+
+  // After the page's own handlers, which set the currency from the account.
+  function later() { setTimeout(sync, 0); }
+  accountSel.addEventListener('change', later);
+  if (currencyEl) currencyEl.addEventListener('change', later);
+  document.querySelectorAll('input[name="funding_source"]').forEach(function (r) {
+    r.addEventListener('change', later);
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later);
+  else later();
+})();
+</script>

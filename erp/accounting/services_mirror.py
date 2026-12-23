@@ -98,37 +98,82 @@ PARTNER_TYPE = {
 }
 
 
-def _wanted_cash_account(original, mirror):
-    """The other book's cash account this payment's money went through, or None."""
-    from .models_accounts import Payment
+# The documents written in one book that can say which of the other
+# book's cash accounts the money came out of: an expense or a dividend the
+# paired account paid (EquityExpense / EquityDivident.mirror_cash_account).
+PAID_BY_ACCOUNT_SOURCES = ("equityexpense", "equitydivident")
 
-    if original is None or mirror.is_void or original.method not in Payment.CASH_METHODS:
+
+def _partner_terms(movement, mirror):
+    """What the other book's payment for this movement says, or None.
+
+    None when the money did not go through the other book's cash — or
+    nobody said it did — and the mirror waits in Inter-company Clearing.
+    """
+    from .models_accounts import Payment
+    from .services_posting import _payment_for, _source_model_name
+
+    if mirror.is_void:
         return None
-    cash = original.mirror_cash_account
-    if cash is None or cash.book_id != mirror.book_id:
-        return None
-    return cash
+    payment = _payment_for(movement)
+    if payment is not None:
+        if payment.method not in Payment.CASH_METHODS:
+            return None
+        return {
+            "cash": payment.mirror_cash_account,
+            "type": PARTNER_TYPE[payment.type],
+            "method": payment.method,
+            "date": payment.date,
+            "amount": payment.amount,
+            "currency_id": payment.currency_id,
+            "exchange_rate": payment.exchange_rate,
+            "account_exchange_rate": payment.account_exchange_rate,
+            "mirror_of": payment,
+            "created_by_id": payment.created_by_id,
+        }
+    if _source_model_name(movement) in PAID_BY_ACCOUNT_SOURCES:
+        source = movement.source_type.get_object_for_this_type(pk=movement.source_id)
+        return {
+            "cash": source.mirror_cash_account,
+            # The paying book's account now says the other owes it more:
+            # money went out of its cash.
+            "type": "payment" if mirror.amount > 0 else "collection",
+            "method": "cash",
+            "date": movement.date,
+            "amount": abs(movement.amount),
+            "currency_id": movement.currency_id,
+            "exchange_rate": source.ledger_exchange_rate(),
+            "account_exchange_rate": None,
+            "mirror_of": None,
+            "created_by_id": movement.created_by_id,
+        }
+    return None
 
 
 def sync_partner_payment(movement, mirror):
     """Give the other book a real payment when the money went through its cash.
 
-    The mirror alone parks the other side in Inter-company Clearing. For a
-    payment on the paired account that is wrong: Ergene handed Laleli the
-    money, it is in Laleli's drawer, and a mirror that says nothing of it
-    leaves the drawer short of what it holds. The original payment names
-    the drawer (Payment.mirror_cash_account), and this makes the
-    other book agree — a payment there, on the mirror row, through the
-    cash account named. Through the payment, the drawer's balance, its
-    cash journal and the ledger's cash line all follow the rules every
-    payment already keeps. Idempotent: called on every sync of the mirror.
+    The mirror alone parks the other side in Inter-company Clearing. When
+    the money moved through the other book's cash that is wrong: Ergene
+    handed Laleli the money and it is in Laleli's drawer, or Ergene paid a
+    Laleli expense and it left Ergene's. A mirror that says nothing of it
+    leaves the drawer off by what it moved. The original names the drawer
+    (Payment / EquityExpense / EquityDivident.mirror_cash_account), and
+    this makes the other book agree — a payment there, on the mirror row,
+    through the cash account named. Through the payment, the drawer's
+    balance, its cash journal and the ledger's cash line all follow the
+    rules every payment already keeps. Idempotent: called on every sync of
+    the mirror.
     """
     from .models_accounts import Payment
-    from .services_posting import _payment_for, post_movement
+    from .services_posting import post_movement
 
-    original = _payment_for(movement)
+    terms = _partner_terms(movement, mirror)
+    cash = terms["cash"] if terms else None
+    if cash is not None and (cash.book_id != mirror.book_id
+                             or cash.currency_id != terms["currency_id"]):
+        cash = None
     partner = Payment.objects.filter(posted_movement=mirror).first()
-    cash = _wanted_cash_account(original, mirror)
     if cash is None:
         if partner is not None:
             withdraw_partner_payment(partner)
@@ -137,22 +182,22 @@ def sync_partner_payment(movement, mirror):
 
     old_cash_id = partner.cash_account_id if partner else None
     old_delta = partner.amount * Decimal(partner.cash_sign) if partner else ZERO
-    ptype = PARTNER_TYPE[original.type]
     if partner is None:
         from .views_payment import _next_payment_number
         partner = Payment(book=mirror.book, current_account=mirror.current_account,
-                          number=_next_payment_number(mirror.book, ptype),
-                          status="confirmed", posted_movement=mirror, mirror_of=original)
-    partner.type = ptype
-    partner.method = original.method
-    partner.date = original.date
-    partner.amount = original.amount
-    partner.currency_id = original.currency_id
-    partner.exchange_rate = original.exchange_rate
-    partner.account_exchange_rate = original.account_exchange_rate
+                          number=_next_payment_number(mirror.book, terms["type"]),
+                          status="confirmed", posted_movement=mirror)
+    partner.mirror_of = terms["mirror_of"]
+    partner.type = terms["type"]
+    partner.method = terms["method"]
+    partner.date = terms["date"]
+    partner.amount = terms["amount"]
+    partner.currency_id = terms["currency_id"]
+    partner.exchange_rate = terms["exchange_rate"]
+    partner.account_exchange_rate = terms["account_exchange_rate"]
     partner.cash_account = cash
     partner.description = _describe(movement)[:300]
-    partner.created_by_id = original.created_by_id
+    partner.created_by_id = terms["created_by_id"]
     partner.save()
 
     new_delta = partner.amount * Decimal(partner.cash_sign)
@@ -165,16 +210,15 @@ def sync_partner_payment(movement, mirror):
 
 
 def withdraw_partner_payment(partner):
-    """Take the other book's half back out of its cash: the money did not
-    go there after all, or the original was cancelled. Kept, cancelled,
-    under its number — what people quote stays findable."""
-    if partner.status != "confirmed":
-        return
-    _shift_cash(partner.cash_account_id, -partner.amount * Decimal(partner.cash_sign))
+    """Take the other book's half back out of its cash and remove it: the
+    money did not go there after all, or the original is gone. Deleted,
+    as the mirror row it stands on is — it was never a document of its
+    own book, and the original keeps the record."""
+    if partner.status == "confirmed":
+        _shift_cash(partner.cash_account_id, -partner.amount * Decimal(partner.cash_sign))
     partner.status = "cancelled"
-    partner.posted_movement = None
-    partner.save(update_fields=["status", "posted_movement", "updated_at"])
     partner.sync_cash_entry()
+    partner.delete()
 
 
 def _shift_cash(cash_account_id, delta):

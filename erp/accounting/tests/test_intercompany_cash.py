@@ -119,8 +119,7 @@ class TheOriginalKeepsTheOtherHalfInStep(_Pair):
         original = self._payment(into=self.l_drawer)
         partner = original.partner_payment
         original.cancel()
-        partner.refresh_from_db()
-        self.assertEqual(partner.status, "cancelled")
+        self.assertFalse(Payment.objects.filter(pk=partner.pk).exists())
         self.assertEqual(self._balance(self.l_drawer), Decimal("100.00"))
         self.assertEqual(self._balance(self.e_drawer), Decimal("5000.00"))
         self.assertFalse(CashTransactionEntry.objects.filter(book=self.laleli).exists())
@@ -203,3 +202,96 @@ class TheFormAsks(_Pair):
         response = self.client.get(reverse("accounts:payment_edit", kwargs={"pk": partner.pk}))
         self.assertRedirects(response, reverse("accounts:payment_detail", kwargs={"pk": partner.pk}),
                              fetch_redirect_response=False)
+
+
+class AnExpenseThePairedAccountPaid(_Pair):
+    """Laleli records an expense Ergene paid: Laleli owes Ergene more, and
+    the money left Ergene's drawer — so Ergene's books show a payment."""
+
+    def _expense(self, amount="500.00", *, cash=None):
+        from accounting.models import EquityExpense
+        from accounting.views import post_expense
+        expense = EquityExpense.objects.create(
+            book=self.laleli, paid_by_current_account=self.l_account,
+            mirror_cash_account=cash, currency=self.usd,
+            amount=Decimal(amount), date=self.DAY, description="Rent")
+        post_expense(self.laleli, expense)
+        return expense
+
+    def test_the_money_leaves_the_paying_drawer(self):
+        self._expense(cash=self.e_drawer)
+        self.assertEqual(self._balance(self.e_drawer), Decimal("4500.00"))
+        partner = Payment.objects.get(book=self.ergene)
+        self.assertEqual(partner.type, "payment")
+        self.assertEqual(partner.current_account, self.e_account)
+        self.assertTrue(partner.is_mirror)
+        self.assertEqual(partner.entered_in[0], self.laleli)
+        self.assertEqual(self._clearing(self.ergene), Decimal("0"))
+        self.assertEqual(self._cash_ledger(self.ergene), Decimal("-500.00"))
+        self.e_account.refresh_from_db()
+        self.assertEqual(self.e_account.cached_balance, Decimal("500.00"))
+
+    def test_the_paying_books_half_cannot_be_cancelled_there(self):
+        self._expense(cash=self.e_drawer)
+        with self.assertRaises(ValidationError):
+            Payment.objects.get(book=self.ergene).cancel()
+
+    def test_deleting_the_expense_puts_the_money_back(self):
+        from accounting.views import unpost_expense
+        expense = self._expense(cash=self.e_drawer)
+        unpost_expense(expense)
+        expense.delete()
+        self.assertEqual(self._balance(self.e_drawer), Decimal("5000.00"))
+        self.assertFalse(Payment.objects.exists())
+        self.assertFalse(CashTransactionEntry.objects.filter(book=self.ergene).exists())
+
+    def test_an_edit_leaves_one_payment_at_the_new_figure(self):
+        from accounting.models import EquityExpense
+        from accounting.views import post_expense, unpost_expense
+        expense = self._expense(cash=self.e_drawer)
+        unpost_expense(EquityExpense.objects.get(pk=expense.pk))
+        expense.amount = Decimal("300.00")
+        expense.save()
+        post_expense(self.laleli, expense)
+        self.assertEqual(Payment.objects.filter(book=self.ergene).count(), 1)
+        self.assertEqual(self._balance(self.e_drawer), Decimal("4700.00"))
+
+    def test_a_dividend_paid_by_the_pair_leaves_its_drawer_too(self):
+        from accounting.models import EquityDivident
+        from accounting.views import post_cash_outflow
+        dividend = EquityDivident.objects.create(
+            book=self.laleli, paid_by_current_account=self.l_account,
+            mirror_cash_account=self.e_drawer, currency=self.usd,
+            amount=Decimal("200.00"), date=self.DAY)
+        post_cash_outflow(self.laleli, dividend)
+        self.assertEqual(self._balance(self.e_drawer), Decimal("4800.00"))
+
+
+class TheExpenseFormAsks(_Pair):
+    def _form(self, **extra):
+        from accounting.forms import EquityExpenseForm
+        from accounting.models import ExpenseCategory
+        category = ExpenseCategory.objects.create(name="Rent")
+        data = {"book": self.laleli.pk, "category": category.pk, "amount": "500.00",
+                "date": "2026-12-22", "currency": self.usd.pk,
+                "paid_by_current_account": self.l_account.pk, **extra}
+        return EquityExpenseForm(data, book=self.laleli)
+
+    def test_the_paying_books_cash_is_required(self):
+        form = self._form()
+        self.assertFalse(form.is_valid())
+        self.assertIn("mirror_cash_account", form.errors)
+
+    def test_a_cash_account_of_the_paying_book_is_accepted(self):
+        form = self._form(mirror_cash_account=self.e_drawer.pk)
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_this_books_own_cash_is_not_offered(self):
+        form = self._form(mirror_cash_account=self.l_drawer.pk)
+        self.assertFalse(form.is_valid())
+
+    def test_an_account_that_is_not_paired_is_not_asked(self):
+        other = CurrentAccount.objects.create(
+            book=self.laleli, code="L2", name="Landlord", default_currency=self.usd)
+        form = self._form(paid_by_current_account=other.pk)
+        self.assertTrue(form.is_valid(), form.errors)

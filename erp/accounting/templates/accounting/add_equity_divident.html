@@ -124,6 +124,8 @@
                               data-type="{{ c.type }}"
                               data-label="{{ c.code }} — {{ c.name }}"
                               data-country-line="{{ c.country_line|force_escape }}"
+                              data-partner-book="{{ c.partner_book_id }}"
+                              data-partner-name="{{ c.partner_book_name }}"
                               {% if form.paid_by_current_account.value|stringformat:'s' == c.id|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>
                     {% endfor %}
                   </select>
@@ -142,6 +144,7 @@
                   </div>
 
                   <span class="hint">{% trans "What this account owes the book goes down by the amount below, in the account's own currency." %}</span>
+                  {% include "accounting/partials/paying_book_cash_field.html" %}
                 </div>
               </div>
             </div>

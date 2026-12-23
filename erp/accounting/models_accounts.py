@@ -1783,7 +1783,9 @@ class Payment(models.Model):
     )
     # The other book's half: the payment written into it for a payment
     # whose money went through one of its cash accounts. Kept by the
-    # original and changed only through it.
+    # original and changed only through it. An expense or a dividend the
+    # other book paid has a half too, with no payment to point at: see
+    # is_mirror.
     mirror_of = models.ForeignKey(
         "self", on_delete=models.SET_NULL, null=True, blank=True,
         related_name="mirrors",
@@ -1815,7 +1817,7 @@ class Payment(models.Model):
 
     NEEDS_MIRROR_CHOICE = _("Choose the other book's cash account the money "
                             "went into or came out of.")
-    MIRROR_IS_LOCKED = _("This payment is the other book's half of %(number)s. "
+    MIRROR_IS_LOCKED = _("This payment was entered in %(book)s: %(what)s. "
                          "Change or cancel it there.")
 
     @property
@@ -1832,13 +1834,37 @@ class Payment(models.Model):
         other book's cash accounts its money went through. Only money that
         moves through a cash box or a bank can land in one; a cheque or an
         offset cannot."""
-        return (not self.mirror_of_id
+        return (not self.is_mirror
                 and self.method in self.CASH_METHODS
                 and self.partner_account is not None
                 and not self.mirror_cash_account_id)
 
+    @property
+    def original_movement(self):
+        """For the other book's half: the row in the book it was entered in."""
+        movement = self.posted_movement
+        return movement.mirror_of if movement is not None and movement.mirror_of_id else None
+
+    @property
+    def is_mirror(self):
+        """Whether this is the other book's half of a payment, expense or
+        dividend entered in its paired book — changed only through that."""
+        return bool(self.mirror_of_id) or self.original_movement is not None
+
+    @property
+    def entered_in(self):
+        """(book, what) for the other book's half, or None."""
+        if self.mirror_of_id:
+            return self.mirror_of.book, self.mirror_of.number
+        original = self.original_movement
+        if original is None:
+            return None
+        return original.book, (original.reference or original.description
+                               or original.get_movement_type_display())
+
     def mirror_lock_message(self):
-        return self.MIRROR_IS_LOCKED % {"number": self.mirror_of.number}
+        book, what = self.entered_in
+        return self.MIRROR_IS_LOCKED % {"book": book.name, "what": what}
 
     @property
     def partner_payment(self):
@@ -2137,7 +2163,7 @@ class Payment(models.Model):
         """
         if self.status == "cancelled":
             return
-        if self.mirror_of_id:
+        if self.is_mirror:
             raise ValidationError(self.mirror_lock_message())
         if self.status == "draft":
             self.status = "cancelled"

@@ -282,6 +282,48 @@ class CurrencyTaggedSelect(forms.Select):
         return option
 
 
+class PayingBookCashMixin:
+    """Asks which of the other book's cash accounts paid, on an
+    inter-company account.
+
+    An expense or dividend "paid by" the paired account was paid out of
+    the other book's cash, and that book's drawer has to show it
+    (services_mirror.sync_partner_payment). Only the person recording it
+    here knows which drawer, so the form asks, and only then.
+    """
+
+    def _setup_paying_book_cash(self, book):
+        field = self.fields["mirror_cash_account"]
+        field.required = False
+        partner_books = CurrentAccount.objects.filter(
+            book=book, mirror_account__isnull=False, mirror_since__isnull=False,
+        ).values_list("mirror_account__book", flat=True) if book else []
+        field.queryset = (CashAccount.objects.filter(book__in=list(partner_books))
+                          .select_related("currency", "book").order_by("book", "name"))
+
+    def _clean_paying_book_cash(self, cleaned):
+        account = cleaned.get("paid_by_current_account")
+        cash = cleaned.get("mirror_cash_account")
+        partner = (account.mirror_account
+                   if account and account.mirror_account_id and account.mirror_since else None)
+        if partner is None or cleaned.get("cash_account"):
+            cleaned["mirror_cash_account"] = None
+            return
+        currency = cleaned.get("currency")
+        if cash is None:
+            self.add_error("mirror_cash_account", _(
+                "Choose the %(book)s cash account the money came out of."
+            ) % {"book": partner.book.name})
+        elif cash.book_id != partner.book_id:
+            self.add_error("mirror_cash_account", _(
+                "Choose one of %(book)s's cash accounts."
+            ) % {"book": partner.book.name})
+        elif currency is not None and cash.currency_id != currency.pk:
+            self.add_error("mirror_cash_account", _(
+                "%(cash)s holds %(code)s. Choose a cash account in the payment's currency."
+            ) % {"cash": cash.label, "code": cash.currency.code})
+
+
 class ExchangeRateFormMixin:
     """Shared setup for the equity forms that can carry an entered rate.
 
@@ -434,7 +476,7 @@ class EquityRevenueForm(forms.ModelForm):
             # self.fields["book"].queryset = Book.objects.filter(book=book)
 
 
-class EquityExpenseForm(ExchangeRateFormMixin, forms.ModelForm):
+class EquityExpenseForm(PayingBookCashMixin, ExchangeRateFormMixin, forms.ModelForm):
     """Record an expense, and say what funded it.
 
     Two funding fields, exactly one of which is filled — the pairing the
@@ -503,6 +545,7 @@ class EquityExpenseForm(ExchangeRateFormMixin, forms.ModelForm):
             # self.fields["book"].queryset = Book.objects.filter(book=book)
 
         self._setup_exchange_rate(book)
+        self._setup_paying_book_cash(book)
 
     def clean(self):
         """Settle which currency the entry is denominated in.
@@ -535,10 +578,11 @@ class EquityExpenseForm(ExchangeRateFormMixin, forms.ModelForm):
             cleaned["currency"] = cash.currency
         elif current_account and not cash:
             cleaned["currency"] = cleaned.get("currency") or current_account.default_currency
+        self._clean_paying_book_cash(cleaned)
         return cleaned
 
 
-class EquityDividentForm(ExchangeRateFormMixin, forms.ModelForm):
+class EquityDividentForm(PayingBookCashMixin, ExchangeRateFormMixin, forms.ModelForm):
     class Meta:
         model = EquityDivident
         fields = "__all__"
@@ -576,6 +620,7 @@ class EquityDividentForm(ExchangeRateFormMixin, forms.ModelForm):
             self.fields["member"].queryset = Member.objects.filter(id__in=members).select_related("user")
 
         self._setup_exchange_rate(book)
+        self._setup_paying_book_cash(book)
 
     def clean(self):
         """The dividend's currency, from whatever paid it.
@@ -591,6 +636,7 @@ class EquityDividentForm(ExchangeRateFormMixin, forms.ModelForm):
             cleaned["currency"] = cash.currency
         elif current_account and not cash:
             cleaned["currency"] = current_account.default_currency
+        self._clean_paying_book_cash(cleaned)
         return cleaned
 
 

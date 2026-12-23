@@ -932,6 +932,15 @@ class EquityExpense(models.Model):
         help_text="Somebody settled this for the book. Leave the cash "
                   "account blank; the book ends up owing them instead.",
     )
+    # When the account that paid is the other book's inter-company account,
+    # the money left that book's cash. Its cash account, so the other book
+    # shows the payment it made (services_mirror.sync_partner_payment).
+    mirror_cash_account = models.ForeignKey(
+        CashAccount, on_delete=models.PROTECT, blank=True, null=True,
+        related_name="+",
+        verbose_name="Paying book's cash account",
+        help_text="Inter-company only: the other book's cash account the money came out of.",
+    )
     currency = models.ForeignKey(
         CurrencyCategory,
         on_delete=models.CASCADE,
@@ -1041,6 +1050,13 @@ class EquityDivident(models.Model):
         verbose_name="Paid by (current account)",
         help_text="Somebody who owes the book paid the owner directly. "
                   "Leave the cash account blank; what they owe goes down instead.",
+    )
+    # See EquityExpense.mirror_cash_account.
+    mirror_cash_account = models.ForeignKey(
+        CashAccount, on_delete=models.PROTECT, blank=True, null=True,
+        related_name="+",
+        verbose_name="Paying book's cash account",
+        help_text="Inter-company only: the other book's cash account the money came out of.",
     )
     currency = models.ForeignKey(
         CurrencyCategory,

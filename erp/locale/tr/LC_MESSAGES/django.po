@@ -18175,3 +18175,23 @@ msgstr "E-postayı kaldır"
 #: erp/templates/base.html
 msgid "Remove phone"
 msgstr "Telefonu kaldır"
+
+#: accounting/templates/accounts/current_account_detail.html
+msgid "Movements"
+msgstr "Hareketler"
+
+#: accounting/templates/accounts/_current_account_ledger.html
+msgid "Show all"
+msgstr "Tümünü göster"
+
+#: accounting/templates/accounts/_current_account_ledger.html
+msgid "Back to the ledger"
+msgstr "Hesap hareketlerine dön"
+
+#: accounting/templates/accounts/_current_account_ledger.html
+msgid "Cancelled entries are not counted."
+msgstr "İptal edilen kayıtlar bakiyeye sayılmaz."
+
+#: accounting/templates/accounts/_current_account_ledger.html
+msgid "Show them"
+msgstr "Göster"

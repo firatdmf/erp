@@ -42,9 +42,9 @@ class StatementHeading(TestCase):
         )
 
     def test_the_heading_names_the_account(self):
-        r = self.client.get(reverse("accounts:statement", kwargs={"pk": self.account.pk}))
+        r = self.client.get(reverse("accounts:detail", kwargs={"pk": self.account.pk}))
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "Statement — TATYANA VARSOVA")
+        self.assertContains(r, '<h1 class="cd-title">TATYANA VARSOVA</h1>')
 
 
 class EquityExpenseStrings(SimpleTestCase):

@@ -50,12 +50,12 @@ class StatementOrderLines(TestCase):
         self.client.force_login(self.user)
 
     def _page(self):
-        return self.client.get(reverse("accounts:statement", args=[self.account.pk]))
+        return self.client.get(reverse("accounts:detail", args=[self.account.pk]))
 
     def test_the_order_row_has_a_chevron_for_its_lines(self):
         url = reverse("accounts:statement_order_lines", args=[self.account.pk, self.order.pk])
         resp = self._page()
-        self.assertContains(resp, 'class="st-chev"')
+        self.assertContains(resp, 'class="lg-chev"')
         self.assertContains(resp, f'data-lines-url="{url}"')
 
     def test_the_order_is_named_once_by_its_number(self):
@@ -64,8 +64,12 @@ class StatementOrderLines(TestCase):
         self.assertContains(resp, "ORD-2026-000016")
         self.assertNotContains(resp, f"Order #{self.order.pk}")
 
-    def test_the_page_is_called_account_statement(self):
-        self.assertContains(self._page(), "Account Statement — Emin Kosta")
+    def test_the_old_statement_address_opens_the_account_page(self):
+        old = f"/accounting/accounts/{self.account.pk}/statement/?date_from=2026-01-01"
+        self.assertRedirects(
+            self.client.get(old),
+            reverse("accounts:detail", args=[self.account.pk]) + "?date_from=2026-01-01",
+            status_code=301)
 
     def test_print_opens_the_statement_pdf(self):
         resp = self._page()

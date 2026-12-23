@@ -450,7 +450,7 @@ class LedgerAccount(View):
                 "text": line.memo or line.entry.description,
                 "against": others.get(line.entry_id, []),
                 "party": party,
-                "party_url": (reverse("accounts:statement", args=[party.pk])
+                "party_url": (reverse("accounts:detail", args=[party.pk])
                               if party is not None else ""),
                 "balance": running,
             })

@@ -97,7 +97,7 @@
 
 {% block content %}
 <div class="md">
-  <a href="{% url 'accounts:statement' transfer.from_current_account.pk %}" class="md-back">
+  <a href="{% url 'accounts:detail' transfer.from_current_account.pk %}" class="md-back">
     &larr; {{ transfer.from_current_account.code }} — {{ transfer.from_current_account.name }}
   </a>
 

@@ -120,7 +120,7 @@ class MovementDetailTests(TestCase):
 
         self.assertRedirects(
             response,
-            reverse("accounts:statement", kwargs={"pk": self.current_account.pk}),
+            reverse("accounts:detail", kwargs={"pk": self.current_account.pk}),
             fetch_redirect_response=False,
         )
         self.assertFalse(CurrentAccountMovement.objects.filter(pk=mv.pk).exists())

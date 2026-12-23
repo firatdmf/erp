@@ -170,7 +170,7 @@ class AccountPageTest(OwnCurrencyBase):
         self.lira("-4210.00")
         self.lira("2000.00")
         self.dollars("40.00")
-        rows = self.page().context["movements"]
+        rows = self.page().context["rows"]
         self.assertEqual([r["balance_after"] for r in rows],
                          [Decimal("-270.20"), Decimal("-2210.00"), Decimal("-4210.00")])
 

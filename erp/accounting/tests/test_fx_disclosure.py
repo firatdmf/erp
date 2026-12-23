@@ -158,15 +158,15 @@ class StatementRowTest(FxDisclosureBase):
         self.current_account.save()
 
     def url(self):
-        return reverse("accounts:statement", kwargs={"pk": self.current_account.pk})
+        return reverse("accounts:detail", kwargs={"pk": self.current_account.pk})
 
     def test_a_foreign_row_states_what_it_came_to(self):
         self.kept_in_dollars()
         self.payment(self.try_)
         response = self.client.get(self.url())
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, '<span class="st-fx">')
-        self.assertContains(response, "TRY ·")
+        self.assertContains(response, '<span class="cd-fx">')
+        self.assertContains(response, "TRY")
         self.assertContains(response, "4.16")
         self.assertContains(response, "@ 0.0208")
 
@@ -177,7 +177,7 @@ class StatementRowTest(FxDisclosureBase):
         self.assertEqual(response.status_code, 200)
         # The class name also appears in the stylesheet, so assert on the
         # rendered span rather than the bare word.
-        self.assertNotContains(response, '<span class="st-fx">')
+        self.assertNotContains(response, '<span class="cd-fx">')
 
     def test_a_base_currency_row_costs_no_query_to_dismiss(self):
         """conversion_facts returns before touching the database for a row

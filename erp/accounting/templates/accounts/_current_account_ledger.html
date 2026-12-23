@@ -1,0 +1,237 @@
+{% load i18n humanize accounting_tags accounts_tags %}
+{% comment %}
+  The account's ledger — what the statement page used to be. Its own
+  filters reload this block alone (CurrentAccountDetail answers an htmx
+  request with this template). The buttons only set the hidden inputs and
+  submit; current_account_detail.html binds them once, on the document.
+{% endcomment %}
+{% url 'accounts:detail' current_account.pk as ledger_url %}
+<form class="lg-toolbar" method="get" action="{{ ledger_url }}"
+      hx-get="{{ ledger_url }}" hx-target="#ledger" hx-swap="innerHTML"
+      hx-trigger="change, submit" hx-push-url="true" hx-indicator="#ledger">
+  <input type="hidden" name="direction" value="{{ filter_direction }}">
+  <input type="hidden" name="status" value="{% if filter_cancelled %}cancelled{% endif %}">
+  <input type="hidden" name="sort" value="{{ sort }}">
+  <input type="hidden" name="all" value="{% if show_all %}1{% endif %}">
+
+  <div class="lg-pills" role="tablist" aria-label="{% trans 'View' %}">
+    <button type="button" class="lg-pill {% if not filter_direction and not filter_cancelled %}active{% endif %}"
+            data-set="direction=&status=">
+      <i data-lucide="layers"></i><span>{% trans "All" %}</span>
+    </button>
+    <button type="button" class="lg-pill lg-pill-in {% if filter_direction == 'in' %}active{% endif %}"
+            data-set="direction=in&status=">
+      <i data-lucide="arrow-down-circle"></i><span>{% trans "Inflows" %}</span>
+    </button>
+    <button type="button" class="lg-pill lg-pill-out {% if filter_direction == 'out' %}active{% endif %}"
+            data-set="direction=out&status=">
+      <i data-lucide="arrow-up-circle"></i><span>{% trans "Outflows" %}</span>
+    </button>
+  </div>
+
+  <label class="lg-ctl" title="{% trans 'From' %}">
+    <span class="lg-ctl-lbl">{% trans "From" %}</span>
+    <input type="date" name="date_from" value="{{ date_from }}">
+  </label>
+  <label class="lg-ctl" title="{% trans 'To' %}">
+    <span class="lg-ctl-lbl">{% trans "To" %}</span>
+    <input type="date" name="date_to" value="{{ date_to }}">
+  </label>
+
+  <button type="button" class="lg-sort" title="{% trans 'Change the reading order' %}"
+          data-set="sort={% if sort == 'desc' %}asc{% else %}desc{% endif %}">
+    <i data-lucide="{% if sort == 'desc' %}arrow-down-narrow-wide{% else %}arrow-up-narrow-wide{% endif %}"></i>
+    <span>{% if sort == 'desc' %}{% trans "Newest first" %}{% else %}{% trans "Oldest first" %}{% endif %}</span>
+  </button>
+
+  {% if date_from or date_to or filter_direction or filter_cancelled or show_all or sort == 'asc' %}
+    <a href="{{ ledger_url }}" class="lg-clear" data-set="direction=&status=&sort=desc&all=&date_from=&date_to=">{% trans "Clear" %}</a>
+  {% endif %}
+</form>
+
+{% if filter_cancelled %}
+  <div class="lg-cancelled-h">
+    <b>{% trans "Cancelled" %}</b>
+    <span>{% trans "Kept as a record. None of these count toward the balance." %}</span>
+    <button type="button" class="lg-link" data-set="status=">{% trans "Back to the ledger" %}</button>
+  </div>
+{% else %}
+  <div class="lg-summary">
+    <div class="lg-stat">
+      <div class="lbl">{% trans "Opening Balance" %}</div>
+      <div class="val {% if opening > 0 %}pos{% elif opening < 0 %}neg{% endif %}">{{ opening|money_in:currency_symbol }}</div>
+    </div>
+    <div class="lg-stat">
+      <div class="lbl">{% trans "Total Debit" %}</div>
+      <div class="val pos">+{{ currency_symbol }}{{ debit_total|money }}</div>
+    </div>
+    <div class="lg-stat">
+      <div class="lbl">{% trans "Total Credit" %}</div>
+      <div class="val neg">−{{ currency_symbol }}{{ credit_total|money }}</div>
+    </div>
+    <div class="lg-stat">
+      <div class="lbl">{% trans "Closing Balance" %}</div>
+      <div class="val {% if closing > 0 %}pos{% elif closing < 0 %}neg{% endif %}">{{ closing|money_in:currency_symbol }}</div>
+    </div>
+  </div>
+{% endif %}
+
+{% if rows %}
+<table class="cd-tbl mv">
+  <thead>
+    <tr><th class="mv-id-h">#</th><th>{% trans "Date" %}</th><th>{% trans "Type" %}</th><th>{% trans "Description" %}</th><th>{% trans "Reference" %}</th><th class="num">{% trans "Amount" %}</th><th class="num">{% trans "Balance" %}</th><th class="lg-actions-h"></th></tr>
+  </thead>
+  <tbody>
+    {% for r in rows %}
+    {% with link_url='' pay=r.linked_payment inv=r.linked_invoice %}
+      {% if pay %}{% url 'accounts:payment_detail' pay.pk as link_url %}
+      {% elif inv %}{% url 'accounts:purchase_order_detail' inv.pk as link_url %}
+      {% elif r.linked_order %}{% url 'operating:order_detail' r.linked_order.pk as link_url %}
+      {% endif %}
+    <tr {% if link_url %}class="mv-link" data-href="{{ link_url }}"{% endif %}>
+      <td class="mv-id">
+        <a href="{% url 'accounts:movement_detail' current_account.pk r.mv.pk %}"
+           onclick="event.stopPropagation();">{{ r.mv.pk }}</a>
+      </td>
+      <td class="mv-date">
+        {{ r.mv.date|date:"d M Y" }}
+        {% if r.mv.due_date %}<span class="lg-due">{% trans "due" %} {{ r.mv.due_date|date:"d M Y" }}</span>{% endif %}
+      </td>
+      <td class="mv-kind">
+        {% if r.linked_order %}
+          {% comment %}Opens the order's lines under the row, fetched on
+          the first click — see statement_order_lines.{% endcomment %}
+          <button type="button" class="lg-chev" aria-expanded="false" aria-controls="lines-{{ r.mv.pk }}"
+                  data-lines-url="{% url 'accounts:statement_order_lines' current_account.pk r.linked_order.pk %}"
+                  title="{% trans 'Show the order lines' %}"><i data-lucide="chevron-right"></i></button>
+        {% elif inv and inv.type == 'purchase' and not r.is_cancel_row %}
+          <button type="button" class="lg-chev" aria-expanded="false" aria-controls="lines-{{ r.mv.pk }}"
+                  data-lines-url="{% url 'accounts:statement_purchase_lines' current_account.pk inv.pk %}"
+                  title="{% trans 'Show the purchased lines' %}"><i data-lucide="chevron-right"></i></button>
+        {% endif %}
+        {% if link_url %}
+          <a class="mv-type mv-type-link" href="{{ link_url }}" onclick="event.stopPropagation();">
+            {{ r.mv.type_label }}
+            <i data-lucide="arrow-up-right" style="width:11px;height:11px;margin-left:2px;vertical-align:-1px;opacity:0.7;"></i>
+          </a>
+        {% else %}
+          <span class="mv-type">{{ r.mv.type_label }}</span>
+        {% endif %}
+      </td>
+      <td class="mv-desc">
+        <span class="lg-desc">{{ r.description|default:"—" }}</span>
+        {% if r.mv.created_by %}<div class="lg-by">{% blocktrans with name=r.mv.created_by %}by {{ name }}{% endblocktrans %}</div>{% endif %}
+      </td>
+      <td class="mv-refc">
+        {% if pay %}
+          <a href="{% url 'accounts:payment_detail' pay.pk %}" class="mv-ref" onclick="event.stopPropagation();">{{ pay.number }}</a>
+          {% if r.is_cancel_row or pay.status != 'cancelled' %}
+            <span class="mv-st mv-st-{{ pay.status }}">{{ pay.get_status_display }}</span>
+          {% endif %}
+        {% elif inv %}
+          <a href="{% url 'accounts:purchase_order_detail' inv.pk %}" class="mv-ref" onclick="event.stopPropagation();">{{ inv.display_number }}</a>
+        {% elif r.linked_order %}
+          <a href="{% url 'operating:order_detail' r.linked_order.pk %}" class="mv-ref" onclick="event.stopPropagation();">{{ r.linked_order.order_number|default:r.mv.reference }}</a>
+        {% else %}
+          <span style="color: var(--gray-500);">{{ r.mv.reference|default:"—" }}</span>
+        {% endif %}
+        {% if r.mv.is_credit_note %}
+          <div style="margin-top: 3px;">
+            <a href="{% url 'accounts:credit_note' current_account.pk r.mv.pk %}" target="_blank" rel="noopener"
+               class="mv-ref" onclick="event.stopPropagation();">{% trans "Credit note" %}</a>
+          </div>
+        {% endif %}
+      </td>
+      {% comment %}
+        The figure as entered, and under it what it counted for in the
+        balance's currency where a conversion happened: the account's own
+        currency (r.own_rate) when it keeps one, base otherwise — see
+        conversion_facts, which reads the ledger row rather than recomputing.
+      {% endcomment %}
+      {% conversion_facts r.mv as fx %}
+      <td class="num mv-amt {% if r.mv.amount > 0 %}pos{% elif r.mv.amount < 0 %}neg{% endif %}">
+        {% if r.mv.amount > 0 %}+{% endif %}{{ r.mv.amount|money }} {{ r.mv.currency.code }}
+        {% if statement_currency %}{% if r.own_rate %}<span class="cd-fx">{{ currency_symbol }}{{ r.amount|absval|money }} @ {{ r.own_rate|format_rate }}</span>{% endif %}
+        {% elif fx %}<span class="cd-fx">{{ fx.base_symbol }}{{ fx.base_amount|absval|money }} @ {{ fx.rate|format_rate }}</span>{% endif %}
+      </td>
+      <td class="num mv-bal" data-label="{% trans "Balance" %}">{{ r.balance_after|money_in:currency_symbol }}</td>
+      <td class="lg-actions">
+        {% if r.editable %}
+          <span class="lg-act-group">
+            <a class="lg-act" href="{% url 'accounts:movement_edit' current_account.pk r.mv.pk %}"
+               title="{% trans 'Edit this row' %}" onclick="event.stopPropagation();"><i data-lucide="pencil"></i></a>
+            <form class="lg-act-form" method="post"
+                  action="{% url 'accounts:movement_delete' current_account.pk r.mv.pk %}"
+                  onclick="event.stopPropagation();"
+                  onsubmit="return confirm('{% trans "This movement will be deleted and the balance recalculated. Are you sure?" %}');">
+              {% csrf_token %}
+              <button type="submit" class="lg-act danger" title="{% trans 'Delete this row' %}"><i data-lucide="trash-2"></i></button>
+            </form>
+          </span>
+        {% elif r.owner_edit_url %}
+          {% comment %}Posted by a document — it recomputes this row, so the
+          edit lives there.{% endcomment %}
+          <span class="lg-act-group">
+            <a class="lg-act" href="{{ r.owner_edit_url }}" onclick="event.stopPropagation();"
+               title="{% blocktrans with doc=r.owner_label %}Edit in the {{ doc }}{% endblocktrans %}"><i data-lucide="external-link"></i></a>
+          </span>
+        {% endif %}
+      </td>
+    </tr>
+    {% if r.linked_order or inv and inv.type == 'purchase' and not r.is_cancel_row %}
+    <tr class="lg-lines" id="lines-{{ r.mv.pk }}" hidden><td colspan="8"></td></tr>
+    {% endif %}
+    {% endwith %}
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="cd-empty">
+  {% if filter_cancelled %}
+    {% if cancelled_documents %}{% trans "Nothing cancelled here left a ledger row — the documents below are the record." %}{% else %}{% trans "No cancelled invoices, payments or notes on this account." %}{% endif %}
+  {% elif row_count or date_from or date_to or filter_direction %}
+    {% trans "No movements in the selected range." %}
+  {% else %}
+    {% trans "No movements yet." %} <a href="{% url 'accounts:movement_create' current_account.pk %}">{% trans "Add the first movement" %}</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if filter_cancelled and cancelled_documents %}
+{% comment %}
+  A cancelled purchase leaves voided rows in the table above; a cancelled
+  payment leaves none, because Payment.cancel deletes its movement rather
+  than voiding it — see views_accounts._cancelled_documents.
+{% endcomment %}
+<div class="lg-cancelled-h"><b>{% trans "Cancelled documents" %}</b></div>
+<table class="cd-tbl lg-docs">
+  <thead>
+    <tr><th>{% trans "Date" %}</th><th>{% trans "Type" %}</th><th>{% trans "Reference" %}</th><th class="num">{% trans "Amount" %}</th></tr>
+  </thead>
+  <tbody>
+    {% for d in cancelled_documents %}
+    <tr class="mv-link" data-href="{{ d.url }}">
+      <td>{{ d.date|date:"d M Y" }}</td>
+      <td>{{ d.kind }}</td>
+      <td><a class="mv-ref" href="{{ d.url }}">{{ d.label }}</a></td>
+      <td class="num">{{ d.amount|money }} {{ d.currency.code }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if not filter_cancelled %}
+<div class="lg-foot">
+  {% if row_count > rows|length %}
+    <span>{% blocktrans with shown=rows|length total=row_count %}Showing latest {{ shown }} of {{ total }}{% endblocktrans %}</span>
+    <button type="button" class="lg-link" data-set="all=1">{% trans "Show all" %}</button>
+  {% endif %}
+  {% if has_cancelled %}
+    <span class="lg-foot-r">
+      {% trans "Cancelled entries are not counted." %}
+      <button type="button" class="lg-link" data-set="status=cancelled&direction=">{% trans "Show them" %}</button>
+    </span>
+  {% endif %}
+</div>
+{% endif %}

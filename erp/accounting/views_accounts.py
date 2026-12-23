@@ -1262,60 +1262,14 @@ class CurrentAccountDetail(View):
                                                "contact", "company"),
             pk=pk,
         )
-        # A few more than the 20 shown, because cancelled pairs are
-        # dropped below and would otherwise shorten the list.
-        recent_movements = list(
-            current_account.movements
-            .select_related("currency", "created_by__user")
-            .order_by("-date", "-id")[:30]
-        )
+        # The ledger card is the account's statement: its filters reload
+        # the card alone.
+        ledger = _ledger_context(request, current_account)
+        if request.headers.get("HX-Request") == "true":
+            return render(request, "accounts/_current_account_ledger.html",
+                          {"current_account": current_account, **ledger})
 
-        # A lira account's balance, and the column walking back from it,
-        # read in lira — see CurrentAccount.own_currency_balance. Converted
-        # up front so that a row with no rate drops the whole page back to
-        # the base figures, rather than leaving a column that changes
-        # currency halfway down.
         own_balance = current_account.own_currency_balance()
-        own_values = {}
-        if own_balance is not None:
-            for mv in recent_movements:
-                amount, rate = current_account.in_own_currency(mv)
-                if amount is None:
-                    own_balance = None
-                    break
-                own_values[mv.pk] = (amount, rate)
-
-        movements_with_balance = []
-        if own_balance is not None:
-            running = own_balance
-            for mv in recent_movements:
-                amount, rate = own_values[mv.pk]
-                movements_with_balance.append({
-                    "mv": mv, "balance_after": running,
-                    # Only where a conversion happened, as with conversion_facts.
-                    "own_fx": {"amount": amount, "rate": rate} if rate else None,
-                })
-                running -= amount
-        else:
-            # cached_balance is a base-currency (USD) figure, so the walk back
-            # through it has to use amount_base too — subtracting a raw EUR
-            # `amount` from a USD balance is what made these columns disagree.
-            running = current_account.cached_balance
-            for mv in recent_movements:
-                movements_with_balance.append({"mv": mv, "balance_after": running})
-                running -= mv.amount_base
-        # Old cancel pairs read as the same collection listed twice, one
-        # of the halves looking live. Dropping AFTER the walk keeps every
-        # surviving row's balance the one it actually had, and a pair
-        # sums to zero so nothing downstream shifts.
-        movements_with_balance = [
-            r for r in movements_with_balance if not r["mv"].is_void
-        ][:20]
-        _attach_links(movements_with_balance)
-        # Twenty rows with no word that more exist read as the whole
-        # account. On one whose opening entries are its oldest rows, that
-        # hid the very lines that explain the balance.
-        movement_count = current_account.movements.live().count()
 
         # Orders attached to this current account — newest first. Items prefetched
         # so gross_profit() can run cheaply in the template if needed.
@@ -1366,13 +1320,7 @@ class CurrentAccountDetail(View):
             "today_balance": today_balance,
             "today_rate": today_rate,
             "fx": fx,
-            "movements": movements_with_balance,
-            # The Balance column walks the own-currency figure when there
-            # is one, the base figure otherwise — and says which.
-            "balance_symbol": ((current_account.own_currency.symbol or current_account.own_currency.code)
-                               if own_balance is not None else current_account.display_currency_symbol),
-            "movement_count": movement_count,
-            "movements_shown": len(movements_with_balance),
+            **ledger,
             "recent_orders": recent_orders,
             "open_orders": open_orders,
             "movement_type_choices": _user_movement_choices(),
@@ -1448,136 +1396,117 @@ def _cancelled_documents(current_account, date_from="", date_to=""):
     return docs
 
 
-@method_decorator(login_required, name="dispatch")
-class CurrentAccountStatement(View):
-    template_name = "accounts/current_account_statement.html"
+# The latest rows the account page lists before "Show all".
+LEDGER_LATEST = 30
 
-    def get(self, request, pk):
-        current_account = get_object_or_404(CurrentAccount, pk=pk)
 
-        # ── Filters from query string ──────────────────────────────
-        date_from = request.GET.get("date_from") or ""
-        date_to   = request.GET.get("date_to")   or ""
-        direction = (request.GET.get("direction") or "").strip()   # in / out
-        status_f  = (request.GET.get("status") or "").strip()      # cancelled
+def _ledger_context(request, current_account):
+    """The account's ledger as its page shows it — the statement.
 
-        # Base queryset — date range first so the prior-balance
-        # calculation stays correct.
-        base = current_account.movements.select_related("currency", "created_by__user").all()
-        qs = base.order_by("date", "id")
-        if date_from:
-            qs = qs.filter(date__gte=date_from)
-        if date_to:
-            qs = qs.filter(date__lte=date_to)
+    Filters from the query string: a date range, in/out, the cancelled
+    rows instead of the live ones, the reading order, and all=1 for every
+    row rather than the latest LEDGER_LATEST. With no range picked the
+    page lists the latest rows, and its opening balance is the one just
+    before the oldest of them, so the four figures above the table always
+    add up to what it shows.
+    """
+    date_from = request.GET.get("date_from") or ""
+    date_to = request.GET.get("date_to") or ""
+    direction = (request.GET.get("direction") or "").strip()   # in / out
+    cancelled = request.GET.get("status") == "cancelled"
+    show_all = request.GET.get("all") == "1"
+    # Newest first unless asked otherwise. The walk below stays
+    # oldest-first whatever the reader picks: every row's balance is the
+    # opening balance plus everything before it.
+    sort = "asc" if request.GET.get("sort") == "asc" else "desc"
 
-        # Status:
-        #   default / direction filters → ACTIVE only (cancelled hidden
-        #     from list and totals)
-        #   status=cancelled → ONLY cancelled rows
-        # is_void is the SAME rule CurrentAccount.recompute_balance sums by,
-        # so an unfiltered statement closes on the account's balance by
-        # construction rather than by argument. See CurrentAccountMovementQuerySet.
-        if status_f == "cancelled":
-            qs = qs.void()
-        else:
-            qs = qs.live()
+    base = current_account.movements.select_related("currency", "created_by__user").all()
+    qs = base.order_by("date", "id")
+    if date_from:
+        qs = qs.filter(date__gte=date_from)
+    if date_to:
+        qs = qs.filter(date__lte=date_to)
+    # is_void is the SAME rule CurrentAccount.recompute_balance sums by,
+    # so an unfiltered ledger closes on the account's balance by
+    # construction. See CurrentAccountMovementQuerySet.
+    if cancelled:
+        qs = qs.void()
+    else:
+        qs = qs.live()
+        if direction == "in":
+            qs = qs.filter(amount__lt=0)
+        elif direction == "out":
+            qs = qs.filter(amount__gt=0)
 
-        # Direction (only meaningful when status != cancelled):
-        if status_f != "cancelled":
-            if direction == "in":
-                qs = qs.filter(amount__lt=0)
-            elif direction == "out":
-                qs = qs.filter(amount__gt=0)
+    prior_qs = base.filter(date__lt=date_from) if date_from else base.none()
+    if not cancelled:
+        prior_qs = prior_qs.live()
 
-        # Walking forward → running balance per row.
-        # Opening balance uses prior movements (also excluding
-        # cancelled, so the live ledger stays consistent).
-        rows = []
-        prior_qs = base
-        if date_from:
-            prior_qs = prior_qs.filter(date__lt=date_from)
-        else:
-            prior_qs = prior_qs.none()
-        if status_f != "cancelled":
-            prior_qs = prior_qs.live()
+    # The account's own currency when it keeps one — the figure its
+    # balance and its printed statement give — else base throughout (see
+    # CurrentAccount.recompute_balance). One answer for the whole table:
+    # a row with no rate drops it all back to base, never half.
+    from accounting.services_accounts import (
+        statement_currency_symbol, statement_in_own_currency)
+    prior = list(prior_qs)
+    movements = list(qs)
+    currency, own = statement_in_own_currency([current_account], prior + movements)
+    if own is None:
+        currency = None
 
-        # The account's own currency when it keeps one — the figure its
-        # page and its printed statement give — else base throughout (see
-        # CurrentAccount.recompute_balance). One answer for the whole page:
-        # a row with no rate drops it all back to base, never half.
-        from accounting.services_accounts import (
-            statement_currency_symbol, statement_in_own_currency)
-        prior = list(prior_qs)
-        movements = list(qs)
-        currency, own = statement_in_own_currency([current_account], prior + movements)
+    def figure(mv):
+        """(amount in the ledger's currency, rate toward it)."""
         if own is None:
-            currency = None
+            return mv.amount_base, None
+        # An FX revaluation counts for nothing in the account's own
+        # currency, as in own_currency_balance; its row still shows.
+        return own.get(mv.pk, (Decimal("0.00"), None))
 
-        def figure(mv):
-            """(amount in the statement's currency, rate toward it)."""
-            if own is None:
-                return mv.amount_base, None
-            # An FX revaluation counts for nothing in the account's own
-            # currency, as in own_currency_balance; its row still shows.
-            return own.get(mv.pk, (Decimal("0.00"), None))
+    running = sum((figure(mv)[0] for mv in prior), Decimal("0.00"))
+    rows = []
+    for mv in movements:
+        amount, rate = figure(mv)
+        running += amount
+        rows.append({"mv": mv, "amount": amount, "own_rate": rate,
+                     "balance_after": running})
 
-        opening = sum((figure(mv)[0] for mv in prior), Decimal("0.00"))
-        running = opening
+    # The latest rows only, until the reader asks for a range or for all.
+    row_count = len(rows)
+    if not (show_all or date_from or date_to) and row_count > LEDGER_LATEST:
+        rows = rows[-LEDGER_LATEST:]
+    opening = (rows[0]["balance_after"] - rows[0]["amount"]) if rows else running
+    _attach_links(rows)
 
-        for mv in movements:
-            amount, rate = figure(mv)
-            running += amount
-            rows.append({"mv": mv, "amount": amount, "own_rate": rate,
-                         "balance_after": running})
-        _attach_links(rows)
+    # Totals of the rows shown, in the ledger's currency, like the
+    # balance they close on — summing each row's entered amount added
+    # euros to dollars.
+    debit_total = sum((r["amount"] for r in rows if r["amount"] > 0), Decimal("0.00"))
+    credit_total = sum((-r["amount"] for r in rows if r["amount"] < 0), Decimal("0.00"))
 
-        # Reading order is a DISPLAY choice, made after the walk. The
-        # query itself has to stay oldest-first whatever the user picks:
-        # every row's balance is the opening balance plus everything
-        # before it, so computing it backwards would print a different
-        # number on every line.
-        sort = "desc" if request.GET.get("sort") == "desc" else "asc"
+    if sort == "desc":
+        rows.reverse()
 
-        # Totals match the filtered rows. For cancelled-only view this
-        # naturally shows the cancelled amount (debit/credit both sum
-        # since each cancellation has +X and -X) and closing = 0.
-        # In the statement's currency, like the balance they close on —
-        # summing each row's entered amount added euros to dollars.
-        debit_total = Decimal("0.00")
-        credit_total = Decimal("0.00")
-        for r in rows:
-            if r["amount"] > 0:
-                debit_total += r["amount"]
-            else:
-                credit_total += abs(r["amount"])
-
-        if sort == "desc":
-            rows = list(reversed(rows))
-
-        ctx = {
-            "current_account":         current_account,
-            "rows":         rows,
-            "cancelled_documents": (
-                _cancelled_documents(current_account, date_from, date_to)
-                if status_f == "cancelled" else []
-            ),
-            "sort":         sort,
-            "opening":      opening,
-            "closing":      running,
-            "debit_total":  debit_total,
-            "credit_total": credit_total,
-            "statement_currency": currency,
-            "currency_symbol": statement_currency_symbol(currency),
-            "date_from":    date_from,
-            "date_to":      date_to,
-            "filter_direction": direction,
-            "filter_status":    status_f,
-        }
-        # HTMX partial — when the filter bar fires, swap only the
-        # results region instead of re-rendering the whole page.
-        if request.headers.get("HX-Request") == "true":
-            return render(request, "accounts/_current_account_statement_results.html", ctx)
-        return render(request, self.template_name, ctx)
+    cancelled_documents = _cancelled_documents(current_account, date_from, date_to)
+    return {
+        "rows": rows,
+        "row_count": row_count,
+        "opening": opening,
+        "closing": running,
+        "debit_total": debit_total,
+        "credit_total": credit_total,
+        "statement_currency": currency,
+        "currency_symbol": statement_currency_symbol(currency),
+        "date_from": date_from,
+        "date_to": date_to,
+        "filter_direction": "" if cancelled else direction,
+        "filter_cancelled": cancelled,
+        "sort": sort,
+        "show_all": show_all,
+        "cancelled_documents": cancelled_documents if cancelled else [],
+        # Whether there is anything behind the "cancelled entries" link.
+        "has_cancelled": (bool(cancelled_documents)
+                          or current_account.movements.void().exists()),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1811,7 +1740,7 @@ def _own_movement_or_redirect(request, current_account, mv_pk):
     messages.warning(request,
                      _g("This row belongs to a %(doc)s and can't be edited "
                         "from the statement.") % {"doc": label})
-    return None, redirect("accounts:statement", pk=current_account.pk)
+    return None, redirect("accounts:detail", pk=current_account.pk)
 
 
 def _balance_as_of(current_account, mv):
@@ -1961,7 +1890,7 @@ class CurrentAccountMovementEdit(View):
             return redirect("accounts:movement_edit", pk=current_account.pk, mv_pk=mv.pk)
 
         messages.success(request, _g("Movement updated."))
-        return redirect("accounts:statement", pk=current_account.pk)
+        return redirect("accounts:detail", pk=current_account.pk)
 
 
 @method_decorator(login_required, name="dispatch")
@@ -1976,7 +1905,7 @@ class CurrentAccountMovementDelete(View):
             return blocked
         mv.delete()
         messages.success(request, _g("Movement deleted."))
-        return redirect("accounts:statement", pk=current_account.pk)
+        return redirect("accounts:detail", pk=current_account.pk)
 
 
 # ---------------------------------------------------------------------------
@@ -2117,7 +2046,7 @@ class CurrentAccountTransferUndo(View):
             transfer.unpost()
             transfer.delete()
         messages.success(request, _g("Transfer undone."))
-        return redirect("accounts:statement", pk=from_pk)
+        return redirect("accounts:detail", pk=from_pk)
 
 
 # ---------------------------------------------------------------------------

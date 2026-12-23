@@ -52,7 +52,7 @@ class CancelledStatementTests(TestCase):
         return payment
 
     def _url(self, **params):
-        url = reverse("accounts:statement", kwargs={"pk": self.current_account.pk})
+        url = reverse("accounts:detail", kwargs={"pk": self.current_account.pk})
         if params:
             url += "?" + "&".join(f"{k}={v}" for k, v in params.items())
         return url
@@ -77,8 +77,8 @@ class CancelledStatementTests(TestCase):
     def test_the_cancelled_view_says_so_when_there_is_nothing(self):
         response = self.client.get(self._url(status="cancelled"))
 
-        self.assertContains(response, 'class="st-card st-cancelled')
-        self.assertContains(response, "Nothing cancelled")
+        self.assertContains(response, 'class="lg-cancelled-h"')
+        self.assertContains(response, "No cancelled invoices, payments or notes on this account.")
 
     def test_a_confirmed_payment_is_not_listed_as_cancelled(self):
         payment = Payment.objects.create(
@@ -102,7 +102,7 @@ class CancelledStatementTests(TestCase):
         self.assertNotContains(response, "COL-2026-000075")
         # The section itself, not its wording — the page's stylesheet
         # mentions the phrase whatever the filter is.
-        self.assertNotContains(response, 'class="st-card st-cancelled')
+        self.assertNotContains(response, 'class="lg-cancelled-h"')
 
     def test_the_date_range_applies_to_the_documents_too(self):
         self._cancelled_payment(when="2026-08-26")

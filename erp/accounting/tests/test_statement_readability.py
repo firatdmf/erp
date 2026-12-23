@@ -39,7 +39,7 @@ class StatementReadabilityTests(TestCase):
         )
 
     def _statement(self, **params):
-        return self.client.get(reverse("accounts:statement", kwargs={"pk": self.account.pk}), params)
+        return self.client.get(reverse("accounts:detail", kwargs={"pk": self.account.pk}), params)
 
     def _detail(self):
         return self.client.get(reverse("accounts:detail", kwargs={"pk": self.account.pk}))
@@ -48,14 +48,14 @@ class StatementReadabilityTests(TestCase):
     def test_detail_says_how_many_rows_it_is_not_showing(self):
         for i in range(35):
             self._row("1.00", f"2026-07-{1 + i % 28:02d}")
-        self.assertIn("Showing latest 20 of 35", self._detail().content.decode())
+        self.assertIn("Showing latest 30 of 35", self._detail().content.decode())
 
     def test_detail_keeps_quiet_when_everything_fits(self):
         for _ in range(5):
             self._row("1.00", "2026-07-01")
         html = self._detail().content.decode()
         self.assertNotIn("Showing latest", html)
-        self.assertIn("Full Statement", html)
+        self.assertNotIn("Show all", html)
 
     # ── statement ──────────────────────────────────────────────────
     def test_there_is_no_due_date_column(self):
@@ -69,8 +69,8 @@ class StatementReadabilityTests(TestCase):
         self._row("100.00", "2026-07-16")
         self._row("-40.00", "2026-07-20", due_date="2026-08-15")
         html = self._statement().content.decode()
-        self.assertEqual(html.count('class="st-due"'), 1)
-        self.assertIn("due 15.08.2026", html)
+        self.assertEqual(html.count('class="lg-due"'), 1)
+        self.assertIn("due 15 Aug 2026", html)
 
     def test_account_note_is_read_on_the_statement(self):
         self.account.notes = "Merged 15.09.2026: KARVEN HACİM MALLARI folded into this account."
@@ -101,7 +101,7 @@ class StatementReadabilityTests(TestCase):
         self._row("100.00", "2026-07-16")
         self._row("50.00", "2026-08-01")
         self._row("-20.00", "2026-08-10")
-        resp = self._statement(date_from="2026-08-01")
+        resp = self._statement(date_from="2026-08-01", sort="asc")
         self.assertEqual(resp.context["opening"], Decimal("100.00"))
         self.assertEqual([r["balance_after"] for r in resp.context["rows"]],
                          [Decimal("150.00"), Decimal("130.00")])

@@ -72,7 +72,7 @@ class StatementBalanceInvariantTest(TestCase):
 
     def statement_closing(self):
         response = self.client.get(
-            reverse("accounts:statement", kwargs={"pk": self.current_account.pk}))
+            reverse("accounts:detail", kwargs={"pk": self.current_account.pk}))
         self.assertEqual(response.status_code, 200)
         return response.context["closing"]
 
@@ -139,7 +139,7 @@ class StatementBalanceInvariantTest(TestCase):
         self.assert_agrees()
 
         shown = [r["mv"].pk for r in self.client.get(
-            reverse("accounts:statement", kwargs={"pk": self.current_account.pk})
+            reverse("accounts:detail", kwargs={"pk": self.current_account.pk})
         ).context["rows"]]
         self.assertNotIn(extra.pk, shown,
                          "a voided row must leave the statement too")
@@ -152,7 +152,7 @@ class StatementBalanceInvariantTest(TestCase):
         extra.save()
 
         response = self.client.get(
-            reverse("accounts:statement", kwargs={"pk": self.current_account.pk}),
+            reverse("accounts:detail", kwargs={"pk": self.current_account.pk}),
             {"status": "cancelled"})
         self.assertEqual([r["mv"].pk for r in response.context["rows"]], [extra.pk])
 
@@ -162,7 +162,7 @@ class StatementBalanceInvariantTest(TestCase):
         actually survive it."""
         self.sale("57.01")
         rows = self.client.get(
-            reverse("accounts:statement", kwargs={"pk": self.current_account.pk})
+            reverse("accounts:detail", kwargs={"pk": self.current_account.pk})
         ).context["rows"]
         self.assertEqual(len(rows), 1)
         self.assert_agrees()

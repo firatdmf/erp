@@ -133,7 +133,11 @@ urlpatterns = [
     # Objects — the row names its own book, so the path does not.
     # ------------------------------------------------------------------
     owned("accounts/<int:pk>/", views.CurrentAccountDetail.as_view(), "detail", CurrentAccount),
-    owned("accounts/<int:pk>/statement/", views.CurrentAccountStatement.as_view(), "statement", CurrentAccount),
+    # The statement is the account page's ledger now; old links land there
+    # with their filters.
+    owned("accounts/<int:pk>/statement/",
+          RedirectView.as_view(pattern_name="accounts:detail", query_string=True, permanent=True),
+          None, CurrentAccount),
     owned("accounts/<int:pk>/statement/orders/<int:order_pk>/lines/",
           views.CurrentAccountStatementOrderLines.as_view(), "statement_order_lines", CurrentAccount),
     owned("accounts/<int:pk>/statement/purchases/<int:invoice_pk>/lines/",

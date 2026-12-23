@@ -325,6 +325,121 @@
   .fx-panel .fx-note { margin-top:6px; font-size:11px; color:var(--gray-500); line-height:1.4; }
   @media (max-width: 640px) { .fx-panel { max-width: none; text-align: left; } }
 </style>
+<style>
+  /* ── Ledger card: the account's statement (_current_account_ledger.html). */
+  #ledger.htmx-request { opacity: 0.5; transition: opacity 140ms; }
+  .lg-toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding: 0 22px 14px; }
+  .lg-pills { display:inline-flex; background:#F4F7FB; border:1px solid #E2E8EE; border-radius:8px; padding:3px; gap:2px; }
+  .lg-pill { display:inline-flex; align-items:center; gap:6px; padding:5px 10px; background:transparent; border:none; border-radius:6px;
+             font:600 12px var(--font-sans); color:var(--gray-600); cursor:pointer; white-space:nowrap; }
+  .lg-pill i, .lg-pill svg { width:14px; height:14px; }
+  .lg-pill:hover { color:var(--ink); background:rgba(255,255,255,0.6); }
+  .lg-pill.active { background:white; color:var(--ink); box-shadow:0 1px 3px rgba(15,23,31,0.10), 0 0 0 1px rgba(15,23,31,0.04); }
+  .lg-pill-in svg, .lg-pill-in i { color:#10B981; }
+  .lg-pill-out svg, .lg-pill-out i { color:#DC2626; }
+  .lg-ctl { display:flex; align-items:stretch; background:white; border:1px solid #DDE3E7; border-radius:7px; overflow:hidden; }
+  .lg-ctl:focus-within { border-color:var(--nejum-teal-500); box-shadow:0 0 0 3px rgba(20,127,116,0.10); }
+  .lg-ctl-lbl { padding:0 8px; display:inline-flex; align-items:center; background:#F8FAFC; border-right:1px solid #EEF1F5;
+                font:700 10px var(--font-sans); letter-spacing:0.08em; text-transform:uppercase; color:var(--gray-500); }
+  .lg-ctl input { padding:6px 8px; border:0 !important; outline:none !important; box-shadow:none !important; background:transparent;
+                  font:500 12.5px var(--font-sans); color:var(--gray-700); min-width:0; }
+  .lg-sort { display:inline-flex; align-items:center; gap:6px; padding:6px 11px; background:white; border:1px solid #E0E6EE; border-radius:8px;
+             font:600 12px var(--font-sans); color:var(--gray-700); cursor:pointer; white-space:nowrap; }
+  .lg-sort i, .lg-sort svg { width:13px; height:13px; opacity:0.6; }
+  .lg-sort:hover { border-color:var(--nejum-teal-500); color:var(--nejum-teal-700); }
+  .lg-clear { margin-left:auto; font:600 12px var(--font-sans); color:var(--gray-500); text-decoration:none; padding:6px 10px; border-radius:7px; }
+  .lg-clear:hover { color:var(--nejum-teal-700); background:#F1F5F9; }
+
+  .lg-summary { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); border-top:1px solid #EEF1F5; border-bottom:1px solid #E2E8EE; }
+  .lg-stat { padding:12px 22px; }
+  .lg-stat + .lg-stat { border-left:1px solid #EEF1F5; }
+  .lg-stat .lbl { font:600 10px var(--font-sans); letter-spacing:0.1em; text-transform:uppercase; color:var(--gray-500); margin-bottom:4px; }
+  .lg-stat .val { font:700 16px var(--font-sans); color:var(--ink); font-variant-numeric:tabular-nums; }
+  .lg-stat .val.pos { color:#B23B12; }
+  .lg-stat .val.neg { color:#0E6E4A; }
+
+  .lg-cancelled-h { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; padding:12px 22px; border-top:1px solid #EEF1F5;
+                    border-bottom:1px solid #E2E8EE; background:#FAFBFD; font:500 12px var(--font-sans); color:var(--gray-500); }
+  .lg-cancelled-h b { font:700 13px var(--font-sans); color:var(--ink); }
+  .lg-docs tbody td { color:var(--gray-600); }
+
+  .lg-foot { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:10px 22px; border-top:1px solid #EEF1F5;
+             font:500 12px var(--font-sans); color:var(--gray-500); }
+  .lg-foot:empty { display:none; }
+  .lg-foot-r { margin-left:auto; }
+  /* A link-looking button: base.css pads every <button>, so reset it. */
+  .lg-link { padding:0; border:0; background:none; cursor:pointer; font:600 12px var(--font-sans); color:var(--nejum-teal-700); }
+  .lg-link:hover { text-decoration:underline; }
+
+  .cd-tbl.mv .mv-date { color:var(--gray-600); font-size:12.5px; white-space:nowrap; }
+  .cd-tbl.mv .mv-amt { white-space:nowrap; }
+  /* A grid item is as wide as its widest content by default; the date
+     boxes would otherwise push the card past a phone's edge. */
+  .cd-grid > * { min-width:0; }
+  .lg-ctl { min-width:0; }
+  .lg-due { display:block; margin-top:2px; font:500 10.5px var(--font-sans); color:var(--gray-500); }
+  .cd-tbl.mv .mv-refc { font-size:12.5px; }
+  .lg-by { font-size:11px; color:var(--gray-500); margin-top:2px; }
+  /* Long correction notes: two lines, the whole text on a click. */
+  .lg-desc { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-word; }
+  .lg-desc.more { cursor:pointer; }
+  tr.expanded .lg-desc { display:block; -webkit-line-clamp:unset; white-space:pre-wrap; }
+  .cd-tbl tr.mv-link { cursor:pointer; }
+
+  /* Row actions appear on hover, so the ledger reads as a ledger. */
+  .cd-tbl th.lg-actions-h, .cd-tbl td.lg-actions { width:1%; white-space:nowrap; text-align:right; padding-left:6px; padding-right:12px; }
+  .lg-act-group { display:inline-flex; align-items:center; gap:3px; opacity:0; transition:opacity 120ms; }
+  .cd-tbl tbody tr:hover .lg-act-group, .lg-act-group:focus-within { opacity:1; }
+  .lg-act { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; padding:0; border:0; border-radius:6px;
+            background:none; color:#A3AFBB; cursor:pointer; }
+  .lg-act i, .lg-act svg { width:13px; height:13px; stroke-width:1.75; }
+  .lg-act:hover { background:var(--nejum-teal-50); color:var(--nejum-teal-700); }
+  .lg-act.danger:hover { background:#FEF2F2; color:#B23B12; }
+  .lg-act-form { display:inline-flex; }
+  .cd-tbl tbody tr:not(:hover) .lg-act-group:not(:focus-within) .lg-act { pointer-events:none; }
+  @media (hover: none) {
+    .lg-act-group { opacity:0.75; }
+    .cd-tbl tbody tr .lg-act-group .lg-act { pointer-events:auto; }
+  }
+
+  /* An order or purchase row's chevron and the lines it opens. */
+  .lg-chev { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; margin:0 2px 0 -4px; padding:0;
+             border:0; border-radius:6px; background:none; color:var(--gray-500); cursor:pointer; vertical-align:middle; }
+  .lg-chev:hover { background:#F1F5F9; color:var(--ink); }
+  .lg-chev i, .lg-chev svg { width:14px; height:14px; transition:transform 140ms; }
+  .lg-chev[aria-expanded="true"] svg { transform:rotate(90deg); }
+  tr.lg-lines > td { padding:0 14px 12px 40px; background:#FAFBFD; }
+  /* The lines fragment (statement_order_lines) keeps its st- names. */
+  .st-lines-box { padding:8px 0 0; font:500 12.5px var(--font-sans); }
+  .st-lines-box.muted { color:var(--gray-500); }
+  .st-lines-tbl { width:100%; border-collapse:collapse; }
+  .st-lines-tbl th { text-align:left; font:700 10.5px var(--font-sans); letter-spacing:.05em; text-transform:uppercase; color:var(--gray-500);
+                     padding:4px 8px; border-bottom:1px solid #E2E8EE; background:none; }
+  .st-lines-tbl td { padding:5px 8px; border-bottom:1px solid #EEF2F6; color:var(--gray-700); vertical-align:top; }
+  .st-lines-tbl .num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .st-lines-tbl tfoot td { border-bottom:0; font-weight:700; color:var(--ink); }
+  .st-lines-tbl tfoot a { color:var(--nejum-teal-700); font-weight:600; text-decoration:none; }
+  .st-lines-sku { display:block; font:500 11px ui-monospace, monospace; color:var(--gray-500); }
+
+  @media (max-width: 640px) {
+    .lg-toolbar { padding:0 16px 12px; }
+    .lg-pills { width:100%; }
+    .lg-pill { flex:1; justify-content:center; }
+    .lg-ctl { flex:1 1 calc(50% - 4px); }
+    .lg-ctl input { width:100%; min-width:0; }
+    .lg-summary { grid-template-columns:1fr 1fr; }
+    .lg-stat { padding:10px 16px; }
+    .lg-stat:nth-child(3) { border-left:0; }
+    .lg-stat:nth-child(n+3) { border-top:1px solid #EEF1F5; }
+    .lg-foot, .lg-cancelled-h { padding-left:16px; padding-right:16px; }
+    .cd-tbl.mv tbody tr { grid-template-areas: "id date amt" "type type bal" "ref ref ref" "desc desc act"; }
+    .cd-tbl.mv .lg-actions { grid-area:act; padding:0; }
+    .cd-tbl.mv tr.lg-lines { display:block; }
+    tr.lg-lines > td { display:block; padding:0 0 8px; }
+    .st-lines-tbl { font-size:12px; }
+    .lg-docs tbody tr { grid-template-columns:minmax(0,1fr) auto; }
+  }
+</style>
 {% endblock %}
 
 {% block content %}
@@ -373,7 +488,10 @@
       </div>
     </div>
     <div class="cd-head-r">
-      <a class="cd-btn ghost" href="{% url 'accounts:statement' current_account.pk %}"><i data-lucide="file-text"></i>{% trans "Account Statement" %}</a>
+      {% comment %}The printed statement — the same PDF the CRM pages print,
+      with each order's lines under it.{% endcomment %}
+      <a class="cd-btn ghost" target="_blank" rel="noopener"
+         href="{% url 'accounts:statement_print' %}?ids={{ current_account.pk }}"><i data-lucide="printer"></i>{% trans "Print" %}</a>
       <a class="cd-btn ghost" href="{% url 'accounts:edit' current_account.pk %}"><i data-lucide="edit-3"></i>{% trans "Edit" %}</a>
       <a class="cd-btn ghost" href="{% url 'accounts:movement_create' current_account.pk %}"><i data-lucide="plus-circle"></i>{% trans "Movement" %}</a>
     </div>
@@ -504,110 +622,17 @@
       </div>
       {% endif %}
 
-      <!-- Recent movements -->
+      <!-- Ledger: the account's statement -->
       <div class="cd-card">
         <div class="cd-sect" style="padding-bottom: 4px;">
           <div class="cd-sect-h">
             <span class="ico"><i data-lucide="list"></i></span>
-            <h3>{% trans "Recent Movements" %}</h3>
-            <a href="{% url 'accounts:statement' current_account.pk %}" class="all">{% if movement_count > movements_shown %}{% blocktrans with shown=movements_shown total=movement_count %}Showing latest {{ shown }} of {{ total }}{% endblocktrans %} · {% endif %}{% trans "Full Statement" %} →</a>
+            <h3>{% trans "Movements" %}</h3>
           </div>
         </div>
-        {% if movements %}
-        <table class="cd-tbl mv">
-          <thead>
-            <tr><th class="mv-id-h">#</th><th>{% trans "Date" %}</th><th>{% trans "Type" %}</th><th>{% trans "Description" %}</th><th>{% trans "Reference" %}</th><th class="num">{% trans "Amount" %}</th><th class="num">{% trans "Balance" %}</th></tr>
-          </thead>
-          <tbody>
-            {% for m in movements %}
-            {% with link_url='' pay=m.linked_payment inv=m.linked_invoice %}
-              {% if pay %}{% url 'accounts:payment_detail' pay.pk as link_url %}
-              {% elif inv %}{% url 'accounts:purchase_order_detail' inv.pk as link_url %}
-              {% endif %}
-            <tr {% if link_url %}class="mv-link" data-href="{{ link_url }}" style="cursor:pointer;"{% endif %}>
-              {% comment %}
-                The row's own id, and the way into it. A row is a thing you
-                can be wrong about — until now the table was the only view
-                of one, and there was nowhere to go to see what it converted
-                at or to correct it. stopPropagation because the <tr> may
-                already carry a click of its own to the linked document.
-              {% endcomment %}
-              <td class="mv-id">
-                <a href="{% url 'accounts:movement_detail' current_account.pk m.mv.pk %}"
-                   onclick="event.stopPropagation();">{{ m.mv.pk }}</a>
-              </td>
-              <td class="mv-date" style="color: var(--gray-600); font-size: 12.5px; white-space: nowrap;">{{ m.mv.date|date:"d M Y" }}</td>
-              <td class="mv-kind">
-                {% if link_url %}
-                  <a class="mv-type mv-type-link" href="{{ link_url }}" onclick="event.stopPropagation();">
-                    {{ m.mv.type_label }}
-                    <i data-lucide="arrow-up-right" style="width:11px;height:11px;margin-left:2px;vertical-align:-1px;opacity:0.7;"></i>
-                  </a>
-                {% else %}
-                  <span class="mv-type">{{ m.mv.type_label }}</span>
-                {% endif %}
-              </td>
-              <td class="mv-desc">
-                {{ m.description|default:"—" }}
-                {% if m.mv.created_by %}<div style="font-size: 11px; color: var(--gray-500); margin-top: 2px;">{% blocktrans with name=m.mv.created_by %}by {{ name }}{% endblocktrans %}</div>{% endif %}
-              </td>
-              <td class="mv-refc" style="font-size: 12.5px;">
-                {% if pay %}
-                  <a href="{% url 'accounts:payment_detail' pay.pk %}"
-                     class="mv-ref"
-                     onclick="event.stopPropagation();">{{ pay.number }}</a>
-                  {% if m.is_cancel_row or pay.status != 'cancelled' %}
-                    <span class="mv-st mv-st-{{ pay.status }}">{{ pay.get_status_display }}</span>
-                  {% endif %}
-                {% elif inv %}
-                  <a href="{% url 'accounts:purchase_order_detail' inv.pk %}"
-                     class="mv-ref"
-                     onclick="event.stopPropagation();">{{ inv.display_number }}</a>
-                {% else %}
-                  <span style="color: var(--gray-500);">{{ m.mv.reference|default:"—" }}</span>
-                {% endif %}
-                {% if m.mv.is_credit_note %}
-                  <div style="margin-top: 3px;">
-                    <a href="{% url 'accounts:credit_note' current_account.pk m.mv.pk %}" target="_blank" rel="noopener"
-                       class="mv-ref" onclick="event.stopPropagation();">{% trans "Credit note" %}</a>
-                  </div>
-                {% endif %}
-              </td>
-              {% comment %}
-                The base-currency value under the figure it converted from,
-                and the rate between them. Without it the row read
-                "-939.70 TRY" against a balance that moved by 19.54, with
-                nothing on the page to connect the two — the statement has
-                said this for a while and the account page had not. Stated
-                only where a conversion happened: see conversion_facts,
-                which reads the LEDGER ROW rather than recomputing, so this
-                cannot disagree with the balance beside it.
-              {% endcomment %}
-              {% conversion_facts m.mv as fx %}
-              <td class="num mv-amt {% if m.mv.amount > 0 %}pos{% elif m.mv.amount < 0 %}neg{% endif %}">
-                {% if m.mv.amount > 0 %}+{% endif %}{{ m.mv.amount|money }} {{ m.mv.currency.code }}
-                {% if own_balance is not None %}
-                  {% comment %}
-                    An account tracked in its own currency states a rate the
-                    same way a base account does, only toward ITS currency:
-                    a dollar row on a lira account says what it counted for
-                    in lira, and a lira row, which converted nothing, says
-                    nothing.
-                  {% endcomment %}
-                  {% if m.own_fx %}{% with cur=current_account.own_currency %}<span class="cd-fx">{{ cur.symbol|default:cur.code }}{{ m.own_fx.amount|absval|money }} @ {{ m.own_fx.rate|format_rate }}</span>{% endwith %}{% endif %}
-                {% elif fx %}<span class="cd-fx">{{ fx.base_symbol }}{{ fx.base_amount|absval|money }} @ {{ fx.rate|format_rate }}</span>{% endif %}
-              </td>
-              <td class="num mv-bal" data-label="{% trans "Balance" %}">{{ m.balance_after|money_in:balance_symbol }}</td>
-            </tr>
-            {% endwith %}
-            {% endfor %}
-          </tbody>
-        </table>
-        {% else %}
-        <div class="cd-empty">
-          {% trans "No movements yet." %} <a href="{% url 'accounts:movement_create' current_account.pk %}">{% trans "Add the first movement" %}</a>
+        <div id="ledger">
+          {% include "accounts/_current_account_ledger.html" %}
         </div>
-        {% endif %}
       </div>
     </div>
 
@@ -827,10 +852,92 @@
 
 <script>
   if (window.lucide) lucide.createIcons();
-  // Whole-row click for movements linked to a payment or invoice.
-  document.querySelectorAll('tr.mv-link[data-href]').forEach(function (tr) {
+
+  // ── Ledger card. Everything is bound once, on the document, because
+  //    the card is replaced each time a filter reloads it.
+  (function () {
+    var ledger = document.getElementById('ledger');
+    if (!ledger) return;
+
+    // A filter button sets the form's inputs ("direction=in&status=")
+    // and submits it; htmx reloads the card.
+    ledger.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-set]');
+      if (!btn) return;
+      e.preventDefault();
+      var form = ledger.querySelector('form.lg-toolbar');
+      new URLSearchParams(btn.dataset.set).forEach(function (value, name) {
+        var input = form.elements[name];
+        if (input) input.value = value;
+      });
+      // A new filter starts from the latest rows again.
+      if (!/(^|&)all=/.test(btn.dataset.set)) form.elements['all'].value = '';
+      htmx.trigger(form, 'submit');
+    });
+
+    // Leave empty filters out of the address the page is pushed to.
+    document.body.addEventListener('htmx:configRequest', function (e) {
+      if (!ledger.contains(e.detail.elt)) return;
+      Object.keys(e.detail.parameters).forEach(function (k) {
+        if (e.detail.parameters[k] === '') delete e.detail.parameters[k];
+      });
+    });
+
+    function decorate() {
+      if (window.lucide) lucide.createIcons();
+      // Descriptions that overflow their two lines open on a click.
+      ledger.querySelectorAll('.lg-desc').forEach(function (el) {
+        if (el.scrollHeight > el.clientHeight + 1) {
+          el.classList.add('more');
+          el.title = '{{ _("Show the full text")|escapejs }}';
+        }
+      });
+    }
+    decorate();
+    document.body.addEventListener('htmx:afterSwap', function (e) {
+      if (e.detail.target === ledger) decorate();
+    });
+
+    ledger.addEventListener('click', function (e) {
+      var desc = e.target.closest('.lg-desc.more');
+      if (desc) { e.stopPropagation(); desc.closest('tr').classList.toggle('expanded'); return; }
+
+      // An order or purchase row's chevron: its lines, fetched once.
+      var chev = e.target.closest('.lg-chev[data-lines-url]');
+      if (chev) { e.stopPropagation(); toggleLines(chev); return; }
+
+      // The whole row opens its document; a row with lines opens them.
+      if (e.target.closest('a, button, form')) return;
+      var tr = e.target.closest('tr.mv-link[data-href]');
+      if (!tr) return;
+      var rowChev = tr.querySelector('.lg-chev[data-lines-url]');
+      if (rowChev) { toggleLines(rowChev); return; }
+      window.location.href = tr.dataset.href;
+    });
+
+    function toggleLines(btn) {
+      var row = document.getElementById(btn.getAttribute('aria-controls'));
+      if (!row) return;
+      var open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      row.hidden = !open;
+      if (!open || row.__loaded) return;
+      row.__loaded = true;
+      var cell = row.firstElementChild;
+      cell.innerHTML = '<div class="st-lines-box muted">{{ _("Loading…")|escapejs }}</div>';
+      fetch(btn.dataset.linesUrl, { credentials: 'same-origin' })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(function (html) { cell.innerHTML = html; })
+        .catch(function () {
+          row.__loaded = false;
+          cell.innerHTML = '<div class="st-lines-box muted">{{ _("The lines could not be loaded.")|escapejs }}</div>';
+        });
+    }
+  })();
+
+  // Rows in the other tables that open a document.
+  document.querySelectorAll('.cd-tbl.ord tr.mv-link[data-href]').forEach(function (tr) {
     tr.addEventListener('click', function (e) {
-      // Don't hijack clicks that already landed on a real link or button.
       if (e.target.closest('a, button')) return;
       window.location.href = tr.dataset.href;
     });

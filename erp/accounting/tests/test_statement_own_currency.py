@@ -110,7 +110,7 @@ class CombinedStatementInEuros(EuroAccountBase):
 class StatementPageInEuros(EuroAccountBase):
     def test_the_page_balance_reads_in_euros(self):
         self.the_three_orders()
-        response = self.client.get(reverse("accounts:statement", args=[self.account.pk]))
+        response = self.client.get(reverse("accounts:detail", args=[self.account.pk]))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["closing"], Decimal("1104.81"))
         self.assertEqual(response.context["debit_total"], Decimal("1104.81"))
@@ -121,14 +121,14 @@ class StatementPageInEuros(EuroAccountBase):
         CurrentAccountMovement.objects.create(
             current_account=self.account, book=self.laleli, date="2026-10-20",
             amount=Decimal("-100.00"), currency=self.usd, movement_type="payment")
-        response = self.client.get(reverse("accounts:statement", args=[self.account.pk]))
-        self.assertContains(response, '<span class="st-fx">USD · €88.00 @ 0.88')
+        response = self.client.get(reverse("accounts:detail", args=[self.account.pk]))
+        self.assertContains(response, '<span class="cd-fx">€88.00 @ 0.88')
         # A euro row converted nothing, so it states nothing.
-        self.assertContains(response, '<span class="st-fx">', count=1)
+        self.assertContains(response, '<span class="cd-fx">', count=1)
 
     def test_the_opening_balance_reads_in_euros_too(self):
         self.the_three_orders()
-        response = self.client.get(reverse("accounts:statement", args=[self.account.pk]),
+        response = self.client.get(reverse("accounts:detail", args=[self.account.pk]),
                                    {"date_from": "2026-10-10"})
         self.assertEqual(response.context["opening"], Decimal("430.10"))
         self.assertEqual(response.context["closing"], Decimal("1104.81"))
@@ -139,6 +139,6 @@ class StatementPageInEuros(EuroAccountBase):
         CurrentAccountMovement.objects.create(
             current_account=self.account, book=self.laleli, date="2026-10-06",
             amount=Decimal("40.00"), currency=self.usd, movement_type="order_sale")
-        response = self.client.get(reverse("accounts:statement", args=[self.account.pk]))
+        response = self.client.get(reverse("accounts:detail", args=[self.account.pk]))
         self.assertEqual(response.context["closing"], Decimal("40.00"))
         self.assertEqual(response.context["currency_symbol"], "$")

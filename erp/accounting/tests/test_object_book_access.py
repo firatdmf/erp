@@ -61,7 +61,7 @@ class ObjectPagesAreRefusedAcrossBooks(TestCase):
     def _urls(self):
         return {
             "account detail": reverse("accounts:detail", args=[self.their_current_account.pk]),
-            "account statement": reverse("accounts:statement", args=[self.their_current_account.pk]),
+            "account statement": reverse("accounts:detail", args=[self.their_current_account.pk]),
             "account edit": reverse("accounts:edit", args=[self.their_current_account.pk]),
             "purchase": reverse("accounts:purchase_order_detail", args=[self.their_invoice.pk]),
             "purchase invoice": reverse("accounts:purchase_invoice", args=[self.their_invoice.pk]),

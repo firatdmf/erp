@@ -50,7 +50,7 @@ class StatementPurchaseLines(TestCase):
                        args=[(account or self.supplier).pk, self.purchase.pk])
 
     def test_the_purchase_row_has_a_chevron_for_its_lines(self):
-        resp = self.client.get(reverse("accounts:statement", args=[self.supplier.pk]))
+        resp = self.client.get(reverse("accounts:detail", args=[self.supplier.pk]))
         self.assertContains(resp, f'data-lines-url="{self._lines_url()}"')
 
     def test_the_chevron_fetches_the_lines(self):

@@ -106,6 +106,25 @@ class MovementDetailTests(TestCase):
                     kwargs={"pk": self.current_account.pk, "mv_pk": mv.pk}),
         )
 
+    def test_delete_here_posts_and_removes_the_row(self):
+        # The delete view answers POST only; a plain link to it was a 405.
+        mv = self._manual()
+        delete_url = reverse("accounts:movement_delete",
+                             kwargs={"pk": self.current_account.pk, "mv_pk": mv.pk})
+
+        html = self.client.get(self._url(mv)).content.decode()
+        self.assertIn(f'<form method="post" action="{delete_url}"', html)
+        self.assertNotIn(f'href="{delete_url}"', html)
+
+        response = self.client.post(delete_url)
+
+        self.assertRedirects(
+            response,
+            reverse("accounts:statement", kwargs={"pk": self.current_account.pk}),
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(CurrentAccountMovement.objects.filter(pk=mv.pk).exists())
+
     def test_a_row_a_payment_posted_sends_you_to_the_payment(self):
         payment = Payment.objects.create(
             current_account=self.current_account, book=self.book, number="COL-2026-000075",

@@ -103,9 +103,13 @@
         <a href="{% url 'accounts:movement_edit' current_account.pk mv.pk %}" class="md-btn primary">
           <i data-lucide="pencil"></i> {% trans "Edit" %}
         </a>
-        <a href="{% url 'accounts:movement_delete' current_account.pk mv.pk %}" class="md-btn danger">
-          <i data-lucide="trash-2"></i> {% trans "Delete" %}
-        </a>
+        <form method="post" action="{% url 'accounts:movement_delete' current_account.pk mv.pk %}" style="display:contents;"
+              onsubmit="return confirm('{% trans "This movement will be deleted and the balance recalculated. Are you sure?" %}');">
+          {% csrf_token %}
+          <button type="submit" class="md-btn danger">
+            <i data-lucide="trash-2"></i> {% trans "Delete" %}
+          </button>
+        </form>
       {% elif row.owner_edit_url %}
         <a href="{{ row.owner_edit_url }}" class="md-btn primary">
           <i data-lucide="external-link"></i>

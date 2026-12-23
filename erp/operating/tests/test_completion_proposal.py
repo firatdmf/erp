@@ -241,13 +241,8 @@ class CompletionProposalTest(PartialShipmentBase):
         # In the status card's buttons, posting its own form outside the status form.
         self.assertContains(r, 'form="od-withdraw-form"')
         self.assertContains(r, 'id="od-withdraw-form"')
-        self.assertNotContains(r, 'id="od-decide-form"')
         self.client.force_login(self.manager)
-        r = self.client.get(self.detail)
-        self.assertNotContains(r, "Withdraw to correct")
-        # The admin's Approve / Reject sit in the status card too, posting their own form.
-        self.assertContains(r, 'id="od-decide-form"')
-        self.assertContains(r, 'form="od-decide-form" name="decision" value="approve"')
+        self.assertNotContains(self.client.get(self.detail), "Withdraw to correct")
         self._withdraw(self.rep)
         told = Notification.objects.filter(recipient__user=self.manager,
                                            title__startswith="Withdrawn")

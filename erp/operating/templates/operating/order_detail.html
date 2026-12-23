@@ -1335,6 +1335,14 @@
         </a>
       {% endif %}
       {% endif %}
+      {% if shipped and not is_sales_rep %}
+      {% comment %}A completed order is fixed by re-opening it, in the place Edit holds on an open one. It posts the status form (the od-revert-btn script).{% endcomment %}
+      <button type="button" id="od-revert-btn" class="ord-btn ghost"
+              style="border-color:#F5D78B; background:#FFFBEB; color:#8B5A00;"
+              title="{% trans "Re-opens the order for corrections, restoring stock" %}">
+        <i class="fa fa-rotate-left"></i>{% trans "Re-open &amp; Fix" %}
+      </button>
+      {% endif %}
     </div>
   </div>
 
@@ -1539,12 +1547,6 @@
                   <i class="fa fa-truck-fast"></i> {% trans "Complete order" %}
                 </button>
                 {% endif %}
-                {% elif not is_sales_rep %}
-                <button type="button" id="od-revert-btn" class="ord-btn ghost"
-                        style="border-color:#F5D78B; background:#FFFBEB; color:#8B5A00;"
-                        title="{% trans "Re-opens the order for corrections, restoring stock" %}">
-                  <i class="fa fa-rotate-left"></i> {% trans "Re-open &amp; Fix" %}
-                </button>
                 {% endif %}
               </div>
             </div>
@@ -2027,15 +2029,6 @@
                   placeholder="{% trans 'Only your team sees these — they are not printed or sent.' %}">{{ order.internal_notes|default:'' }}</textarea>
       </section>
 
-      <!-- DOCUMENTS — the customer's PO, a proforma, sketches and photos
-           they sent (erp.attachments). Cargo receipts stay with the status. -->
-      <section class="od-card no-print" id="od-files-card">
-        <div class="od-card-h">
-          <h3><i class="fa fa-paperclip" style="color:#6B7280;"></i> {% trans "Documents" %}</h3>
-        </div>
-        {% include "components/attachments_box.html" with record=order url_name="operating:order_files" box_id="odFiles" %}
-      </section>
-
       <!-- ORDER CHANGES — audit trail preview (full page at order_changes).
            It records price changes, so it is the sale's (sees_order_money). -->
       {% if sees_order_money %}
@@ -2213,8 +2206,11 @@
            barcode; a split order's prints every half. The packing list is
            the printout of what the pack screen put in each package, so it
            shows only once there are packages — opening it on an order with
-           none would create Pack #1 as a side effect. -->
-      <section class="od-card">
+           none would create Pack #1 as a side effect.
+           Below them, the files kept on the order: the customer's PO, a
+           proforma, sketches and photos they sent (erp.attachments). Cargo
+           receipts stay with the status. -->
+      <section class="od-card" id="od-files-card">
         <div class="od-card-h"><h3>{% trans "Documents" %}</h3></div>
         <div class="od-docs">
           {% if order.current_account_id and sees_order_money %}
@@ -2233,6 +2229,9 @@
             <i class="fa fa-box"></i>{% trans "Packing list" %}
           </a>
           {% endif %}
+        </div>
+        <div class="no-print" style="margin-top:14px; padding-top:12px; border-top:1px solid #F1F5F9;">
+          {% include "components/attachments_box.html" with record=order url_name="operating:order_files" box_id="odFiles" %}
         </div>
       </section>
 

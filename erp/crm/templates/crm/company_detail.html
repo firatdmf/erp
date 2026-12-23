@@ -116,32 +116,7 @@ follow-up email campaign while it is still a prospect.
             <i class="fa fa-paperclip"></i>
             <h3>{% trans "Attached items" %}</h3>
           </div>
-          <div class="od-attach-menu">
-            <button type="button" class="ord-btn ghost sm" id="attachMenuBtn" onclick="toggleAttachMenu(event)">
-              <i class="fa fa-plus"></i>{% trans "Attach an item" %}
-              <i class="fa fa-chevron-down od-caret"></i>
-            </button>
-            <div class="od-attach-dropdown" id="attachMenu" hidden>
-              <button type="button" onclick="openAttachSection('task')">
-                <i class="fa fa-check-circle"></i>{% trans "Task" %}
-              </button>
-              <button type="button" onclick="openAttachSection('file')">
-                <i class="fa fa-paperclip"></i>{% trans "File" %}
-              </button>
-              <button type="button" onclick="document.getElementById('attachMenu').hidden = true; openMainContactSidebar({id: {{ company.id }}, name: '{{ company.name|escapejs }}'});">
-                <i class="fa fa-user-plus"></i>{% trans "Contact" %}
-              </button>
-              <button type="button" onclick="openAttachSection('contact')">
-                <i class="fa fa-search"></i>{% trans "Find existing" %}
-              </button>
-              <button type="button" onclick="window.location.href='{% url 'marketing:quote_create' %}?company={{ company.id }}'">
-                <i class="fa fa-file-signature"></i>{% trans "Quote" %}
-              </button>
-              <button type="button" onclick="document.getElementById('attachMenu').hidden = true; openSamplePackage();">
-                <i class="fa fa-scissors"></i>{% trans "Sample package" %}
-              </button>
-            </div>
-          </div>
+          {% include "components/attach_menu.html" with kind="company" record=company extra="crm/components/_attach_menu_company_extra.html" %}
         </div>
 
         <section class="od-card od-attached-card attach-card">

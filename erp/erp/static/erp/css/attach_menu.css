@@ -1,0 +1,45 @@
+/* "Attach an item" menu (components/attach_menu.html). */
+.nj-attach { position: relative; display: inline-flex; }
+.nj-attach-caret { font-size: 10px; }
+
+/* base.css pads every <button>; the compact trigger is just the icon. */
+.nj-attach-icon {
+  width: 26px; height: 26px; padding: 0; margin: 0;
+  border: 1px solid #E2E8EE; border-radius: 7px; background: #fff;
+  color: #64748B; font-size: 12px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.nj-attach-icon:hover,
+.nj-attach.open .nj-attach-icon { border-color: #147F74; color: #147F74; }
+
+.nj-attach-pop {
+  position: absolute; right: 0; top: calc(100% + 6px); min-width: 190px; z-index: 40;
+  background: #fff; border: 1px solid #E2E8EE; border-radius: 11px; padding: 6px;
+  box-shadow: 0 14px 34px rgba(15,23,31,0.14);
+}
+.nj-attach.compact .nj-attach-pop { right: auto; left: 0; }
+/* Covers the 6px gap above the menu so moving the mouse down from the
+   button stays inside the hover area. */
+.nj-attach-pop::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -7px; height: 7px;
+}
+
+.nj-attach-items button, .nj-attach-items a {
+  display: flex; align-items: center; gap: 9px; width: 100%; box-sizing: border-box;
+  margin: 0; padding: 8px 10px; border: 0; background: transparent; border-radius: 8px;
+  font: 600 12.5px var(--font-sans); color: #374151;
+  cursor: pointer; text-align: left; text-decoration: none;
+}
+.nj-attach-items i { color: #147F74; width: 13px; }
+.nj-attach-items button:hover, .nj-attach-items a:hover { background: #F0FDFA; color: #0F766E; }
+
+/* The note box takes the menu's place once "Note" is picked. */
+.nj-attach-pop.noting { width: 300px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 10px; }
+.nj-attach-note textarea {
+  display: block; width: 100%; max-width: 100%; box-sizing: border-box; margin: 0; resize: vertical;
+  min-height: 84px; padding: 8px 10px; border: 1px solid #E2E8EE; border-radius: 8px;
+  font: 500 13px/1.45 var(--font-sans); color: #0F1419; outline: none;
+}
+.nj-attach-note textarea:focus { border-color: #147F74; box-shadow: 0 0 0 3px rgba(20,127,116,0.10); }
+.nj-attach-note-actions { display: flex; gap: 6px; margin-top: 8px; }
+.nj-attach-note-actions .ord-btn { padding: 6px 11px; font-size: 12.5px; border-radius: 8px; }

@@ -1,6 +1,6 @@
 """The order's customer card offers "Attach an item", as the contact and
-company pages do: a task, a file or a quote, filed on the customer the
-card shows."""
+company pages do (components/attach_menu.html): a note, a task, a file
+or a quote, filed on the customer the card shows."""
 import json
 
 from django.test import override_settings
@@ -14,9 +14,17 @@ class AttachOnTheCustomerCard(ChargeToBase):
         walk_in = self.fadime.__class__.objects.create(name="Ayse Yilmaz")
         order = self._create(walk_in)
         page = self.client.get(reverse("operating:order_detail", args=[order.pk])).content.decode()
-        self.assertIn("data-od-cust-attach", page)
+        self.assertIn("data-attach-menu", page)
         self.assertIn(reverse("crm:upload_attachments", args=["contact", walk_in.pk]), page)
         self.assertIn(f'{reverse("marketing:quote_create")}?contact={walk_in.pk}', page)
+        self.assertIn(f'action="{reverse("crm:contact_detail", args=[walk_in.pk])}"', page)
+
+    def test_a_note_from_the_card_lands_on_the_contact(self):
+        """The menu's note box posts as the contact page's composer does."""
+        resp = self.client.post(reverse("crm:contact_detail", args=[self.fadime.pk]),
+                                {"content": "Wants the samples by Friday"}, HTTP_HX_REQUEST="true")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self.fadime.notes.get().content, "Wants the samples by Friday")
 
     def test_a_new_contact_starts_from_a_search_with_no_match(self):
         """No header button makes a contact blind: the search's own
@@ -113,8 +121,8 @@ class ChangingTheCustomerIsDeliberate(ChargeToBase):
         order = self._create(self.fadime)
         page = self.client.get(reverse("operating:order_detail", args=[order.pk])).content.decode()
         name_at = page.index('class="od-cust-n">Fadime Akdas')
-        self.assertLess(name_at, page.index("data-od-cust-attach-btn"))
-        self.assertLess(page.index("data-od-cust-attach-btn"), page.index("</div>", name_at + 30) + 2000)
+        self.assertLess(name_at, page.index("data-attach-toggle"))
+        self.assertLess(page.index("data-attach-toggle"), page.index("</div>", name_at + 30) + 2000)
 
 
 class AWebOrderKeepsItsCustomer(ChargeToBase):

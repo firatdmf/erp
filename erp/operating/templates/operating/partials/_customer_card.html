@@ -20,7 +20,7 @@
         <div class="od-cust">
           <div class="od-cust-avatar" style="background:#147F74;">{{ order.contact.name|slice:":2"|upper }}</div>
           <div>
-            <div class="od-cust-n">{{ order.contact.name|capfirst }}{% include "operating/partials/_customer_attach.html" %}</div>
+            <div class="od-cust-n">{{ order.contact.name|capfirst }}{% include "components/attach_menu.html" with kind="contact" record=order.contact compact=True %}</div>
             <div class="od-cust-c">
               {% if order.contact.company %}{{ order.contact.company.name }}{% else %}{% trans "B2B · Individual" %}{% endif %}
               {% if order.contact.job_title %} · {{ order.contact.job_title }}{% endif %}
@@ -67,7 +67,7 @@
         <div class="od-cust">
           <div class="od-cust-avatar" style="background:#0A5F70;">{{ order.company.name|slice:":2"|upper }}</div>
           <div>
-            <div class="od-cust-n">{{ order.company.name|capfirst }}{% include "operating/partials/_customer_attach.html" %}</div>
+            <div class="od-cust-n">{{ order.company.name|capfirst }}{% include "components/attach_menu.html" with kind="company" record=order.company compact=True %}</div>
             <div class="od-cust-c">{% trans "B2B · Corporate" %}</div>
           </div>
         </div>

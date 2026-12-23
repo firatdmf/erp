@@ -1,0 +1,10 @@
+{% load i18n %}{# The company page's own items in "Attach an item" (components/attach_menu.html). #}
+<button type="button" onclick="openMainContactSidebar({id: {{ record.id }}, name: '{{ record.name|escapejs }}'});">
+  <i class="fa fa-user-plus"></i>{% trans "Contact" %}
+</button>
+<button type="button" onclick="openAttachSection('contact')">
+  <i class="fa fa-search"></i>{% trans "Find existing" %}
+</button>
+<button type="button" onclick="openSamplePackage();">
+  <i class="fa fa-scissors"></i>{% trans "Sample package" %}
+</button>

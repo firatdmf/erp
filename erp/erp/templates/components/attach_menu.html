@@ -1,0 +1,61 @@
+{% load i18n static %}{% comment %}
+  "Attach an item" for a contact or company: a note, a task, a file or a
+  quote, filed on that record. The same menu on the CRM record pages and
+  on the order page's customer card. It opens on hover with a mouse and
+  on a tap on touch screens (erp/js/attach_menu.js).
+
+  Expects:
+    kind     "contact" or "company"
+    record   the contact or company
+  Optional:
+    compact  a paperclip icon in place of the "Attach an item" button
+    extra    a template whose buttons are added at the end of the menu
+             (the page's own items, e.g. "Sample package")
+
+  A page can take an item over by listening for "attach-menu:pick" and
+  calling preventDefault() (detail: item, kind, pk, name). A saved note
+  sends "attach-menu:note-saved".
+{% endcomment %}
+<div class="nj-attach{% if compact %} compact{% endif %}" data-attach-menu
+     data-kind="{{ kind }}" data-pk="{{ record.pk }}" data-name="{{ record.name }}"
+     data-upload-url="{% url 'crm:upload_attachments' kind record.pk %}"
+     data-t-filed="{% blocktrans with name=record.name %}Filed on {{ name }}.{% endblocktrans %}"
+     data-t-failed="{% trans 'The upload failed. Please try again.' %}"
+     data-t-note-saved="{% blocktrans with name=record.name %}Note saved on {{ name }}.{% endblocktrans %}"
+     data-t-note-failed="{% trans 'The note could not be saved. Please try again.' %}">
+  {% if compact %}
+  <button type="button" class="nj-attach-icon" data-attach-toggle
+          title="{% trans 'Attach an item to this customer' %}">
+    <i class="fa fa-paperclip"></i>
+  </button>
+  {% else %}
+  <button type="button" class="ord-btn ghost sm" data-attach-toggle>
+    <i class="fa fa-plus"></i>{% trans "Attach an item" %}
+    <i class="fa fa-chevron-down nj-attach-caret"></i>
+  </button>
+  {% endif %}
+
+  <div class="nj-attach-pop" data-attach-pop hidden>
+    <div class="nj-attach-items" data-attach-items>
+      <button type="button" data-attach-item="note"><i class="fa fa-sticky-note"></i>{% trans "Note" %}</button>
+      <button type="button" data-attach-item="task"><i class="fa fa-check-circle"></i>{% trans "Task" %}</button>
+      <button type="button" data-attach-item="file"><i class="fa fa-paperclip"></i>{% trans "File" %}</button>
+      <a href="{% url 'marketing:quote_create' %}?{{ kind }}={{ record.pk }}"><i class="fa fa-file-signature"></i>{% trans "Quote" %}</a>
+      {% if extra %}{% include extra %}{% endif %}
+    </div>
+
+    {% if kind == "contact" %}{% url 'crm:contact_detail' record.pk as note_url %}{% else %}{% url 'crm:company_detail' record.pk as note_url %}{% endif %}
+    <form class="nj-attach-note" data-attach-note action="{{ note_url }}" method="post" hidden>
+      {% csrf_token %}
+      <textarea name="content" rows="4" required
+                placeholder="{% blocktrans with name=record.name|capfirst %}Enter a note about {{ name }}{% endblocktrans %}"></textarea>
+      <div class="nj-attach-note-actions">
+        <button type="submit" class="ord-btn primary sm"><i class="fa fa-check"></i>{% trans "Save note" %}</button>
+        <button type="button" class="ord-btn ghost sm" data-attach-note-cancel>{% trans "Cancel" %}</button>
+      </div>
+    </form>
+  </div>
+  <input type="file" multiple hidden data-attach-files>
+</div>
+<link rel="stylesheet" href="{% static 'erp/css/attach_menu.css' %}">
+<script src="{% static 'erp/js/attach_menu.js' %}"></script>

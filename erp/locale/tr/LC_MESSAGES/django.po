@@ -17954,3 +17954,23 @@ msgstr "Paranın çıktığı %(book)s kasa hesabı"
 #, python-format
 msgid "%(book)s's books show it as a payment from that cash account."
 msgstr "%(book)s defterinde bu kasa hesabından yapılmış bir ödeme olarak görünür."
+
+#: erp/templates/components/attach_menu.html
+#, python-format
+msgid "Note saved on %(name)s."
+msgstr "Not %(name)s kaydına eklendi."
+
+#: erp/templates/components/attach_menu.html
+msgid "The note could not be saved. Please try again."
+msgstr "Not kaydedilemedi. Lütfen tekrar deneyin."
+
+#: erp/templates/components/attach_menu.html
+#: crm/templates/crm/components/_note_composer.html
+#, python-format
+msgid "Enter a note about %(name)s"
+msgstr "%(name)s hakkında bir not yazın"
+
+#: erp/templates/components/attach_menu.html
+#: crm/templates/crm/components/_note_composer.html
+msgid "Save note"
+msgstr "Notu kaydet"

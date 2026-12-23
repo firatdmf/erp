@@ -205,33 +205,16 @@ function noteComposerSaved() {
   input.focus();
 }
 
-// Attached items: "Attach an item" dropdown
-// On a mouse the menu opens on hover, so a click there keeps it open
-// rather than closing what the hover just opened; on touch it toggles.
-const ATTACH_MENU_HOVER = window.matchMedia('(hover: hover) and (pointer: fine)');
-
-function toggleAttachMenu(event) {
-  event.stopPropagation();
-  const menu = document.getElementById('attachMenu');
-  menu.hidden = ATTACH_MENU_HOVER.matches ? false : !menu.hidden;
-}
-
-document.addEventListener('DOMContentLoaded', function () {
-  const wrap = document.querySelector('.od-attach-menu');
-  const menu = document.getElementById('attachMenu');
-  if (!wrap || !menu) return;
-  let closeTimer = null;
-  wrap.addEventListener('mouseenter', function () {
-    if (!ATTACH_MENU_HOVER.matches) return;
-    clearTimeout(closeTimer);
-    menu.hidden = false;
-  });
-  wrap.addEventListener('mouseleave', function () {
-    if (!ATTACH_MENU_HOVER.matches) return;
-    // A short grace period so crossing the gap above the menu, or a
-    // slightly wide mouse move, doesn't snap it shut.
-    closeTimer = setTimeout(function () { menu.hidden = true; }, 250);
-  });
+// Attached items: "Attach an item" (components/attach_menu.html). A file
+// goes through this page's own upload form, so it lands in the list here;
+// a note saved from the menu shows up in the History below.
+document.addEventListener('attach-menu:pick', function (e) {
+  if (e.detail.item !== 'file') return;
+  e.preventDefault();
+  openAttachSection('file');
+});
+document.addEventListener('attach-menu:note-saved', function () {
+  htmx.ajax('GET', RD.urls.notesPartial, {target: '#notesSection', swap: 'outerHTML'});
 });
 
 // The panels that open inside the Attached items card, by menu item.
@@ -241,7 +224,6 @@ const ATTACH_PANELS = {
 };
 
 function openAttachSection(type) {
-  document.getElementById('attachMenu').hidden = true;
   if (type === 'file') {
     // The Files group starts collapsed, so open it first — otherwise the
     // file the user is about to pick would arrive somewhere they cannot
@@ -359,13 +341,6 @@ function deleteAttachment(id) {
     }, 250);
   });
 }
-
-document.addEventListener('click', function (e) {
-  const menu = document.getElementById('attachMenu');
-  if (menu && !menu.hidden && !e.target.closest('.od-attach-menu')) {
-    menu.hidden = true;
-  }
-});
 
 // Attached items: collapsible groups
 function toggleAttachGroup(head) {

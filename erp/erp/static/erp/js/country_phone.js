@@ -437,12 +437,14 @@
       choose(row ? row.en : text);
     }
 
-    function load(keepIfUnknown) {
+    // The country may be picked after the city (it sits below it): a city
+    // the new country's list knows by any name is stored by its English
+    // name, and any other text stays as typed.
+    function load(matchKnown) {
       cityList(country(), function (loaded) {
         rows = loaded;
-        // A country changed under a city it has no such town for: the city
-        // goes with the old country.
-        if (!keepIfUnknown && input.value && !rowOf(input.value)) choose('');
+        var row = matchKnown && input.value ? rowOf(input.value) : null;
+        if (row && row.en !== input.value) choose(row.en);
         shown();
         if (list) draw();
       });
@@ -466,10 +468,10 @@
       else if (e.key === 'Escape') { query = null; closeList(); shown(); }
     });
     box.addEventListener('blur', function () { settle(); closeList(); });
-    if (countryInput) countryInput.addEventListener('change', function () { load(false); });
+    if (countryInput) countryInput.addEventListener('change', function () { load(true); });
 
     shown();
-    load(true);
+    load(false);
   }
 
   // --------------------------------------------------------------- state
@@ -536,21 +538,6 @@
     if (group) group.hidden = true;
     stateLists(draw);
   }
-
-  // A button [data-add-line="<input id>"] shows that input's hidden form
-  // group ([data-line-group="<input id>"]) and puts the cursor in it.
-  document.addEventListener('click', function (e) {
-    var btn = e.target.closest && e.target.closest('[data-add-line]');
-    if (!btn) return;
-    var id = btn.getAttribute('data-add-line');
-    var scope = btn.closest('form') || document;
-    var group = scope.querySelector('[data-line-group="' + id + '"]');
-    if (!group) return;
-    group.hidden = false;
-    btn.hidden = true;
-    var field = group.querySelector('input');
-    if (field) field.focus();
-  });
 
   // --------------------------------------------------------------- phone
   function lib() { return window.libphonenumber; }

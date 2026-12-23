@@ -63,14 +63,9 @@
    radius); keep it a row whatever that class says about display. */
 .cp-phone-field.cp-phone-own { display: flex !important; align-items: center; width: 100%; }
 
-/* "Add another line" under address line 1: a quiet link, not a button
-   (base.css pads every button: reset it). */
-.cp-add-line {
-  display: inline-flex; align-items: center; gap: 6px; margin-top: 6px;
-  padding: 0 !important; border: 0; background: none; box-shadow: none; min-height: 0;
-  font: 500 12.5px var(--font-sans, inherit); color: #147F74; cursor: pointer;
-}
-.cp-add-line:hover { text-decoration: underline; }
-.cp-add-line i { font-size: 10px; }
+/* Address: city beside state, postal code beside country. A hidden state
+   box leaves the city the whole row; a narrow panel stacks the pair. */
+.cp-address-row { display: flex; flex-wrap: wrap; column-gap: 12px; }
+.cp-address-row > .form-group { flex: 1 1 160px; min-width: 0; }
 /* A form group's own display rule must not undo `hidden`. */
-[data-state-group][hidden], [data-line-group][hidden], .cp-add-line[hidden] { display: none !important; }
+[data-state-group][hidden] { display: none !important; }

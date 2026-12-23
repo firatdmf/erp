@@ -18064,10 +18064,6 @@ msgid "Apartment, suite, building"
 msgstr "Daire, kat, bina"
 
 #: crm/templates/crm/_address_fields.html
-msgid "Add another line"
-msgstr "Bir satır daha ekle"
-
-#: crm/templates/crm/_address_fields.html
 msgid "State / Province"
 msgstr "Eyalet / İl"
 

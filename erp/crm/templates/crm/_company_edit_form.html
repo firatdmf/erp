@@ -39,22 +39,7 @@
     </select>
   </div>
 
-  <div class="form-group">
-    <label for="id_edit_company_address">{% trans "Address" %}</label>
-    <textarea name="address" id="id_edit_company_address" class="form-textarea" rows="2">{{ company.address|default:'' }}</textarea>
-  </div>
-
-  <div class="form-group">
-    <label for="id_edit_company_country">{% trans "Country" %}</label>
-    <input type="text" name="country" id="id_edit_company_country" class="form-input"
-           value="{{ company.country|default:'' }}" data-country-picker>
-  </div>
-
-  <div class="form-group">
-    <label for="id_edit_company_city">{% trans "City" %}</label>
-    <input type="text" name="city" id="id_edit_company_city" class="form-input"
-           value="{{ company.city|default:'' }}" data-city-picker data-no-country="{% trans 'Pick a country first' %}">
-  </div>
+  {% include "crm/_address_fields.html" with prefix="id_edit_company" record=company %}
 
   <div class="form-group">
     <label for="id_edit_company_bg">{% trans "Background info" %}</label>

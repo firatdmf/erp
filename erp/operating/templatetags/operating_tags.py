@@ -155,6 +155,13 @@ def place_line(record):
 
 
 @register.filter
+def address_lines(record):
+    """A CRM record's postal address, one line each (operating/cities.py)."""
+    from operating.cities import address_lines as lines
+    return lines(record)
+
+
+@register.filter
 def place_name(record):
     """ "Makhachkala, Russia" of a CRM record, in the reader's language."""
     from operating.cities import place_text

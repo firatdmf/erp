@@ -479,6 +479,12 @@ class Company(UniqueNameMixin, models.Model):
     # The city's English name, picked from the country's list (see
     # operating/cities.py); with the country, what tells two of one name apart.
     city = models.CharField(max_length=100, blank=True, default="")
+    # The rest of a postal address: `address` is its first line. The state
+    # is a code ("CA", "ON") where the country's addresses carry one
+    # (operating/states.py).
+    address_line2 = models.CharField(max_length=255, blank=True, default="")
+    state = models.CharField(max_length=10, blank=True, default="")
+    postal_code = models.CharField(max_length=20, blank=True, default="")
     group = models.ForeignKey(
         ClientGroup,
         on_delete=models.SET_NULL,
@@ -576,6 +582,12 @@ class Contact(UniqueNameMixin, models.Model):
     # The city's English name, picked from the country's list (see
     # operating/cities.py); with the country, what tells two of one name apart.
     city = models.CharField(max_length=100, blank=True, default="")
+    # The rest of a postal address: `address` is its first line. The state
+    # is a code ("CA", "ON") where the country's addresses carry one
+    # (operating/states.py).
+    address_line2 = models.CharField(max_length=255, blank=True, default="")
+    state = models.CharField(max_length=10, blank=True, default="")
+    postal_code = models.CharField(max_length=20, blank=True, default="")
     birthday = models.DateField(null=True, blank=True)
     group = models.ForeignKey(
         ClientGroup,

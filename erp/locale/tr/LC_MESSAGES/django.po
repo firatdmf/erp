@@ -18046,3 +18046,35 @@ msgstr "henüz şehir ya da ülke yok"
 #: crm/views.py
 msgid "Already in CRM under this name — open theirs, or give this one its own city:"
 msgstr "CRM'de bu adla zaten kayıtlı — onu açın ya da buna kendi şehrini verin:"
+
+#: crm/templates/crm/_address_fields.html
+msgid "Address line 1"
+msgstr "Adres satırı 1"
+
+#: crm/templates/crm/_address_fields.html
+msgid "Address line 2"
+msgstr "Adres satırı 2"
+
+#: crm/templates/crm/_address_fields.html
+msgid "Street and number"
+msgstr "Cadde/sokak ve numara"
+
+#: crm/templates/crm/_address_fields.html
+msgid "Apartment, suite, building"
+msgstr "Daire, kat, bina"
+
+#: crm/templates/crm/_address_fields.html
+msgid "Add another line"
+msgstr "Bir satır daha ekle"
+
+#: crm/templates/crm/_address_fields.html
+msgid "State / Province"
+msgstr "Eyalet / İl"
+
+#: crm/templates/crm/_address_fields.html
+msgid "Postal code"
+msgstr "Posta kodu"
+
+#: crm/templates/crm/_address_fields.html
+msgid "Choose…"
+msgstr "Seçin…"

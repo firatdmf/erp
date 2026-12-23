@@ -1,6 +1,7 @@
 """Build the city lists behind the CRM city picker from GeoNames.
 
     python scripts/build_city_lists.py <folder with cities5000.txt and alternateNamesV2.txt>
+    python scripts/build_city_lists.py --states      # the state lists only
 
 Writes erp/static/erp/cities/<CC>.json, one per country: a list of
 [english, turkish, russian] for every town of about 5,000 people or more,
@@ -59,5 +60,18 @@ def main(src):
     print(len(by_country), "countries,", sum(len(v) for v in by_country.values()), "towns")
 
 
+def build_states():
+    """erp/static/erp/states.json: the state lists of operating/states.py."""
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+    from operating.states import as_json
+    out = os.path.join(os.path.dirname(__file__), "..", "erp", "static", "erp", "states.json")
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(as_json(), fh, ensure_ascii=False, separators=(",", ":"))
+
+
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if sys.argv[1:] == ["--states"]:
+        build_states()
+    else:
+        main(sys.argv[1])
+        build_states()

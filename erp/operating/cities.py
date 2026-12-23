@@ -77,3 +77,23 @@ def place_text(city, country):
     from operating.countries import country_name
     parts = [city_name(city, country), country_name(country)]
     return ", ".join(part for part in parts if part)
+
+
+def address_lines(record):
+    """A CRM record's postal address as the lines it is written in:
+    line 1, line 2, the town line, the country. The town line reads
+    "Irvine, CA 92614" where addresses carry a state, "45879 Gelsenkirchen"
+    elsewhere. Empty parts drop out; no address at all is []."""
+    from operating.countries import country_name
+    from operating.states import STATE_COUNTRIES
+
+    get = lambda field: (getattr(record, field, "") or "").strip()
+    country = get("country")
+    city, state, postal = city_name(get("city"), country), get("state"), get("postal_code")
+    if country.upper() in STATE_COUNTRIES:
+        # As posted there: the state's code ("CA"), then the postal code.
+        town = ", ".join(p for p in (city, " ".join(p for p in (state.upper(), postal) if p)) if p)
+    else:
+        town = " ".join(p for p in (postal, city) if p)
+    lines = [get("address"), get("address_line2"), town, country_name(country)]
+    return [line for line in lines if line]

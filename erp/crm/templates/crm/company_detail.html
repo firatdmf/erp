@@ -261,24 +261,12 @@ follow-up email campaign while it is still a prospect.
               </div>
             {% endif %}
 
-            {% if company.address %}
+            {% with lines=company|address_lines %}{% if lines %}
               <div class="od-dt-block">
                 <span class="k">{% trans "Address" %}</span>
-                <div class="od-addr" style="text-align: right;">{{ company.address }}</div>
+                <div class="od-addr" style="text-align: right;">{% for line in lines %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>
               </div>
-            {% endif %}
-
-            {% if company.city %}
-              <div class="od-dt-block">
-                <span class="k">{% trans "City" %}</span>
-                <div class="od-dt-stack"><span class="v-line">{{ company|place_name }}</span></div>
-              </div>
-            {% elif company.country %}
-              <div class="od-dt-block">
-                <span class="k">{% trans "Country" %}</span>
-                <div class="od-dt-stack"><span class="v-line">{{ company.country|country_name }}</span></div>
-              </div>
-            {% endif %}
+            {% endif %}{% endwith %}
 
             {% if company.backgroundInfo %}
               <div class="od-dt-block">

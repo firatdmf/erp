@@ -1,4 +1,4 @@
-{% load i18n %}{% get_current_language as LANG %}<!doctype html>
+{% load i18n operating_tags %}{% get_current_language as LANG %}<!doctype html>
 {# The language matters to the page itself: the uppercase headings follow it, and Turkish uppercases i to İ. #}
 <html lang="{{ LANG }}">
 <head>
@@ -46,7 +46,7 @@
             {% if quote.customer_email or email %}<div class="line"><b>{% trans "Email" %}:</b> {{ quote.customer_email|default:email }}</div>{% endif %}
             {% if quote.customer_phone or phone %}<div class="line"><b>{% trans "Phone" %}:</b> {{ quote.customer_phone|default:phone }}</div>{% endif %}
             {% endwith %}
-            {% if quote.company.address %}<div class="line"><b>{% trans "Address" %}:</b> {{ quote.company.address }}</div>{% endif %}
+            {% with lines=quote.company|address_lines %}{% if lines %}<div class="line"><b>{% trans "Address" %}:</b> {{ lines|join:", " }}</div>{% endif %}{% endwith %}
           {% elif quote.contact_id %}
             <div class="role">{% trans "Contact" %}</div>
             {% with email=quote.contact.email.0|default:"" phone=quote.contact.phone.0|default:"" %}

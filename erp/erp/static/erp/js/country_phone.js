@@ -472,6 +472,86 @@
     load(true);
   }
 
+  // --------------------------------------------------------------- state
+  // <input name="state" data-state-picker> becomes a list of the form's
+  // country's states, in the reader's language, for the countries whose
+  // addresses carry one (operating/states.py); its form group
+  // ([data-state-group]) is hidden for every other country. The input
+  // keeps the code ("CA").
+  var statesData = null, statesWaiting = null;
+  function stateLists(done) {
+    if (statesData) { done(statesData); return; }
+    if (statesWaiting) { statesWaiting.push(done); return; }
+    statesWaiting = [done];
+    fetch(window.NEJUM_STATES_URL || '/static/erp/states.json')
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .catch(function () { return {}; })
+      .then(function (data) {
+        statesData = data || {};
+        statesWaiting.forEach(function (fn) { fn(statesData); });
+        statesWaiting = null;
+      });
+  }
+
+  function mountState(input) {
+    if (input.dataset.cpMounted) return;
+    input.dataset.cpMounted = '1';
+    var form = input.closest('form') || document;
+    var countryInput = form.querySelector('input[name="country"]');
+    var group = input.closest('[data-state-group]');
+    var select = document.createElement('select');
+    select.className = input.className;
+    select.id = input.id;
+    input.id = '';
+    input.parentNode.insertBefore(select, input);
+    input.type = 'hidden';
+
+    function draw(data) {
+      var code = countryInput ? toCode(countryInput.value) || '' : '';
+      var rows = data[code] || [];
+      if (group) group.hidden = !rows.length;
+      // A state from another country goes with it.
+      if (!rows.length) { input.value = ''; return; }
+      if (input.value && !rows.some(function (r) { return r[0] === input.value.toUpperCase(); })) input.value = '';
+      var lang = locale();
+      select.innerHTML = '';
+      var blank = document.createElement('option');
+      blank.value = '';
+      blank.textContent = input.dataset.placeholder || '—';
+      select.appendChild(blank);
+      rows.map(function (r) {
+        return { code: r[0], name: (lang === 'tr' && r[2]) || (lang === 'ru' && r[3]) || r[1] };
+      }).sort(function (a, b) { return a.name.localeCompare(b.name, lang); })
+        .forEach(function (r) {
+          var o = document.createElement('option');
+          o.value = r.code;
+          o.textContent = r.name;
+          if (r.code === input.value.toUpperCase()) o.selected = true;
+          select.appendChild(o);
+        });
+    }
+
+    select.addEventListener('change', function () { input.value = select.value; });
+    if (countryInput) countryInput.addEventListener('change', function () { stateLists(draw); });
+    if (group) group.hidden = true;
+    stateLists(draw);
+  }
+
+  // A button [data-add-line="<input id>"] shows that input's hidden form
+  // group ([data-line-group="<input id>"]) and puts the cursor in it.
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('[data-add-line]');
+    if (!btn) return;
+    var id = btn.getAttribute('data-add-line');
+    var scope = btn.closest('form') || document;
+    var group = scope.querySelector('[data-line-group="' + id + '"]');
+    if (!group) return;
+    group.hidden = false;
+    btn.hidden = true;
+    var field = group.querySelector('input');
+    if (field) field.focus();
+  });
+
   // --------------------------------------------------------------- phone
   function lib() { return window.libphonenumber; }
 
@@ -711,6 +791,7 @@
     root.querySelectorAll('input[data-country-picker]').forEach(mountCountry);
     // After the countries: a city reads its form's country picker.
     root.querySelectorAll('input[data-city-picker]').forEach(mountCity);
+    root.querySelectorAll('input[data-state-picker]').forEach(mountState);
     root.querySelectorAll('input[data-phone-input], input.dynamic-field-input').forEach(function (el) {
       if (isPhoneRow(el)) mountPhone(el);
     });
@@ -725,7 +806,7 @@
     }).observe(document.body, { childList: true, subtree: true });
   }
 
-  window.NejumCountryPhone = { mountCountry: mountCountry, mountCity: mountCity, mountPhone: mountPhone, countryName: countryName, toCode: toCode };
+  window.NejumCountryPhone = { mountCountry: mountCountry, mountCity: mountCity, mountState: mountState, mountPhone: mountPhone, countryName: countryName, toCode: toCode };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();

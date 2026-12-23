@@ -30,22 +30,7 @@
            value="{{ contact.job_title|default:'' }}">
   </div>
 
-  <div class="form-group">
-    <label for="id_edit_contact_address">{% trans "Address" %}</label>
-    <textarea name="address" id="id_edit_contact_address" class="form-textarea" rows="2">{{ contact.address|default:'' }}</textarea>
-  </div>
-
-  <div class="form-group">
-    <label for="id_edit_contact_country">{% trans "Country" %}</label>
-    <input type="text" name="country" id="id_edit_contact_country" class="form-input"
-           value="{{ contact.country|default:'' }}" data-country-picker>
-  </div>
-
-  <div class="form-group">
-    <label for="id_edit_contact_city">{% trans "City" %}</label>
-    <input type="text" name="city" id="id_edit_contact_city" class="form-input"
-           value="{{ contact.city|default:'' }}" data-city-picker data-no-country="{% trans 'Pick a country first' %}">
-  </div>
+  {% include "crm/_address_fields.html" with prefix="id_edit_contact" record=contact %}
 
   <div class="form-group">
     <label for="id_edit_contact_birthday">{% trans "Birthday" %}</label>

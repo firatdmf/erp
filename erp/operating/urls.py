@@ -155,6 +155,10 @@ urlpatterns = [
     path("orders/<int:pk>/propose-completion/",
          book_guarded(views_completion_proposal.order_propose_completion, Order, "current_account.book"),
          name="order_propose_completion"),
+    # Whoever sent it takes it back; completion_proposal checks who.
+    path("orders/completion-proposals/<int:pk>/withdraw/",
+         views_completion_proposal.order_completion_proposal_withdraw,
+         name="order_completion_proposal_withdraw"),
     path("orders/completion-proposals/<int:pk>/decide/",
          order_money_only(views_completion_proposal.order_completion_proposal_decide),
          name="order_completion_proposal_decide"),

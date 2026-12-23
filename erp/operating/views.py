@@ -507,13 +507,8 @@ class OrderDetail(DetailView):
         # A sales rep's Complete order is a proposal a book admin decides
         # (operating.completion_proposal); one waiting freezes the order too.
         from . import completion_proposal
-        ctx["completion_proposal"] = completion_proposal.pending_proposal(self.object)
-        ctx["proposes_completion"] = completion_proposal.may_propose(self.request.user)
-        ctx["frozen"] = ctx["cancel_request"] is not None or ctx["completion_proposal"] is not None
-        if ctx["completion_proposal"] is not None:
-            ctx.update(completion_proposal.describe(ctx["completion_proposal"]))
-            # Its carrier and tracking number fill the cargo card meanwhile.
-            completion_proposal.lend_cargo_info(ctx["completion_proposal"], self.object)
+        ctx.update(completion_proposal.page_context(
+            self.object, self.request.user, ctx["cancel_request"]))
         # "Attach a purchase" opens a new purchase draft bought for this
         # order — while it is open, has an account (whose book the purchase
         # lands in), and isn't frozen by a cancel request or a proposal.

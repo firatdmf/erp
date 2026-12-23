@@ -14,6 +14,7 @@ from django.urls import reverse
 from authentication.models import Permission
 from erp.roles import may_write
 from notifications.models import Notification
+from operating import completion_proposal
 from operating.models import Order, OrderCargoReceipt, OrderCompletionProposal
 from operating.tests.test_partial_shipment import PartialShipmentBase
 from operating.views_warehouse import apply_order_status_change
@@ -196,6 +197,98 @@ class CompletionProposalTest(PartialShipmentBase):
     def test_without_cargo_is_for_retail_only(self):
         self._propose(skip_cargo="1")
         self.assertFalse(OrderCompletionProposal.objects.get().without_cargo)
+
+    # ── Withdrawing to correct it ───────────────────────────────────
+    def _withdraw(self, user):
+        self.client.force_login(user)
+        proposal = OrderCompletionProposal.objects.get(order=self.o, status="pending")
+        return self.client.post(
+            reverse("operating:order_completion_proposal_withdraw", args=[proposal.pk]))
+
+    def test_the_rep_withdraws_and_sends_it_again(self):
+        self._propose(tracking_number="WRONG-1", cargo_receipts=[_pdf()])
+        r = self._withdraw(self.rep)
+        self.assertRedirects(r, self.detail, fetch_redirect_response=False)
+        self.assertEqual(OrderCompletionProposal.objects.get().status, "withdrawn")
+        self.assertEqual(self._status(), "pending")
+        # Open again: the order can be changed and the receipt stays.
+        self.assertIsNone(completion_proposal.pending_proposal(self.o))
+        self.assertEqual(OrderCargoReceipt.objects.filter(order=self.o).count(), 1)
+        # The cargo card offers what she sent, to correct.
+        r = self.client.get(self.detail)
+        self.assertContains(r, 'value="WRONG-1"')
+        self.assertNotContains(r, "Withdraw to correct")
+        self._propose(tracking_number="RIGHT-1")
+        proposal = OrderCompletionProposal.objects.get(status="pending")
+        self.assertEqual(proposal.tracking_number, "RIGHT-1")
+        self._decide(self.manager, "approve")
+        self.assertEqual((self._status(), self.o.tracking_number), ("shipped", "RIGHT-1"))
+
+    def test_only_whoever_sent_it_withdraws_it(self):
+        self._propose()
+        other_rep = User.objects.create_user("rep2_cp", password="pw")
+        other_rep.member.books.add(self.laleli)
+        other_rep.member.permissions.add(Permission.objects.get(name="sales_rep"))
+        for user in (self.manager, other_rep):
+            self._withdraw(user)
+        self.assertEqual(OrderCompletionProposal.objects.get().status, "pending")
+
+    def test_the_proposer_sees_withdraw_and_the_admins_are_told(self):
+        self._propose()
+        self.client.force_login(self.rep)
+        self.assertContains(self.client.get(self.detail), "Withdraw to correct")
+        self.client.force_login(self.manager)
+        self.assertNotContains(self.client.get(self.detail), "Withdraw to correct")
+        self._withdraw(self.rep)
+        told = Notification.objects.filter(recipient__user=self.manager,
+                                           title__startswith="Withdrawn")
+        self.assertTrue(told.exists())
+
+    def test_a_decided_proposal_cannot_be_withdrawn(self):
+        self._propose()
+        proposal = OrderCompletionProposal.objects.get()
+        self._decide(self.manager, "approve")
+        self.client.force_login(self.rep)
+        self.client.post(reverse("operating:order_completion_proposal_withdraw",
+                                 args=[proposal.pk]))
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, "approved")
+        self.assertEqual(self._status(), "shipped")
+
+    # ── The rep's own receipts ──────────────────────────────────────
+    def _remove(self, receipt):
+        self.client.force_login(self.rep)
+        return self.client.post(
+            reverse("operating:order_propose_completion", args=[self.o.pk]),
+            {"action": "delete_cargo_receipt", "receipt_id": receipt.pk},
+            HTTP_ACCEPT="application/json")
+
+    def test_the_rep_removes_her_own_receipt_once_withdrawn(self):
+        self._propose(cargo_receipts=[_pdf()])
+        receipt = OrderCargoReceipt.objects.get()
+        # Not while it waits.
+        self.assertEqual(self._remove(receipt).status_code, 403)
+        self._withdraw(self.rep)
+        r = self._remove(receipt)
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["ok"])
+        self.assertFalse(OrderCargoReceipt.objects.exists())
+
+    def test_the_rep_cannot_remove_someone_elses_receipt(self):
+        theirs = OrderCargoReceipt.objects.create(order=self.o, file_url="https://cdn.test/r.pdf",
+                                                  created_by=self.manager)
+        self.assertEqual(self._remove(theirs).status_code, 403)
+        self.assertTrue(OrderCargoReceipt.objects.filter(pk=theirs.pk).exists())
+
+    def test_the_rep_sees_a_remove_button_only_on_her_own(self):
+        mine = OrderCargoReceipt.objects.create(order=self.o, file_url="https://cdn.test/m.pdf",
+                                                created_by=self.rep)
+        theirs = OrderCargoReceipt.objects.create(order=self.o, file_url="https://cdn.test/t.pdf",
+                                                  created_by=self.manager)
+        self.client.force_login(self.rep)
+        r = self.client.get(self.detail)
+        self.assertContains(r, f'data-receipt-id="{mine.pk}"')
+        self.assertNotContains(r, f'data-receipt-id="{theirs.pk}"')
 
     # ── Ship part ───────────────────────────────────────────────────
     def _ship_part(self, packs, **data):

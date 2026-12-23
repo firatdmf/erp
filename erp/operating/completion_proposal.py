@@ -218,6 +218,71 @@ def reject(proposal, actor, note=""):
     return proposal
 
 
+def withdraw(proposal, actor):
+    """Take a proposal back, to correct the order and send it again. Only
+    whoever proposed it; the order is open again, its receipts kept."""
+    user = _user(actor)
+    order = proposal.order
+    if proposal.status != "pending":
+        raise ApprovalError(_("This request has already been decided."))
+    if user is None or proposal.proposed_by_id != user.pk:
+        raise ApprovalError(_("Only whoever sent it can withdraw it."))
+    proposal.status = "withdrawn"
+    proposal.decided_by = user
+    proposal.decided_at = timezone.now()
+    proposal.save(update_fields=["status", "decided_by", "decided_at"])
+    _log(order, _("Withdrawn"), user)
+    who = user.get_full_name() or user.username
+    _notify(_approvers(order), order,
+            _("Withdrawn: %(action)s %(order)s")
+            % {"action": proposal.get_kind_display().lower(), "order": _label(order)},
+            _("%(who)s took it back to correct it.") % {"who": who})
+    return proposal
+
+
+def page_context(order, user, cancel_request=None):
+    """What the order page needs about proposals: the one waiting (with the
+    carrier's name and the packages going), whether this viewer proposes
+    rather than completes, whether the order is frozen, and which of the
+    receipts the viewer may remove herself.
+
+    The cargo card shows the carrier and tracking number of the proposal
+    waiting — or, while the order is open again, of the last one withdrawn
+    or rejected, to correct rather than type again. In memory only: the
+    order takes them when a proposal is approved."""
+    pending = pending_proposal(order)
+    ctx = {
+        "completion_proposal": pending,
+        "proposes_completion": may_propose(user),
+        "frozen": cancel_request is not None or pending is not None,
+        "own_receipt_ids": removable_receipt_ids(order, user),
+    }
+    if pending is not None:
+        ctx.update(describe(pending))
+        lend_cargo_info(pending, order)
+    elif order.status not in SHIPPED_CLASS and order.status not in {"cancelled", "returned"}:
+        last = (OrderCompletionProposal.objects
+                .filter(order__in=[half.pk for half in split_halves(order)],
+                        status__in=["withdrawn", "rejected"])
+                .order_by("-proposed_at", "-pk").first())
+        if last is not None:
+            lend_cargo_info(last, order, only_empty=True)
+    return ctx
+
+
+def removable_receipt_ids(order, user):
+    """The receipts a sales rep may take off herself: the ones she
+    attached, while the order is open and nothing waits on it. Anyone
+    else removes receipts from the order page as before."""
+    if not may_propose(user):
+        return set()
+    if order.status in SHIPPED_CLASS or order.status in {"cancelled", "returned"}:
+        return set()
+    if pending_proposal(order) is not None or pending_request(order) is not None:
+        return set()
+    return {r.pk for r in order.shipment_receipts() if r.created_by_id == user.pk}
+
+
 def describe(proposal):
     """What the order page says about a proposal waiting: the carrier's
     name and the numbers of the packages going now."""
@@ -231,15 +296,15 @@ def describe(proposal):
     return {"proposal_carrier_label": name or code, "proposal_pack_numbers": packs}
 
 
-def lend_cargo_info(proposal, order):
-    """Show the cargo info a waiting proposal goes out with in the order's
-    own fields on the page — in memory only: it is written to the order
-    when the proposal is approved."""
+def lend_cargo_info(proposal, order, only_empty=False):
+    """Show a proposal's cargo info in the order's own fields on the page —
+    in memory only (see page_context). `only_empty` leaves a value the
+    order has of its own."""
     if proposal.without_cargo:
         return
-    if proposal.carrier:
+    if proposal.carrier and not (only_empty and order.carrier):
         order.carrier = proposal.carrier
-    if proposal.tracking_number:
+    if proposal.tracking_number and not (only_empty and order.tracking_number):
         order.tracking_number = proposal.tracking_number
 
 

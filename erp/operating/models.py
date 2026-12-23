@@ -2996,6 +2996,8 @@ class OrderCompletionProposal(models.Model):
         ("pending", _("Waiting for approval")),
         ("approved", _("Approved")),
         ("rejected", _("Rejected")),
+        # Taken back by whoever sent it, to correct the order.
+        ("withdrawn", _("Withdrawn")),
     ]
 
     order = models.ForeignKey(Order, related_name="completion_proposals", on_delete=models.CASCADE)

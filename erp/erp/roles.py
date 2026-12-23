@@ -273,11 +273,14 @@ WRITE_PATTERNS = (
     # which is why a read-only-looking address is in the WRITE list.
     re.compile(r"^/operating/orders/\d+/packing_list/$"),
     # Proposing a completion — the whole order, or part of it from the
-    # Ship part page — with its cargo receipts. Nothing completes or
+    # Ship part page — with its cargo receipts (and taking off a receipt
+    # she attached, while the order is open). Nothing completes or
     # splits until a book admin approves (operating.completion_proposal);
     # apply_order_status_change still refuses her itself.
     re.compile(r"^/operating/orders/\d+/propose-completion/$"),
     re.compile(r"^/operating/orders/\d+/ship-part/$"),
+    # Taking her own proposal back, to correct it; nothing else is decided here.
+    re.compile(r"^/operating/orders/completion-proposals/\d+/withdraw/$"),
 )
 
 

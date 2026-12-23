@@ -12843,6 +12843,30 @@ msgstr "Bir defter yöneticisinin onayına gider. Onaylanana kadar stoktan hiçb
 msgid "It goes to a book admin for approval WITHOUT cargo info. Nothing is deducted from stock until they approve it."
 msgstr "Kargo bilgisi OLMADAN bir defter yöneticisinin onayına gider. Onaylanana kadar stoktan hiçbir şey düşülmez."
 
+msgid "Only whoever sent it can withdraw it."
+msgstr "Yalnızca gönderen kişi geri çekebilir."
+
+msgid "Withdrawn"
+msgstr "Geri çekildi"
+
+msgid "Withdrawn: %(action)s %(order)s"
+msgstr "Geri çekildi: %(action)s %(order)s"
+
+msgid "%(who)s took it back to correct it."
+msgstr "%(who)s düzeltmek için geri çekti."
+
+msgid "You can remove only the receipts you attached, while the order is open."
+msgstr "Yalnızca kendi eklediğiniz fişleri, sipariş açıkken kaldırabilirsiniz."
+
+msgid "Withdrawn. Correct the order and send it again."
+msgstr "Geri çekildi. Siparişi düzeltip yeniden gönderin."
+
+msgid "Withdraw it? The order opens again, so you can correct it and send it again."
+msgstr "Geri çekilsin mi? Sipariş yeniden açılır; düzeltip yeniden gönderebilirsiniz."
+
+msgid "Withdraw to correct"
+msgstr "Düzeltmek için geri çek"
+
 msgctxt "order change"
 msgid "purchase"
 msgstr "Alım"

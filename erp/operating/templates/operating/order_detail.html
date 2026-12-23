@@ -1240,6 +1240,16 @@
         <div>{% trans "Approving completes the order: stock is deducted, the sale is posted and the customer is told. The order can't be changed until it is decided." %}</div>
       </div>
     </div>
+    {% if completion_proposal.proposed_by_id == request.user.id %}
+    {% comment %}Whoever sent it takes it back to correct the order, then sends it again.{% endcomment %}
+    <form method="post" action="{% url 'operating:order_completion_proposal_withdraw' completion_proposal.pk %}" class="od-approval-form">
+      {% csrf_token %}
+      <button type="submit" class="ord-btn ghost"
+              onclick="return confirm('{% filter escapejs %}{% trans "Withdraw it? The order opens again, so you can correct it and send it again." %}{% endfilter %}');">
+        <i class="fa fa-rotate-left"></i> {% trans "Withdraw to correct" %}
+      </button>
+    </form>
+    {% endif %}
     {% if can_decide_cancel and sees_order_money %}
     <form method="post" action="{% url 'operating:order_completion_proposal_decide' completion_proposal.pk %}" class="od-approval-form">
       {% csrf_token %}

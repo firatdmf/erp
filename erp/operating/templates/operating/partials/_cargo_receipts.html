@@ -1,4 +1,4 @@
-{% load i18n %}{% comment %}The order's saved cargo receipts, each with its × (not for sales reps). Drawn inside #od-rcpt-saved on the order page, and again after a background save or removal.{% endcomment %}
+{% load i18n %}{% comment %}The order's saved cargo receipts, each with its × (for a sales rep, only on the ones she attached while the order is open: completion_proposal.removable_receipt_ids). Drawn inside #od-rcpt-saved on the order page, and again after a background save or removal.{% endcomment %}
 {% with receipts=cargo_receipts %}
 {% if receipts %}
 <div class="od-rcpt-list">
@@ -9,7 +9,7 @@
       {% else %}<img class="od-rcpt-thumb" src="{{ r.file_url }}" alt="" loading="lazy">{% endif %}
       <span class="od-rcpt-name">{{ r.file_name|default:_("Receipt")|truncatechars:28 }}</span>
     </a>
-    {% if not is_sales_rep %}
+    {% if not is_sales_rep or r.pk in own_receipt_ids %}
     <button type="button" class="od-rcpt-del" data-receipt-id="{{ r.pk }}"
             title="{% trans 'Remove' %}" aria-label="{% trans 'Remove' %}"><i class="fa fa-xmark"></i></button>
     {% endif %}
